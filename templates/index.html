@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<!-- templates/index.html — 首页：模板选择卡片 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>数轴动点模拟器 — 选择运动模板</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/ai-helper.css') }}">
+</head>
+<body id="page-index">
+  <header class="site-header">
+    <h1>数轴动点模拟器</h1>
+    <p>解决初中数轴动点问题的可视化工具</p>
+    <form class="logout-form" method="post" action="{{ url_for('logout') }}">
+      <span class="who">当前用户：{{ user }}</span>
+      <button class="btn" type="submit">退出登录</button>
+    </form>
+  </header>
+
+  <div class="hint-bar">
+    单击卡片 = 单选并进入模拟器；
+    <b>按住 ALT 键单击 = 追加选中（多选）</b>，多个模板可融合成复合运动，融合顺序即执行顺序；
+    再次按住 ALT 单击可取消该卡片。
+  </div>
+
+  <div class="selection-bar" id="selection-bar">
+    <span id="sel-text">已选 0 个模板</span>
+    <span class="spacer"></span>
+    <button id="btn-clear" class="btn">清空</button>
+    <a id="btn-enter" class="btn btn-primary" href="/simulator">进入模拟器</a>
+  </div>
+
+  <main class="cards" id="template-cards">
+    {% for t in templates %}
+    <div class="tpl-card"
+         data-id="{{ t.id }}"
+         data-name="{{ t.name }}"
+         data-conflict="{{ t.conflictGroup or '' }}"
+         data-combinable="{{ 'true' if t.combinable else 'false' }}">
+      <span class="sel-badge" hidden></span>
+      <div class="card-head">
+        <h3>{{ t.name }}</h3>
+        <span class="grade">{{ t.grade }}</span>
+      </div>
+      <p class="summary">{{ t.summary }}</p>
+      <div class="tags">
+        {% for tag in t.tags %}<span>{{ tag }}</span>{% endfor %}
+      </div>
+      {% if t.conflictGroup %}
+      <div class="conflict-note">冲突组：{{ t.conflictGroup }}（同组模板不可同时选择）</div>
+      {% endif %}
+      <div class="card-foot">ID：{{ t.id }}</div>
+    </div>
+    {% endfor %}
+  </main>
+
+  <!-- 千问解题帮手：模板卡片正下方 -->
+  <section id="ai-home">
+    <div class="ai-home-head">
+      <span data-qwen-icon="44"></span>
+      <div>
+        <h2>千问解题帮手</h2>
+        <p>上传题目照片或 Ctrl+V 粘贴截图，AI 会整合条件生成模拟方案，并在模拟器中逐步演示讲解</p>
+      </div>
+    </div>
+    <div class="ai-input">
+      <div class="ai-upload-zone">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <p>拖拽图片到此处，或点击选择文件</p>
+      </div>
+      <input type="file" id="ai-file" accept="image/*" style="display:none">
+      <img id="ai-preview" alt="题目预览" hidden>
+      <textarea id="ai-text" rows="3" placeholder="输入题目文字描述，或直接 Ctrl+V 粘贴截图…"></textarea>
+      <div class="ai-actions">
+        <button id="ai-solve" class="btn btn-primary">AI 解题并生成演示</button>
+        <span id="ai-status"></span>
+      </div>
+      <div id="ai-plan" hidden></div>
+    </div>
+  </section>
+
+  <script src="{{ url_for('static', filename='js/ai-common.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/ai-home.js') }}"></script>
+</body>
+</html>

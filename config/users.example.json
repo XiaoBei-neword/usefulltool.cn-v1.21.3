@@ -1,0 +1,8 @@
+{
+  "users": [
+    {
+      "username": "demo",
+      "hash": "scrypt:32768:8:1$<salt>$<password_hash —— 用 generate_password_hash 生成，勿手写>"
+    }
+  ]
+}

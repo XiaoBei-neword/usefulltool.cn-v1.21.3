@@ -1,0 +1,5 @@
+{
+  "apiKey": "sk-<你的 DashScope API Key>",
+  "baseUrl": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+  "model": "qwen3-vl-flash"
+}

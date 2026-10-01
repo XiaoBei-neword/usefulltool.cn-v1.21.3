@@ -1,0 +1,110 @@
+{
+  "templates": [
+    {
+      "id": "t_uniform",
+      "name": "匀速直线运动",
+      "grade": "初一",
+      "tags": ["数轴", "匀速", "基础"],
+      "summary": "动点从起点 a 出发，以速度 v 匀速运动，位置满足 x(t) = a + v·(t - t0)。适合讲解「t 秒后动点在哪里、距原点多远」类问题。",
+      "combinable": true,
+      "conflictGroup": null,
+      "params": [
+        {"key": "a", "label": "起点 a", "type": "number", "default": -3, "min": -100, "max": 100, "step": 0.1, "unit": ""},
+        {"key": "v", "label": "速度 v（可负）", "type": "number", "default": 2, "min": -50, "max": 50, "step": 0.1, "unit": "单位/秒"},
+        {"key": "t0", "label": "起始时刻 t0", "type": "number", "default": 0, "min": 0, "max": 100, "step": 0.5, "unit": "秒"},
+        {"key": "T", "label": "运动时长 T", "type": "number", "default": 8, "min": 0.1, "max": 100, "step": 0.5, "unit": "秒"},
+        {"key": "boundary", "label": "边界行为", "type": "select", "default": "stop", "options": [{"value": "stop", "label": "停止"}, {"value": "loop", "label": "循环"}]},
+        {"key": "endEnabled", "label": "启用结束点（到达即停止所有动点）", "type": "checkbox", "default": false},
+        {"key": "endX", "label": "结束点坐标", "type": "number", "default": 5, "min": -100, "max": 100, "step": 0.1, "unit": ""},
+        {"key": "endName", "label": "结束点名称", "type": "text", "default": "终点"}
+      ]
+    },
+    {
+      "id": "t_bounce",
+      "name": "往返（折返）运动",
+      "grade": "初一",
+      "tags": ["数轴", "往返", "折返"],
+      "summary": "动点在区间 [L, R] 内来回运动，用三角波折叠保证折返点处位置连续。支持有限次折返或无限往返。",
+      "combinable": true,
+      "conflictGroup": null,
+      "params": [
+        {"key": "L", "label": "区间左端 L", "type": "number", "default": -5, "min": -100, "max": 100, "step": 0.1, "unit": ""},
+        {"key": "R", "label": "区间右端 R", "type": "number", "default": 5, "min": -100, "max": 100, "step": 0.1, "unit": ""},
+        {"key": "start", "label": "起点（在 [L,R] 内）", "type": "number", "default": -5, "min": -100, "max": 100, "step": 0.1, "unit": ""},
+        {"key": "v", "label": "速度 v（可负）", "type": "number", "default": 2, "min": -50, "max": 50, "step": 0.1, "unit": "单位/秒"},
+        {"key": "t0", "label": "起始时刻 t0", "type": "number", "default": 0, "min": 0, "max": 100, "step": 0.5, "unit": "秒"},
+        {"key": "mode", "label": "折返方式", "type": "select", "default": "finite", "options": [{"value": "finite", "label": "有限次折返"}, {"value": "infinite", "label": "无限往返"}]},
+        {"key": "bounces", "label": "折返次数", "type": "number", "default": 3, "min": 0, "max": 100, "step": 1, "unit": "次"},
+        {"key": "endEnabled", "label": "启用结束点（到达即停止所有动点）", "type": "checkbox", "default": false},
+        {"key": "endX", "label": "结束点坐标", "type": "number", "default": 5, "min": -100, "max": 100, "step": 0.1, "unit": ""},
+        {"key": "endName", "label": "结束点名称", "type": "text", "default": "终点"}
+      ]
+    },
+    {
+      "id": "t_fold",
+      "name": "数轴折线（前进-折-前进）",
+      "grade": "初二",
+      "tags": ["数轴", "折线", "折叠", "几何"],
+      "summary": "折线形状为「数轴上前进 → 斜向下/上 → 斜回数轴 → 沿数轴继续」的凹槽形；内角 φ=0 时自动镜像回轴，改为其它值即特例（第三段翘出、末端停止）。按住 ` 键可直接拖动折点。",
+      "combinable": true,
+      "conflictGroup": "path",
+      "params": [
+        {"key": "L", "label": "折线左端 L", "type": "number", "default": -7, "min": -100, "max": 100, "step": 0.5, "unit": ""},
+        {"key": "c", "label": "折点 c（可拖拽）", "type": "number", "default": 1, "min": -100, "max": 100, "step": 0.5, "unit": ""},
+        {"key": "theta", "label": "折段与水平夹角 θ", "type": "number", "default": 45, "min": 10, "max": 85, "step": 5, "unit": "度"},
+        {"key": "dir", "label": "折段方向", "type": "select", "default": "down", "options": [{"value": "down", "label": "向下"}, {"value": "up", "label": "向上"}]},
+        {"key": "h", "label": "折段长度 h", "type": "number", "default": 3, "min": 0.5, "max": 40, "step": 0.5, "unit": "单位"},
+        {"key": "phi", "label": "回轴拐点内角 φ（0=自动回轴）", "type": "number", "default": 0, "min": 0, "max": 170, "step": 5, "unit": "度"},
+        {"key": "retLen", "label": "回轴段长度（特例用）", "type": "number", "default": 3, "min": 0.5, "max": 40, "step": 0.5, "unit": "单位"},
+        {"key": "rightLen", "label": "回到数轴后继续长度", "type": "number", "default": 6, "min": 1, "max": 60, "step": 0.5, "unit": "单位"},
+        {"key": "a", "label": "起点 a", "type": "number", "default": -5, "min": -100, "max": 100, "step": 0.1, "unit": ""},
+        {"key": "v", "label": "速度 v（可负）", "type": "number", "default": 1, "min": -20, "max": 20, "step": 0.1, "unit": "单位/秒"},
+        {"key": "t0", "label": "起始时刻 t0", "type": "number", "default": 0, "min": 0, "max": 100, "step": 0.5, "unit": "秒"},
+        {"key": "showProj", "label": "显示投影辅助点", "type": "checkbox", "default": true},
+        {"key": "endEnabled", "label": "启用结束点（到达即停止所有动点）", "type": "checkbox", "default": false},
+        {"key": "endX", "label": "结束点坐标", "type": "number", "default": 5, "min": -100, "max": 100, "step": 0.1, "unit": ""},
+        {"key": "endName", "label": "结束点名称", "type": "text", "default": "终点"}
+      ]
+    },
+    {
+      "id": "t_state",
+      "name": "点的状态改变",
+      "grade": "初三",
+      "tags": ["数轴", "分段", "变速", "状态"],
+      "summary": "把运动拆成若干时间段，每段可指定速度、加速度与动作（继续/停留/反向/跳变），用于速度突变、中途停留、反向折返等题型。",
+      "combinable": true,
+      "conflictGroup": null,
+      "params": [
+        {"key": "x0", "label": "初始位置 x0", "type": "number", "default": -4, "min": -100, "max": 100, "step": 0.1, "unit": ""},
+        {"key": "segments", "label": "分段定义", "type": "text", "default": [
+          {"t0": 0, "t1": 3, "v": 2, "a": 0, "action": "continue", "jumpTo": null},
+          {"t0": 3, "t1": 5, "v": 0, "a": 0, "action": "stop", "jumpTo": null},
+          {"t0": 5, "t1": 8, "v": -1, "a": 0, "action": "continue", "jumpTo": null}
+        ]},
+        {"key": "endEnabled", "label": "启用结束点（到达即停止所有动点）", "type": "checkbox", "default": false},
+        {"key": "endX", "label": "结束点坐标", "type": "number", "default": 5, "min": -100, "max": 100, "step": 0.1, "unit": ""},
+        {"key": "endName", "label": "结束点名称", "type": "text", "default": "终点"}
+      ]
+    },
+    {
+      "id": "t_meet",
+      "name": "双点相遇/追及",
+      "grade": "初一",
+      "tags": ["数轴", "相遇", "追及", "双点"],
+      "summary": "两个动点 A、B 各自匀速运动，自动计算相遇/追及时刻 t* = (b-a)/(va-vb) 并高亮标注，实时显示两点距离 d(t) 与中点。",
+      "combinable": true,
+      "conflictGroup": null,
+      "params": [
+        {"key": "a", "label": "A 点起点 a", "type": "number", "default": 0, "min": -100, "max": 100, "step": 0.1, "unit": ""},
+        {"key": "va", "label": "A 点速度 va", "type": "number", "default": 2, "min": -50, "max": 50, "step": 0.1, "unit": "单位/秒"},
+        {"key": "b", "label": "B 点起点 b", "type": "number", "default": 10, "min": -100, "max": 100, "step": 0.1, "unit": ""},
+        {"key": "vb", "label": "B 点速度 vb", "type": "number", "default": -3, "min": -50, "max": 50, "step": 0.1, "unit": "单位/秒"},
+        {"key": "t0", "label": "起始时刻 t0", "type": "number", "default": 0, "min": 0, "max": 100, "step": 0.5, "unit": "秒"},
+        {"key": "T", "label": "观察时长 T", "type": "number", "default": 6, "min": 0.1, "max": 100, "step": 0.5, "unit": "秒"},
+        {"key": "endEnabled", "label": "启用结束点（到达即停止所有动点）", "type": "checkbox", "default": false},
+        {"key": "endX", "label": "结束点坐标", "type": "number", "default": 5, "min": -100, "max": 100, "step": 0.1, "unit": ""},
+        {"key": "endName", "label": "结束点名称", "type": "text", "default": "终点"}
+      ]
+    }
+  ]
+}

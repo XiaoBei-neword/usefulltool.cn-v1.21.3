@@ -1,0 +1,602 @@
+# -*- coding: utf-8 -*-
+"""app.py — 数轴动点模拟器 Flask 入口（含全部路由）"""
+import json
+import math
+import os
+import re
+import secrets
+import string
+import urllib.error
+import urllib.request
+from functools import wraps
+from pathlib import Path
+
+from flask import Flask, Response, jsonify, redirect, render_template, request, session, url_for
+from werkzeug.security import check_password_hash, generate_password_hash
+
+BASE_DIR = Path(__file__).resolve().parent
+CONFIG_PATH = BASE_DIR / "config" / "templates.json"
+AI_PROMPT_PATH = BASE_DIR / "config" / "ai_system_prompt.md"
+USERS_PATH = BASE_DIR / "config" / "users.json"
+SECRET_PATH = BASE_DIR / "config" / "secret_key.txt"
+AI_CONFIG_PATH = BASE_DIR / "config" / "ai_config.json"
+AI_TUTOR_PROMPT_PATH = BASE_DIR / "config" / "ai_tutor_prompt.md"
+
+# AI 解题（阿里云 DashScope OpenAI 兼容模式）默认配置，可被请求/环境变量覆盖
+DEFAULT_AI_BASE = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+DEFAULT_AI_MODEL = "qwen-vl-max"
+AI_TIMEOUT_SEC = 180
+
+# 常量集中定义，避免魔法数字
+MAX_TEXT_LEN = 2000          # text 参数最大长度
+DEFAULT_TOTAL_T = 30.0       # 存在无限时长模板时的默认总时长（秒）
+VALID_ACTIONS = {"continue", "stop", "reverse", "jump"}
+VALID_SLOTS = set(string.ascii_uppercase)   # A–Z，AI 可按需添加任意多动点
+EPS = 1e-9
+
+app = Flask(__name__)
+
+
+# ---------------------------------------------------------------------------
+# 账号系统（无数据库：用户存 config/users.json，密码为加盐哈希）
+# ---------------------------------------------------------------------------
+
+def _load_secret():
+    """会话密钥：优先环境变量，否则读取/生成持久化文件"""
+    env = os.environ.get("SECRET_KEY")
+    if env:
+        return env
+    if SECRET_PATH.exists():
+        return SECRET_PATH.read_text(encoding="utf-8").strip()
+    key = secrets.token_hex(32)
+    SECRET_PATH.write_text(key, encoding="utf-8")
+    return key
+
+
+app.secret_key = _load_secret()
+
+
+def _load_users():
+    if not USERS_PATH.exists():
+        return []
+    try:
+        return json.loads(USERS_PATH.read_text(encoding="utf-8")).get("users", [])
+    except (ValueError, OSError):
+        return []
+
+
+def _save_users(users):
+    USERS_PATH.write_text(
+        json.dumps({"users": users}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+
+def login_required(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not session.get("user"):
+            if request.path.startswith("/api/"):
+                return jsonify({"ok": False, "error": "未登录，请先在首页登录"}), 401
+            return redirect(url_for("index"))
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+@app.route("/login", methods=["POST"])
+def login():
+    username = (request.form.get("username") or "").strip()
+    password = request.form.get("password") or ""
+    for u in _load_users():
+        if u["username"] == username and check_password_hash(u["hash"], password):
+            session["user"] = username
+            return redirect(url_for("index"))
+    return redirect(url_for("index", error="login"))
+
+
+@app.route("/register", methods=["POST"])
+def register():
+    username = (request.form.get("username") or "").strip()
+    password = request.form.get("password") or ""
+    confirm = request.form.get("confirm") or ""
+    if not (2 <= len(username) <= 20) or any(c.isspace() for c in username):
+        return redirect(url_for("index", error="badname", tab="register"))
+    if len(password) < 6:
+        return redirect(url_for("index", error="badpw", tab="register"))
+    if password != confirm:
+        return redirect(url_for("index", error="mismatch", tab="register"))
+    users = _load_users()
+    if any(u["username"] == username for u in users):
+        return redirect(url_for("index", error="exists", tab="register"))
+    users.append({"username": username, "hash": generate_password_hash(password)})
+    _save_users(users)
+    session["user"] = username
+    return redirect(url_for("index"))
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return redirect(url_for("index"))
+
+
+# ---------------------------------------------------------------------------
+# 元数据与校验
+# ---------------------------------------------------------------------------
+
+def load_templates():
+    """读取 config/templates.json 中的模板元数据"""
+    with open(CONFIG_PATH, encoding="utf-8") as f:
+        return json.load(f)["templates"]
+
+
+def normalize_segments(raw, tid):
+    """校验并归一化 t_state 的分段列表（允许传入 JSON 字符串或数组）"""
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except (ValueError, TypeError):
+            raise ValueError(f"模板 {tid} 的 segments 不是合法 JSON")
+    if not isinstance(raw, list) or not raw:
+        raise ValueError(f"模板 {tid} 的 segments 必须是非空数组")
+
+    out = []
+    for i, seg in enumerate(raw):
+        if not isinstance(seg, dict):
+            raise ValueError(f"第 {i + 1} 段必须是对象")
+        try:
+            t0 = float(seg.get("t0", 0))
+            t1 = float(seg.get("t1", 0))
+            v = float(seg.get("v", 0))
+            acc = float(seg.get("a", 0))
+        except (TypeError, ValueError):
+            raise ValueError(f"第 {i + 1} 段的 t0/t1/v/a 必须是数字")
+        action = seg.get("action", "continue")
+        if action not in VALID_ACTIONS:
+            raise ValueError(f"第 {i + 1} 段动作非法：{action}（可选 continue/stop/reverse/jump）")
+        jump = seg.get("jumpTo")
+        if action == "jump":
+            if jump is None:
+                raise ValueError(f"第 {i + 1} 段动作是 jump，必须提供跳变坐标 jumpTo")
+            jump = float(jump)
+        if t1 <= t0 + EPS:
+            raise ValueError(f"第 {i + 1} 段要求 t1 > t0")
+        if t0 < -EPS:
+            raise ValueError(f"第 {i + 1} 段的起始时刻不能为负")
+        out.append({"t0": t0, "t1": t1, "v": v, "a": acc, "action": action, "jumpTo": jump})
+
+    out.sort(key=lambda s: s["t0"])
+    for i in range(1, len(out)):
+        if out[i]["t0"] < out[i - 1]["t1"] - EPS:
+            raise ValueError("分段时间区间不能重叠")
+    return out
+
+
+def validate_params(tpl, params):
+    """按 schema 校验并归一化单个模板的参数；非法时抛 ValueError（中文信息）"""
+    result = {}
+    for p in tpl["params"]:
+        key, ptype = p["key"], p["type"]
+        if not isinstance(params, dict) or key not in params or params[key] is None:
+            if key == "segments":
+                result[key] = normalize_segments(p["default"], tpl["id"])
+            else:
+                result[key] = p["default"]
+            continue
+        val = params[key]
+        if ptype == "number":
+            try:
+                num = float(val)
+            except (TypeError, ValueError):
+                raise ValueError(f"参数「{p['label']}」必须是数字")
+            if num != num or num in (float("inf"), float("-inf")):
+                raise ValueError(f"参数「{p['label']}」必须是有限数字")
+            if "min" in p and p["min"] is not None and num < p["min"] - EPS:
+                raise ValueError(f"参数「{p['label']}」不能小于 {p['min']}")
+            if "max" in p and p["max"] is not None and num > p["max"] + EPS:
+                raise ValueError(f"参数「{p['label']}」不能大于 {p['max']}")
+            result[key] = num
+        elif ptype == "select":
+            s = str(val)
+            if s not in {o["value"] for o in p.get("options", [])}:
+                raise ValueError(f"参数「{p['label']}」的取值非法：{s}")
+            result[key] = s
+        elif ptype == "checkbox":
+            result[key] = bool(val)
+        elif ptype == "text":
+            if key == "segments":
+                result[key] = normalize_segments(val, tpl["id"])
+            else:
+                s = str(val)
+                if len(s) > MAX_TEXT_LEN:
+                    raise ValueError(f"参数「{p['label']}」过长")
+                result[key] = s
+        else:
+            raise ValueError(f"未知参数类型：{ptype}")
+    return result
+
+
+def validate_config(ids, params_by_id):
+    """校验模板 id 列表与参数表，返回归一化后的条目列表"""
+    known = {t["id"]: t for t in load_templates()}
+    if not isinstance(ids, list) or not ids:
+        raise ValueError("ids 必须是非空列表")
+    entries = []
+    groups = {}
+    for tid in ids:
+        if tid not in known:
+            raise ValueError(f"未知模板 id：{tid}")
+        tpl = known[tid]
+        raw = params_by_id.get(tid, {}) if isinstance(params_by_id, dict) else {}
+        entries.append({"id": tid, "params": validate_params(tpl, raw)})
+        g = tpl.get("conflictGroup")
+        if g:
+            if g in groups:
+                raise ValueError(
+                    f"模板「{tpl['name']}」与「{groups[g]}」同属冲突组「{g}」，不能同时选择"
+                )
+            groups[g] = tpl["name"]
+    return entries
+
+
+def suggest_duration(tid, params):
+    """后端粗略估算模板时长（与前端 getDuration 逻辑一致）；无限时长返回 None"""
+    if tid == "t_uniform":
+        return params["t0"] + params["T"]
+    if tid == "t_meet":
+        return params["t0"] + params["T"]
+    if tid == "t_state":
+        return max((s["t1"] for s in params["segments"]), default=0)
+    if tid == "t_bounce":
+        d = params["R"] - params["L"]
+        av = abs(params["v"])
+        if av < EPS or params["mode"] == "infinite" or d <= EPS:
+            return None
+        start = min(max(params["start"], params["L"]), params["R"])
+        first = (params["R"] - start) if params["v"] > 0 else (start - params["L"])
+        return params["t0"] + (first + params["bounces"] * d) / av
+    if tid == "t_fold":
+        # 凹槽形四段折线总弧长 = (c-L) + h + l3 + l4；l3/l4 由内角 φ 是否回轴决定
+        rad = math.radians(params["theta"])
+        s = 1 if params["dir"] == "up" else -1
+        d2 = (math.cos(rad), s * math.sin(rad))
+        p2y = params["h"] * d2[1]
+        phi_eff = params["phi"] if params["phi"] > 0 else (180 - 2 * params["theta"])
+        alpha = s * math.radians(phi_eff)
+        ca, sa = math.cos(alpha), math.sin(alpha)
+        d3 = (-d2[0] * ca - (-d2[1]) * sa, -d2[0] * sa + (-d2[1]) * ca)
+        l3 = max(0.0, params["retLen"])
+        met = False
+        if abs(p2y) < EPS:
+            met, l3 = True, 0.0
+        elif d3[1] != 0 and (1 if d3[1] > 0 else -1) == -(1 if p2y > 0 else -1):
+            need = abs(p2y) / abs(d3[1])
+            if need <= l3 + EPS:
+                l3, met = need, True
+        l4 = params["rightLen"] if met else 0.0
+        total = max(0.0, params["c"] - params["L"]) + max(0.0, params["h"]) + l3 + l4
+        s0 = min(max(params["a"] - params["L"], 0.0), total)
+        av = abs(params["v"])
+        if av < EPS:
+            return params["t0"]
+        remain = (total - s0) if params["v"] >= 0 else s0
+        return params["t0"] + remain / av
+    return None
+
+
+# ---------------------------------------------------------------------------
+# 路由
+# ---------------------------------------------------------------------------
+
+LOGIN_ERRORS = {
+    "login": "用户名或密码错误",
+    "badname": "用户名需为 2~20 个字符且不含空白",
+    "badpw": "密码至少 6 位",
+    "mismatch": "两次输入的密码不一致",
+    "exists": "该用户名已被注册",
+}
+
+
+@app.route("/")
+def index():
+    """首页：未登录显示登录/注册页，已登录显示模板卡片"""
+    if not session.get("user"):
+        return render_template(
+            "login.html",
+            error=LOGIN_ERRORS.get(request.args.get("error", ""), ""),
+            tab=request.args.get("tab", "login"),
+        )
+    return render_template(
+        "index.html",
+        templates=load_templates(),
+        user=session.get("user"),
+    )
+
+
+@app.route("/simulator")
+@login_required
+def simulator():
+    """模拟器主页面"""
+    return render_template("simulator.html")
+
+
+@app.route("/api/templates")
+@login_required
+def api_templates():
+    """返回全部模板元数据（JSON）"""
+    return jsonify({"templates": load_templates()})
+
+
+@app.route("/api/preset", methods=["POST"])
+@login_required
+def api_preset():
+    """接收已选模板 id 列表 + 参数，返回归一化后的运行配置"""
+    data = request.get_json(silent=True) or {}
+    try:
+        entries = validate_config(data.get("ids"), data.get("params", {}))
+    except ValueError as e:
+        return jsonify({"ok": False, "error": str(e)}), 400
+
+    durs = [suggest_duration(e["id"], e["params"]) for e in entries]
+    finite = [d for d in durs if d is not None]
+    total = max(finite) if finite else DEFAULT_TOTAL_T
+    if any(d is None for d in durs):
+        total = max(total, DEFAULT_TOTAL_T)
+    return jsonify({"ok": True, "entries": entries, "T": round(total, 3)})
+
+
+@app.route("/api/export")
+@login_required
+def api_export():
+    """校验并导出当前配置的 JSON（供下载/分享）"""
+    cfg_raw = request.args.get("cfg", "")
+    try:
+        cfg = json.loads(cfg_raw)
+        raw_entries = cfg.get("entries", [])
+        if not isinstance(raw_entries, list) or not raw_entries:
+            raise ValueError("entries 不能为空")
+        ids = [e.get("id") for e in raw_entries]
+        params = {e.get("id"): e.get("params", {}) for e in raw_entries}
+        entries = validate_config(ids, params)
+        for src, out in zip(raw_entries, entries):
+            slot = src.get("slot", "A")
+            if slot not in VALID_SLOTS:
+                raise ValueError(f"非法槽位：{slot}")
+            if out["id"] == "t_meet" and slot == "Z":
+                raise ValueError("t_meet 需占用本槽与下一字母槽，不能绑定 Z")
+            out["slot"] = slot
+            out["enabled"] = bool(src.get("enabled", True))
+            for nk in ("pointName", "pointName2"):
+                v = src.get(nk)
+                out[nk] = str(v)[:12] if isinstance(v, str) else None
+    except (ValueError, TypeError, KeyError) as e:
+        return jsonify({"ok": False, "error": f"导出配置非法：{e}"}), 400
+
+    payload = json.dumps({"ok": True, "entries": entries}, ensure_ascii=False, indent=2)
+    return Response(
+        payload,
+        mimetype="application/json",
+        headers={"Content-Disposition": "attachment; filename=axis_motion_config.json"},
+    )
+
+
+def _json_candidates(s):
+    """生成若干候选 JSON 文本：逐个 ``` 代码块、全文、首尾花括号切片，以及尾逗号修复版"""
+    out = []
+    for m in re.finditer(r"```(?:json)?\s*(.*?)```", s, re.S | re.I):
+        out.append(m.group(1))
+    out.append(s)
+    i, j = s.find("{"), s.rfind("}")
+    if i != -1 and j > i:
+        out.append(s[i:j + 1])
+    repaired = []
+    for c in out:
+        c = c.strip()
+        if c.startswith("```"):
+            c = c.lstrip("`")
+            if c[:4].lower() == "json":
+                c = c[4:]
+            if c.endswith("```"):
+                c = c[:-3]
+        repaired.append(re.sub(r",\s*([}\]])", r"\1", c.strip()))
+    return out + repaired
+
+
+def extract_json(content):
+    """从模型回复中提取 JSON 对象（容忍代码块、前后杂散文字与尾逗号）"""
+    s = (content or "").strip()
+    for cand in _json_candidates(s):
+        try:
+            v = json.loads(cand)
+        except ValueError:
+            continue
+        if isinstance(v, (dict, list)):
+            return v
+    return None
+
+
+def _ai_settings():
+    """AI 共用配置：环境变量优先，否则读 config/ai_config.json（全站共用一把 Key）"""
+    cfg = {}
+    if AI_CONFIG_PATH.exists():
+        try:
+            cfg = json.loads(AI_CONFIG_PATH.read_text(encoding="utf-8"))
+        except ValueError:
+            cfg = {}
+    return {
+        "apiKey": os.environ.get("AI_API_KEY") or cfg.get("apiKey") or "",
+        "baseUrl": (os.environ.get("AI_BASE_URL") or cfg.get("baseUrl") or DEFAULT_AI_BASE).rstrip("/"),
+        "model": os.environ.get("AI_MODEL") or cfg.get("model") or DEFAULT_AI_MODEL,
+    }
+
+
+def _chat_completion(base, api_key, payload):
+    """调用 OpenAI 兼容 /chat/completions；成功返回 (content, None)，失败返回 (None, 响应元组)"""
+    req = urllib.request.Request(
+        base + "/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + api_key,
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=AI_TIMEOUT_SEC) as resp:
+            raw = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", "replace")[:400]
+        return None, (jsonify({"ok": False, "error": f"模型服务返回 {e.code}：{body}"}), 502)
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        return None, (jsonify({"ok": False, "error": f"无法连接模型服务：{e}"}), 502)
+    try:
+        return raw["choices"][0]["message"]["content"], None
+    except (KeyError, IndexError, TypeError):
+        return None, (jsonify({
+            "ok": False, "error": "模型返回结构异常，未找到 choices[0].message.content",
+        }), 502)
+
+
+@app.route("/api/ai/solve", methods=["POST"])
+@login_required
+def api_ai_solve():
+    """接收题目图片(base64/dataURL)与文字，代理调用 OpenAI 兼容多模态接口求解"""
+    data = request.get_json(silent=True) or {}
+    settings = _ai_settings()
+    api_key = settings["apiKey"]
+    if not api_key:
+        return jsonify({
+            "ok": False,
+            "error": "服务器未配置 AI API Key（config/ai_config.json 或环境变量 AI_API_KEY）",
+        }), 500
+    base = settings["baseUrl"]
+    model = settings["model"]
+
+    image = data.get("image") or ""
+    text = (data.get("text") or "").strip()
+    if not image and not text:
+        return jsonify({"ok": False, "error": "请至少提供题目图片或文字之一"}), 400
+    if not text:
+        text = "请解析图片中的数轴动点题目，按 System Prompt 的 JSON Schema 输出。"
+
+    try:
+        prompt = AI_PROMPT_PATH.read_text(encoding="utf-8")
+    except OSError as e:
+        return jsonify({"ok": False, "error": f"读取 System Prompt 失败：{e}"}), 500
+
+    # 动态注入当前有效槽位列表到 prompt（模板占位符 SLOT_IDS / SLOT_IDS_DISPLAY）
+    slot_ids = json.dumps(sorted(VALID_SLOTS))          # '["A","B","C","D","E","F"]'
+    slot_display = " | ".join(sorted(VALID_SLOTS))      # "A | B | C | D | E | F"
+    prompt = prompt.replace("SLOT_IDS_DISPLAY", slot_display)
+    prompt = prompt.replace("SLOT_IDS", slot_ids)
+
+    user_content = []
+    if image:
+        if not image.startswith("data:"):
+            image = "data:image/png;base64," + image
+        user_content.append({"type": "image_url", "image_url": {"url": image}})
+    user_content.append({"type": "text", "text": text})
+
+    payload = {
+        "model": model,
+        "temperature": 0,
+        "messages": [
+            {"role": "system", "content": prompt},
+            {"role": "user", "content": user_content},
+        ],
+    }
+    content, err = _chat_completion(base, api_key, payload)
+    if err:
+        return err
+
+    parsed = extract_json(content)
+    if not isinstance(parsed, dict):
+        # 模型偶发输出非法 JSON：把原回复作为上下文追加纠正消息，重试一次
+        payload["messages"] = payload["messages"] + [
+            {"role": "assistant", "content": (content or "")[:1500]},
+            {"role": "user", "content": "上面的输出不是合法 JSON。请只重新输出一个完整、合法的 JSON 对象，"
+                                         "除代码块标记外不要任何解释文字。"},
+        ]
+        content, err = _chat_completion(base, api_key, payload)
+        if err:
+            return err
+        parsed = extract_json(content)
+    if not isinstance(parsed, dict):
+        return jsonify({"ok": False, "error": "模型返回不是合法 JSON", "raw": (content or "")[:800]}), 502
+    return jsonify({"ok": True, "data": parsed})
+
+
+
+@app.route("/api/ai/tutor", methods=["POST"])
+@login_required
+def api_ai_tutor():
+    """千问小讲堂：多轮对话式教学（独立于 /api/ai/solve，不复用其单轮逻辑）"""
+    data = request.get_json(silent=True) or {}
+    messages = data.get("messages")   # [{role: "user"|"assistant", content: "..."}]
+    image = data.get("image") or ""   # 可选：题目图片（base64 或 dataURL）
+
+    if not isinstance(messages, list) or not messages:
+        return jsonify({"ok": False, "error": "请提供对话历史 messages"}), 400
+
+    # 只保留最近 10 轮（20 条），并校验消息结构
+    messages = messages[-20:]
+    history = []
+    for msg in messages:
+        if not isinstance(msg, dict) or msg.get("role") not in ("user", "assistant"):
+            return jsonify({"ok": False, "error": "messages 元素必须含 role(user/assistant)"}), 400
+        content = msg.get("content")
+        if not isinstance(content, str) or not content.strip():
+            return jsonify({"ok": False, "error": "messages 元素的 content 必须是非空字符串"}), 400
+        history.append({"role": msg["role"], "content": content})
+
+    try:
+        tutor_prompt = AI_TUTOR_PROMPT_PATH.read_text(encoding="utf-8")
+    except OSError as e:
+        return jsonify({"ok": False, "error": f"读取小讲堂 System Prompt 失败：{e}"}), 500
+
+    settings = _ai_settings()
+    api_key = settings["apiKey"]
+    if not api_key:
+        return jsonify({
+            "ok": False,
+            "error": "服务器未配置 AI API Key（config/ai_config.json 或环境变量 AI_API_KEY）",
+        }), 500
+
+    # 首条 user 消息若带图片，则按多模态格式构造（与 solve 路由一致的 dataURL 归一化）
+    if image and not image.startswith("data:"):
+        image = "data:image/png;base64," + image
+    api_messages = [{"role": "system", "content": tutor_prompt}]
+    image_used = False
+    for m in history:
+        if image and not image_used and m["role"] == "user":
+            api_messages.append({"role": "user", "content": [
+                {"type": "image_url", "image_url": {"url": image}},
+                {"type": "text", "text": m["content"]},
+            ]})
+            image_used = True
+        else:
+            api_messages.append(m)
+
+    payload = {
+        "model": settings["model"],
+        "temperature": 0.7,  # 对话教学比解题（0）更活泼
+        "messages": api_messages,
+    }
+    content, err = _chat_completion(settings["baseUrl"], api_key, payload)
+    if err:
+        return err
+
+    parsed = extract_json(content)
+    if not isinstance(parsed, dict):
+        # 模型未按 JSON 输出时降级：整段文本作为教学回复
+        parsed = {"reply": content, "followup_question": None, "stage": "free", "progress": ""}
+    return jsonify({"ok": True, "data": parsed})
+
+
+if __name__ == "__main__":
+    # 本地默认 127.0.0.1:5000 + debug；生产部署用环境变量覆盖（见 deploy/server_setup.sh）
+    app.run(
+        host=os.environ.get("HOST", "127.0.0.1"),
+        port=int(os.environ.get("PORT", "5000")),
+        debug=os.environ.get("FLASK_DEBUG", "0") == "1",
+    )

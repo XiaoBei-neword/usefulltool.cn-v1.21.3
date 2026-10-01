@@ -1,0 +1,8 @@
+# Python
+__pycache__/
+*.pyc
+
+# 私有配置（本地与服务器各不相同，严禁入库）
+config/users.json
+config/secret_key.txt
+config/ai_config.json
