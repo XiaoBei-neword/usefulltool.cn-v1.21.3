@@ -15,6 +15,7 @@ class Animator {
     this.playing = false;  // 是否播放中
     this.loop = false;     // 循环播放开关
     this.onTick = onTick || function () {};
+    this.onStateChange = function () {};  // 播放/暂停状态变化回调（UI 同步用）
     this._lastTs = null;
     this._frameBound = this._frame.bind(this);
 
@@ -29,8 +30,8 @@ class Animator {
     requestAnimationFrame(this._frameBound);
   }
 
-  play() { this.playing = true; }
-  pause() { this.playing = false; }
+  play() { if (!this.playing) { this.playing = true; this.onStateChange(); } }
+  pause() { if (this.playing) { this.playing = false; this.onStateChange(); } }
   toggle() { if (this.playing) this.pause(); else this.play(); }
 
   setSpeed(s) { this.speed = s; }

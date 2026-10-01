@@ -566,8 +566,8 @@
     const btnPlay = $('btn-play');
     const syncPlayBtn = () => { btnPlay.textContent = animator.playing ? '⏸ 暂停' : '▶ 播放'; };
     btnPlay.addEventListener('click', () => { animator.toggle(); syncPlayBtn(); });
-    // Animator 失焦暂停后同步按钮文字
-    setInterval(syncPlayBtn, 200);
+    // 失焦暂停、播到末尾自动暂停等状态变化统一走回调同步按钮文字
+    animator.onStateChange = syncPlayBtn;
 
     $('btn-step-back').addEventListener('click', () => { animator.stepBack(); syncPlayBtn(); });
     $('btn-step-fwd').addEventListener('click', () => { animator.stepForward(); syncPlayBtn(); });
