@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>数轴动点模拟器 — 选择运动模板</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/ai-helper.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v=build_tag) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/ai-helper.css', v=build_tag) }}">
 </head>
 <body id="page-index">
   <header class="site-header">
@@ -80,8 +80,8 @@
     </div>
   </section>
 
-  <script src="{{ url_for('static', filename='js/ai-common.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/ai-home.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/ai-common.js', v=build_tag) }}"></script>
+  <script src="{{ url_for('static', filename='js/ui.js', v=build_tag) }}"></script>
+  <script src="{{ url_for('static', filename='js/ai-home.js', v=build_tag) }}"></script>
 </body>
 </html>

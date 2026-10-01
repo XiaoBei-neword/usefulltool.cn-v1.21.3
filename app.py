@@ -6,6 +6,8 @@ import os
 import re
 import secrets
 import string
+import subprocess
+import time
 import urllib.error
 import urllib.request
 from functools import wraps
@@ -54,6 +56,32 @@ def _load_secret():
 
 
 app.secret_key = _load_secret()
+
+
+def _build_tag():
+    """静态资源缓存指纹：优先 git 短 sha；无 git 的部署目录退化为 static 最新 mtime"""
+    try:
+        r = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=BASE_DIR, capture_output=True, text=True, timeout=5,
+        )
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    latest = 0
+    for p in (BASE_DIR / "static").rglob("*"):
+        if p.is_file():
+            latest = max(latest, int(p.stat().st_mtime))
+    return str(latest or int(time.time()))
+
+
+BUILD_TAG = _build_tag()
+
+
+@app.context_processor
+def _inject_build_tag():
+    return {"build_tag": BUILD_TAG}
 
 
 def _load_users():

@@ -203,6 +203,7 @@ python app.py
 | 31 | `git check-ignore config/users.json config/secret_key.txt config/ai_config.json` | 三个文件全部被忽略；克隆后按「私有配置」节从 *.example.json 生成真实配置即可启动 |
 | 32 | 查看真源目录与 `git status` | 目录仅 app.py / requirements.txt / README.md / config/ / static/ / templates/ / deploy/（+ .git/.gitignore），无 *.png 与 _task* 产物；工作区干净 |
 | 33 | 融合栈把动点名改为 `<img src=x onerror=alert(1)>` | 数据面板与两点关系行只显示该串文本，不创建 img 元素、不执行脚本（画布标签走 fillText 天然安全） |
+| 34 | 查看页面源码中静态资源 URL | 全部带 `?v=<build_tag>`（git 短 sha；无 git 的部署目录退化为 static 最新 mtime），代码更新后强刷不再命中旧缓存 |
 
 ## 已知限制
 
