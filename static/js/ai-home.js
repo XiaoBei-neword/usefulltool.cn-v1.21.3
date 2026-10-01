@@ -54,7 +54,11 @@
       const r = await fetch('/api/preset', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: spec.map((s) => s.id), params }),
+        body: JSON.stringify({
+          ids: spec.map((s) => s.id),
+          params,
+          slots: spec.map((s) => s.slot || null),
+        }),
       });
       preset = await r.json();
       if (!r.ok || !preset.ok) throw new Error(preset.error || ('HTTP ' + r.status));
@@ -64,15 +68,16 @@
     }
 
     sessionStorage.setItem('aiPending', JSON.stringify({ solve: data, image: aiImage, text }));
-    renderPlan(spec);
+    renderPlan(spec, preset.entries.map((pe) => pe.slot));
     status.textContent = '完成：方案已生成，点击下方按钮进入模拟演示';
   }
 
-  function renderPlan(spec) {
-    const rows = spec.map((s) => {
-      const sec = (s.id === 't_meet' && s.slot) ? '＋' + nextLetter(s.slot) : '';
+  function renderPlan(spec, slots) {
+    const rows = spec.map((s, i) => {
+      const slot = slots[i];
+      const sec = (s.id === 't_meet' && slot) ? '＋' + nextLetter(slot) : '';
       return '<li><b>' + AC.escapeHtml(s.id) + '</b> → 动点 ' +
-        (s.slot ? AC.escapeHtml(s.slot) + sec : '自动分配') +
+        (slot ? AC.escapeHtml(slot) + sec : '自动分配') +
         (s.pointName ? '（名：' + AC.escapeHtml(s.pointName) + '）' : '') +
         (s.params && s.params.endEnabled ? '，结束点 ' + AC.escapeHtml(String(s.params.endX)) : '') +
         '</li>';

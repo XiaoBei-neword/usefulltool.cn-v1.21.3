@@ -107,21 +107,11 @@
     return o;
   }
 
-  /** 为融合栈条目分配默认槽位与默认动点名：t_meet 占 A/B，其余轮转 A-F */
-  function assignDefaultSlots(entries) {
-    const taken = new Set();
-    for (const e of entries) {
-      if (e.id === 't_meet') { e.slot = 'A'; taken.add('A'); taken.add('B'); }
-    }
-    const cycle = MOTION_CONST.SLOTS.filter(s => !taken.has(s));
-    let i = 0;
-    for (const e of entries) {
-      if (e.id !== 't_meet') e.slot = cycle[i++ % cycle.length] || 'F';
-    }
-    // 动点名默认 = 槽位字母（t_meet 的第二动点名 = 另一字母）
+  /** 动点名缺省 = 槽位字母（t_meet 第二动点名 = 下一字母槽）；槽位本身由 /api/preset 统一分配 */
+  function fillDefaultNames(entries) {
     for (const e of entries) {
       if (!e.pointName) e.pointName = e.slot;
-      if (e.id === 't_meet' && !e.pointName2) e.pointName2 = (e.slot === 'A' ? 'B' : 'A');
+      if (e.id === 't_meet' && !e.pointName2) e.pointName2 = meetSecondarySlot(e.slot);
     }
   }
 
@@ -160,18 +150,19 @@
       return;
     }
 
-    // 4. 构建融合栈
+    // 4. 构建融合栈（槽位以后端回传为准，不做本地分配）
+    if (preset.entries.some(pe => !pe.slot)) { showError('配置校验失败：后端未回传槽位'); return; }
     const entries = preset.entries.map(pe => ({
       uid: uidSeed++,
       id: pe.id,
       name: metaById[pe.id].name,
       params: pe.params,
       enabled: true,
-      slot: 'A',
+      slot: pe.slot,
       pointName: null,   // 自定义动点名（默认槽位字母）
       pointName2: null,  // t_meet 第二动点名（默认另一槽位字母）
     }));
-    assignDefaultSlots(entries);
+    fillDefaultNames(entries);
 
     engine = new FusionEngine(entries);
     axis = new Axis();
@@ -261,9 +252,9 @@
       name.className = 'name';
       name.textContent = entry.name;
 
-      // 槽位下拉（t_meet 占本槽+下一字母，故排除 Z）
+      // 槽位下拉（t_meet 占本槽+下一字母，主槽只允许 A–X，Y/Z 留给单槽模板）
       const slotSel = document.createElement('select');
-      const slotOptions = entry.id === 't_meet' ? MOTION_CONST.SLOTS.slice(0, -1) : MOTION_CONST.SLOTS;
+      const slotOptions = entry.id === 't_meet' ? MOTION_CONST.SLOTS.slice(0, -2) : MOTION_CONST.SLOTS;
       for (const s of slotOptions) {
         const o = document.createElement('option');
         o.value = s;
@@ -858,7 +849,7 @@
   const escapeHtml = AC.escapeHtml;
   const miniMarkdown = AC.miniMarkdown;
 
-  /** 把 AI 参数灌入融合栈：先经 /api/preset 归一化校验，再重建 entries */
+  /** 把 AI 参数灌入融合栈：先经 /api/preset 归一化校验（槽位由后端统一分配），再重建 entries */
   async function applyAIExtracted(ep) {
     const spec = (ep && ep.entries) || [];
     if (!spec.length) throw new Error('extracted_params.entries 为空');
@@ -868,34 +859,21 @@
     const res = await fetch('/api/preset', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids, params }),
+      body: JSON.stringify({ ids, params, slots: spec.map(s => s.slot || null) }),
     });
     const preset = await res.json();
     if (!res.ok || !preset.ok) throw new Error(preset.error || ('HTTP ' + res.status));
 
-    // 槽位兜底：AI 未给或冲突时按顺序分配（t_meet 占本槽+下一字母）
-    const taken = new Set();
-    const pairOf = (id, slot) => {
-      if (id !== 't_meet') return [slot];
-      const sec = meetSecondarySlot(slot);
-      return sec ? [slot, sec] : [slot];
-    };
     const entries = preset.entries.map((pe, i) => {
+      if (!pe.slot) throw new Error('后端未回传槽位');
       const s = spec[i] || {};
-      let slot = s.slot;
-      if (!slot || pairOf(pe.id, slot).some(p => taken.has(p))) {
-        slot = (pe.id === 't_meet')
-          ? (MOTION_CONST.SLOTS.slice(0, -1).find(x => !taken.has(x) && !taken.has(meetSecondarySlot(x))) || 'Y')
-          : (MOTION_CONST.SLOTS.find(x => !taken.has(x)) || 'Z');
-      }
-      pairOf(pe.id, slot).forEach(p => taken.add(p));
       return {
         uid: uidSeed++,
         id: pe.id,
         name: metaById[pe.id].name,
         params: pe.params,
         enabled: s.enabled !== false,
-        slot,
+        slot: pe.slot,
         pointName: s.pointName || null,
         pointName2: s.pointName2 || null,
       };

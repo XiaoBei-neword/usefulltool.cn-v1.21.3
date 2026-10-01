@@ -40,6 +40,8 @@ MAX_TEXT_LEN = 2000          # text 参数最大长度
 DEFAULT_TOTAL_T = 30.0       # 存在无限时长模板时的默认总时长（秒）
 VALID_ACTIONS = {"continue", "stop", "reverse", "jump"}
 VALID_SLOTS = set(string.ascii_uppercase)   # A–Z，AI 可按需添加任意多动点
+SLOT_ORDER = string.ascii_uppercase         # 槽位分配顺序真源
+MAX_SLOTS = 26                              # 条目数上限；t_meet 占本槽与下一字母槽
 EPS = 1e-9
 
 app = Flask(__name__)
@@ -316,6 +318,50 @@ def validate_params(tpl, params):
     return result
 
 
+def normalize_slots(items, strict=False):
+    """规范化槽位：输入按融合顺序排列的 [{id, slot?}]，输出等长的合法 slot 列表。
+
+    规则：slot 必须属于 A–Z；t_meet 同时占用本槽与下一字母槽，主槽只允许 A–X
+    （Y/Z 留给单槽模板兜底）；slot 非法、缺省或与已占用槽冲突时——
+    strict=False（/api/preset 与 AI 入口）：按 A–Z 顺序改分第一个满足占槽需求的空槽；
+    strict=True（/api/export 入口，槽位是用户显式选择）：直接抛 ValueError。
+    无空槽可分配时同样抛 ValueError。
+    """
+    if len(items) > MAX_SLOTS:
+        raise ValueError(f"条目过多，最多支持 {MAX_SLOTS} 个动点槽位")
+    n = len(SLOT_ORDER)
+    taken = set()
+    result = []
+    for it in items:
+        need = 2 if it.get("id") == "t_meet" else 1
+        slot = it.get("slot")
+        idx = SLOT_ORDER.find(slot) if isinstance(slot, str) else -1
+        if strict:
+            if idx < 0:
+                raise ValueError(f"非法槽位：{slot}")
+            if need == 2 and idx == n - 1:
+                raise ValueError("t_meet 需占用本槽与下一字母槽，不能绑定 Z")
+            if need == 2 and idx == n - 2:
+                raise ValueError("t_meet 需占用本槽与下一字母槽，不能绑定 Y")
+            if any(SLOT_ORDER[idx + k] in taken for k in range(need)):
+                raise ValueError(f"槽位冲突：{slot} 已被占用")
+        else:
+            if (idx < 0 or (need == 2 and idx > n - 3)
+                    or any(SLOT_ORDER[idx + k] in taken for k in range(need))):
+                idx = -1
+                hi = n - 3 if need == 2 else n - 1     # t_meet 主槽上限 X
+                for cand in range(hi + 1):
+                    if all(SLOT_ORDER[cand + k] not in taken for k in range(need)):
+                        idx = cand
+                        break
+                if idx < 0:
+                    raise ValueError(f"槽位已用尽，最多支持 {MAX_SLOTS} 个动点槽位")
+        for k in range(need):
+            taken.add(SLOT_ORDER[idx + k])
+        result.append(SLOT_ORDER[idx])
+    return result
+
+
 def validate_config(ids, params_by_id):
     """校验模板 id 列表与参数表，返回归一化后的条目列表"""
     known = {t["id"]: t for t in load_templates()}
@@ -430,10 +476,24 @@ def api_templates():
 @app.route("/api/preset", methods=["POST"])
 @login_required
 def api_preset():
-    """接收已选模板 id 列表 + 参数，返回归一化后的运行配置"""
+    """接收已选模板 id 列表 + 参数，返回归一化后的运行配置。
+
+    可选 slots 数组（与 ids 等长，元素为槽位字母或 null）：非法/缺省/冲突的槽位
+    由 normalize_slots 按 A–Z 顺序重新分配，响应 entries[] 每项必含规范化后的 slot。
+    """
     data = request.get_json(silent=True) or {}
     try:
         entries = validate_config(data.get("ids"), data.get("params", {}))
+        slots = data.get("slots")
+        if slots is None:
+            slots = [None] * len(entries)
+        if not isinstance(slots, list) or len(slots) != len(entries):
+            raise ValueError("slots 必须是与 ids 等长的数组")
+        norm = normalize_slots(
+            [{"id": e["id"], "slot": s} for e, s in zip(entries, slots)]
+        )
+        for e, s in zip(entries, norm):
+            e["slot"] = s
     except ValueError as e:
         return jsonify({"ok": False, "error": str(e)}), 400
 
@@ -458,12 +518,12 @@ def api_export():
         ids = [e.get("id") for e in raw_entries]
         params = {e.get("id"): e.get("params", {}) for e in raw_entries}
         entries = validate_config(ids, params)
-        for src, out in zip(raw_entries, entries):
-            slot = src.get("slot", "A")
-            if slot not in VALID_SLOTS:
-                raise ValueError(f"非法槽位：{slot}")
-            if out["id"] == "t_meet" and slot == "Z":
-                raise ValueError("t_meet 需占用本槽与下一字母槽，不能绑定 Z")
+        norm = normalize_slots(
+            [{"id": e["id"], "slot": src.get("slot", "A")}
+             for src, e in zip(raw_entries, entries)],
+            strict=True,
+        )
+        for src, out, slot in zip(raw_entries, entries, norm):
             out["slot"] = slot
             out["enabled"] = bool(src.get("enabled", True))
             for nk in ("pointName", "pointName2"):
