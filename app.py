@@ -7,6 +7,7 @@ import re
 import secrets
 import string
 import subprocess
+import tempfile
 import threading
 import time
 import urllib.error
@@ -60,10 +61,16 @@ def _load_secret():
         return SECRET_PATH.read_text(encoding="utf-8").strip()
     key = secrets.token_hex(32)
     SECRET_PATH.write_text(key, encoding="utf-8")
+    os.chmod(SECRET_PATH, 0o600)
     return key
 
 
 app.secret_key = _load_secret()
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    # 不开 SESSION_COOKIE_SECURE：当前公网是 HTTP，开了会直接登不上
+)
 
 
 def _build_tag():
@@ -158,20 +165,44 @@ def _ai_usage_audit(resp):
     return resp
 
 
+class UserStoreError(Exception):
+    """账号存储（config/users.json）读取/解析失败——与"文件不存在"严格区分"""
+
+
+_users_lock = threading.Lock()
+
+
 def _load_users():
+    """读取账号列表。文件不存在返回 []；解析/读取失败记日志并抛 UserStoreError，
+    绝不把"读坏了"静默当成"一个账号都没有"。"""
     if not USERS_PATH.exists():
         return []
     try:
         return json.loads(USERS_PATH.read_text(encoding="utf-8")).get("users", [])
-    except (ValueError, OSError):
-        return []
+    except (ValueError, OSError) as e:
+        app.logger.error("users.json 读取/解析失败：%s", e)
+        raise UserStoreError(str(e))
 
 
 def _save_users(users):
-    USERS_PATH.write_text(
-        json.dumps({"users": users}, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
+    """原子写入 users.json：同目录临时文件 + fsync + os.replace（权限 0600）。
+
+    调用方须持有 _users_lock。当前为 systemd 单进程部署，进程内锁足够；
+    若将来改为多 worker 部署，必须换成带超时的文件锁。"""
+    fd, tmp = tempfile.mkstemp(dir=USERS_PATH.parent, prefix=".users-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump({"users": users}, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, USERS_PATH)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def login_required(fn):
@@ -189,7 +220,11 @@ def login_required(fn):
 def login():
     username = (request.form.get("username") or "").strip()
     password = request.form.get("password") or ""
-    for u in _load_users():
+    try:
+        users = _load_users()
+    except UserStoreError:
+        return redirect(url_for("index", error="store"))
+    for u in users:
         if u["username"] == username and check_password_hash(u["hash"], password):
             session["user"] = username
             return redirect(url_for("index"))
@@ -207,11 +242,18 @@ def register():
         return redirect(url_for("index", error="badpw", tab="register"))
     if password != confirm:
         return redirect(url_for("index", error="mismatch", tab="register"))
-    users = _load_users()
-    if any(u["username"] == username for u in users):
-        return redirect(url_for("index", error="exists", tab="register"))
-    users.append({"username": username, "hash": generate_password_hash(password)})
-    _save_users(users)
+    try:
+        with _users_lock:   # 读-改-写全程互斥（单进程部署足够；多 worker 需换文件锁）
+            users = _load_users()
+            if any(u["username"] == username for u in users):
+                return redirect(url_for("index", error="exists", tab="register"))
+            users.append({"username": username, "hash": generate_password_hash(password)})
+            _save_users(users)
+    except UserStoreError:
+        return "账号存储暂时不可用，已记录，请联系管理员", 500
+    except OSError as e:
+        app.logger.error("users.json 写入失败：%s", e)
+        return "账号存储暂时不可用，已记录，请联系管理员", 500
     session["user"] = username
     return redirect(url_for("index"))
 
@@ -440,6 +482,7 @@ LOGIN_ERRORS = {
     "badpw": "密码至少 6 位",
     "mismatch": "两次输入的密码不一致",
     "exists": "该用户名已被注册",
+    "store": "账号存储暂时不可用，已记录，请联系管理员",
 }
 
 
