@@ -123,9 +123,9 @@
 #tour-desc { font-size: 13px; color: #3b3690; flex: 1; min-width: 200px; }
 #tour-count { font-size: 12px; color: var(--muted, #656d76); }
 
-/* 讲解步骤：巡演时高亮当前步 */
+/* 讲解步骤：巡演时高亮当前步（步骤元素统一带 data-step，ol/对话气泡通用） */
 #ai-steps li { margin: 4px 0; font-size: 13.5px; line-height: 1.7; }
-#ai-steps li.tour-active {
+#ai-steps [data-step].tour-active {
   background: #fff8e6; border-radius: 6px; padding: 2px 6px;
   box-shadow: inset 3px 0 0 #f0a400;
 }

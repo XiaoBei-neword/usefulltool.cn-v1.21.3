@@ -958,22 +958,24 @@
     }
     steps.innerHTML = '';
     if (isDialogue) {
-      for (const msg of (script.dialogue || [])) {
+      (script.dialogue || []).forEach((msg, k) => {
         const isTeacher = msg && msg.role === 'teacher';
         const bubble = document.createElement('div');
         bubble.className = 'tutor-bubble ' + (isTeacher ? 'teacher' : 'student');
+        bubble.dataset.step = k;
         bubble.innerHTML =
           `<span class="bubble-avatar">${isTeacher ? '👨‍🏫' : '🙋'}</span>` +
           `<div class="bubble-body"><span class="bubble-name">${isTeacher ? '千问老师' : '学生'}</span>` +
           `<div class="bubble-text">${miniMarkdown(msg && msg.text || '')}</div></div>`;
         steps.appendChild(bubble);
-      }
+      });
     } else if (Array.isArray(script)) {
-      for (const s of script) {
+      script.forEach((s, k) => {
         const li = document.createElement('li');
         li.textContent = s;
+        li.dataset.step = k;
         steps.appendChild(li);
-      }
+      });
     }
     const sol = data.solution || {};
     $('ai-final').innerHTML =
@@ -1053,19 +1055,21 @@
     renderer.tourSlot = m.slot || null;
     $('tour-desc').textContent = `t=${MotionUtils.fmt(m.t)}s　${m.desc || ''}`;
     $('tour-count').textContent = `${tour.idx + 1}/${tour.rows.length}`;
-    const lis = $('ai-steps').querySelectorAll('li');
-    lis.forEach((li, k) => li.classList.toggle('tour-active', k === tour.idx));
+    $('ai-steps').querySelectorAll('[data-step]').forEach(el =>
+      el.classList.toggle('tour-active', Number(el.dataset.step) === tour.idx));
     pulseRedraw(1600);
   }
 
-  /** 暂停态下短暂自绘，让巡演高亮环有脉动感（自终止，不占用长期 rAF） */
+  /** 暂停态下短暂自绘，让巡演高亮环有脉动感（模块级单句柄，自终止，不占用长期 rAF） */
+  let pulseHandle = null;
   function pulseRedraw(ms) {
+    if (pulseHandle !== null) cancelAnimationFrame(pulseHandle);
     const t0 = performance.now();
     const step = () => {
       renderer.draw(animator.t);
-      if (performance.now() - t0 < ms) requestAnimationFrame(step);
+      pulseHandle = (performance.now() - t0 < ms) ? requestAnimationFrame(step) : null;
     };
-    requestAnimationFrame(step);
+    pulseHandle = requestAnimationFrame(step);
   }
 
   function setTourAuto(on) {
@@ -1082,7 +1086,7 @@
     setTourAuto(false);
     renderer.tourSlot = null;
     $('tour-bar').hidden = true;
-    $('ai-steps').querySelectorAll('li.tour-active').forEach(li => li.classList.remove('tour-active'));
+    $('ai-steps').querySelectorAll('.tour-active').forEach(el => el.classList.remove('tour-active'));
     tour = null;
   }
 
