@@ -120,6 +120,7 @@ python app.py
   **Ctrl+V 粘贴截图**；也可只填题目文字。大图先在客户端压缩（>200KB 才压，保留小截图清晰度）。
 - **模型接入**：服务器共用一把 Key（`config/ai_config.json`，环境变量 `AI_API_KEY` /
   `AI_BASE_URL` / `AI_MODEL` 优先），默认 DashScope OpenAI 兼容模式 `qwen3-vl-flash`；
+  **模型名以 `config/ai_config.json` 实际值为准**（模拟器讲解区标题实时显示当前模型）；
   前端无需也不可填写 Key。后端 `/api/ai/solve`、`/api/ai/tutor` 用 Python 标准库 urllib
   代理调用，**零新增依赖**。模型偶发输出非法 JSON 时后端会自动追加纠正消息重试一次，
   并容忍代码块/尾逗号/前后杂散文字。
@@ -199,6 +200,8 @@ python app.py
 | 28 | 承接 27 点「自动巡演」 | 播放至下一关键帧自动暂停并定格讲解；到最后一帧后自动退出自动模式 |
 | 29 | 承接 27 点讲解末尾的追问 chip | 讲解区内展开问答气泡：先出现「解题结果摘要」教师泡与问题学生泡，随后教师回复带阶段进度（如 审题 1/4）与新的引导问题按钮 |
 | 30 | AI 锚点故意算错（如 t=2 写成 0） | 验证表该行偏差 1.0e+0 并显示「✗ 交叉验证失败」，其余行偏差 0 |
+| 31 | `git check-ignore config/users.json config/secret_key.txt config/ai_config.json` | 三个文件全部被忽略；克隆后按「私有配置」节从 *.example.json 生成真实配置即可启动 |
+| 32 | 查看真源目录与 `git status` | 目录仅 app.py / requirements.txt / README.md / config/ / static/ / templates/ / deploy/（+ .git/.gitignore），无 *.png 与 _task* 产物；工作区干净 |
 
 ## 已知限制
 

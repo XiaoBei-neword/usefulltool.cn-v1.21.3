@@ -24,7 +24,7 @@ AI_TUTOR_PROMPT_PATH = BASE_DIR / "config" / "ai_tutor_prompt.md"
 
 # AI 解题（阿里云 DashScope OpenAI 兼容模式）默认配置，可被请求/环境变量覆盖
 DEFAULT_AI_BASE = "https://dashscope.aliyuncs.com/compatible-mode/v1"
-DEFAULT_AI_MODEL = "qwen-vl-max"
+DEFAULT_AI_MODEL = "qwen3-vl-flash"
 AI_TIMEOUT_SEC = 180
 
 # 常量集中定义，避免魔法数字
@@ -317,7 +317,7 @@ def index():
 @login_required
 def simulator():
     """模拟器主页面"""
-    return render_template("simulator.html")
+    return render_template("simulator.html", ai_model=_ai_settings()["model"])
 
 
 @app.route("/api/templates")
