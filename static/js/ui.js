@@ -800,7 +800,7 @@
       const p = engine.position(slot, t);
       if (!p) continue;
       const ax = (p.projX != null ? p.projX : p.x);
-      const pname = engine.nameFor(slot, t);
+      const pname = escapeHtml(engine.nameFor(slot, t));
       if (slot === 'A') { pa = ax; na = pname; }
       if (slot === 'B') { pb = ax; nb = pname; }
       const extra = p.kind === 'fold'
