@@ -942,7 +942,9 @@
     autoFitView();
   }
 
-  /** 交叉验证：对每个关键时刻用模拟器 position(t) 重算，与 AI 锚点比对 */
+  /** 交叉验证：对每个关键时刻用模拟器 position(t) 重算，与 AI 锚点比对。
+      归属明确的锚点只与本槽比对（跨槽更优匹配仅作行内附注），
+      归属缺失的行标 ambiguous，存在 ambiguous 时总徽章不得为 ✓（QA-3） */
   function verifySolution(sol) {
     const kms = (sol && sol.key_moments) || [];
     const rows = [];
@@ -953,20 +955,31 @@
         warnings.push('关键时刻缺少 t/pos：' + JSON.stringify(km || {}).slice(0, 60));
         continue;
       }
-      let best = null;
+      let own = null, best = null;
       for (const slot of engine.usedSlots()) {
         const p = engine.position(slot, km.t);
         if (!p || !isFinite(p.x)) continue;
         const dev = Math.hypot(p.x - km.pos.x, (p.y || 0) - (km.pos.y || 0));
         if (!best || dev < best.dev) best = { slot, dev, p };
+        if (slot === km.slot) own = { slot, dev, p };
       }
       if (!best) { warnings.push(`t=${MotionUtils.fmt(km.t)} 时没有任何动点`); continue; }
-      maxDev = Math.max(maxDev, best.dev);
-      rows.push({ t: km.t, slot: km.slot || best.slot, desc: km.desc || '', ai: km.pos, sim: best.p, dev: best.dev });
+      if (own) {
+        maxDev = Math.max(maxDev, own.dev);
+        const note = (best.slot !== own.slot && best.dev < own.dev - MOTION_CONST.EPS)
+          ? `疑似属于 ${best.slot}` : '';
+        rows.push({ t: km.t, slot: own.slot, desc: km.desc || '', ai: km.pos, sim: own.p, dev: own.dev, note, ambiguous: false });
+      } else {
+        if (km.slot) warnings.push(`t=${MotionUtils.fmt(km.t)} 时锚点指定的 ${km.slot} 点不存在，按最近点比对`);
+        maxDev = Math.max(maxDev, best.dev);
+        rows.push({ t: km.t, slot: km.slot || best.slot, desc: km.desc || '', ai: km.pos, sim: best.p, dev: best.dev, note: '归属未指明，按最近点比对', ambiguous: true });
+      }
     }
+    const ambiguous = rows.some(r => r.ambiguous);
     return {
-      rows, maxDev, warnings,
-      match: rows.length > 0 && maxDev <= AI_VERIFY_EPS,
+      rows, maxDev, warnings, ambiguous,
+      sufficient: rows.length >= 2,
+      match: rows.length >= 2 && !ambiguous && maxDev <= AI_VERIFY_EPS,
       rounded: maxDev <= AI_VERIFY_ROUND_EPS,
     };
   }
@@ -979,14 +992,19 @@
 
     const badge = v.match
       ? '<span class="ok">✓ 交叉验证通过</span>'
-      : (v.rounded
-        ? `<span class="bad">△ 仅四舍五入后吻合（最大偏差 ${v.maxDev.toExponential(1)}）</span>`
-        : '<span class="bad">✗ 交叉验证失败</span>');
+      : (!v.sufficient
+        ? '<span class="bad">△ 锚点过少，验证不足</span>'
+        : (v.ambiguous
+          ? '<span class="bad">△ 锚点归属未指明</span>'
+          : (v.rounded
+            ? `<span class="bad">△ 仅四舍五入后吻合（最大偏差 ${v.maxDev.toExponential(1)}）</span>`
+            : '<span class="bad">✗ 交叉验证失败</span>')));
     let html = `${badge}　锚点 ${v.rows.length} 个，最大偏差 ${v.maxDev.toExponential(2)}（容差 ${AI_VERIFY_EPS}）`;
     if (v.rows.length) {
       html += '<table><tr><th>t</th><th>动点</th><th>AI 锚点</th><th>模拟器</th><th>偏差</th></tr>';
       for (const r of v.rows) {
-        html += `<tr><td>${MotionUtils.fmt(r.t)}</td><td>${escapeHtml(r.slot)}</td>` +
+        html += `<tr><td>${MotionUtils.fmt(r.t)}</td>` +
+          `<td>${escapeHtml(r.slot)}${r.note ? `（${escapeHtml(r.note)}）` : ''}</td>` +
           `<td>(${MotionUtils.fmt(r.ai.x)}, ${MotionUtils.fmt(r.ai.y || 0)})</td>` +
           `<td>(${MotionUtils.fmt(r.sim.x)}, ${MotionUtils.fmt(r.sim.y || 0)})</td>` +
           `<td>${r.dev.toExponential(1)}</td></tr>`;
