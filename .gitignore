@@ -1,6 +1,8 @@
 # Python
 __pycache__/
 *.pyc
+.venv/
+*.tmp
 
 # 运行产物
 logs/
