@@ -25,7 +25,7 @@
 
 ```json
 {
-  "reply": "你的教学回复文本（可含 Markdown 格式：##标题、**加粗**、`公式`）",
+  "reply": "你的教学回复文本（可含 Markdown 格式：##标题、**加粗**、`公式`；严禁 LaTeX 语法如 $、\frac、\times、\Rightarrow，公式用纯文本：× ÷ ≤ ≥ ≠ ⇒ √，分式写 (a+b)/c，下标写 x_P）",
   "followup_question": "（可选）你想追问学生的引导性问题，为 null 则不追问",
   "stage": "current_stage_name",
   "progress": "已完成阶段数/总阶段数（如 2/4）"
