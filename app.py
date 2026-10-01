@@ -7,13 +7,14 @@ import re
 import secrets
 import string
 import subprocess
+import threading
 import time
 import urllib.error
 import urllib.request
 from functools import wraps
 from pathlib import Path
 
-from flask import Flask, Response, jsonify, redirect, render_template, request, session, url_for
+from flask import Flask, Response, g, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -27,7 +28,12 @@ AI_TUTOR_PROMPT_PATH = BASE_DIR / "config" / "ai_tutor_prompt.md"
 # AI 解题（阿里云 DashScope OpenAI 兼容模式）默认配置，可被请求/环境变量覆盖
 DEFAULT_AI_BASE = "https://dashscope.aliyuncs.com/compatible-mode/v1"
 DEFAULT_AI_MODEL = "qwen3-vl-flash"
-AI_TIMEOUT_SEC = 180
+AI_SOLVE_TIMEOUT = int(os.environ.get("AI_SOLVE_TIMEOUT", "90"))   # solve 路由模型超时（秒）
+AI_TUTOR_TIMEOUT = int(os.environ.get("AI_TUTOR_TIMEOUT", "60"))   # tutor 路由模型超时（秒）
+AI_RATE_LIMIT = int(os.environ.get("AI_RATE_LIMIT", "10"))         # 每用户滑动窗口内最大调用次数
+AI_RATE_WINDOW = int(os.environ.get("AI_RATE_WINDOW", "60"))       # 滑动窗口长度（秒）
+AI_DAILY_QUOTA = int(os.environ.get("AI_DAILY_QUOTA", "400"))      # 全站当日总调用上限
+AI_USAGE_LOG = BASE_DIR / "logs" / "ai_usage.log"
 
 # 常量集中定义，避免魔法数字
 MAX_TEXT_LEN = 2000          # text 参数最大长度
@@ -82,6 +88,72 @@ BUILD_TAG = _build_tag()
 @app.context_processor
 def _inject_build_tag():
     return {"build_tag": BUILD_TAG}
+
+
+# 题目图片以 base64 放在 JSON body 里，单请求上限 12MB（前端已有客户端压缩兜底）
+app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024
+
+
+@app.errorhandler(413)
+def _payload_too_large(_e):
+    return jsonify({"ok": False, "error": "请求体过大（超过 12MB），请压缩图片后重试"}), 413
+
+
+# ---------------------------------------------------------------------------
+# AI 调用限流与用量审计（纯标准库：进程内滑动窗口 + 当日全站总额）
+# ---------------------------------------------------------------------------
+
+_ai_calls = {}                 # username -> [时间戳]（窗口内）
+_ai_daily = {"date": "", "count": 0}
+_ai_rate_lock = threading.Lock()
+
+
+def _ai_rate_check(username):
+    """滑动窗口限流 + 当日总配额；放行返回 None，拦截返回 (响应, 429)"""
+    now = time.time()
+    today = time.strftime("%Y-%m-%d")
+    with _ai_rate_lock:
+        ts = [t for t in _ai_calls.get(username, []) if now - t < AI_RATE_WINDOW]
+        _ai_calls[username] = ts
+        if len(ts) >= AI_RATE_LIMIT:
+            wait = int(AI_RATE_WINDOW - (now - ts[0])) + 1
+            return jsonify({"ok": False, "error": f"调用过于频繁，请 {wait} 秒后再试"}), 429
+        if _ai_daily["date"] != today:
+            _ai_daily["date"] = today
+            _ai_daily["count"] = 0
+        if _ai_daily["count"] >= AI_DAILY_QUOTA:
+            return jsonify({"ok": False, "error": "今日 AI 调用总额度已用完，请明天再试"}), 429
+        ts.append(now)
+        _ai_daily["count"] += 1
+    return None
+
+
+@app.before_request
+def _ai_usage_begin():
+    if request.path.startswith("/api/ai/"):
+        g.ai_t0 = time.time()
+
+
+@app.after_request
+def _ai_usage_audit(resp):
+    """每次 /api/ai/* 结束追加一行用量日志；日志永不写进接口响应"""
+    t0 = g.get("ai_t0") if hasattr(g, "ai_t0") else None
+    if t0 is None:
+        return resp
+    try:
+        AI_USAGE_LOG.parent.mkdir(exist_ok=True)
+        with AI_USAGE_LOG.open("a", encoding="utf-8") as f:
+            f.write("\t".join([
+                time.strftime("%Y-%m-%d %H:%M:%S"),
+                session.get("user", "-"),
+                request.path,
+                getattr(g, "ai_model", "-"),
+                f"{time.time() - t0:.2f}s",
+                str(resp.status_code),
+            ]) + "\n")
+    except OSError:
+        app.logger.warning("AI 用量日志写入失败", exc_info=True)
+    return resp
 
 
 def _load_users():
@@ -458,7 +530,7 @@ def _ai_settings():
     }
 
 
-def _chat_completion(base, api_key, payload):
+def _chat_completion(base, api_key, payload, timeout):
     """调用 OpenAI 兼容 /chat/completions；成功返回 (content, None)，失败返回 (None, 响应元组)"""
     req = urllib.request.Request(
         base + "/chat/completions",
@@ -470,7 +542,7 @@ def _chat_completion(base, api_key, payload):
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=AI_TIMEOUT_SEC) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             raw = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")[:400]
@@ -490,6 +562,9 @@ def _chat_completion(base, api_key, payload):
 def api_ai_solve():
     """接收题目图片(base64/dataURL)与文字，代理调用 OpenAI 兼容多模态接口求解"""
     data = request.get_json(silent=True) or {}
+    limited = _ai_rate_check(session.get("user", "-"))
+    if limited:
+        return limited
     settings = _ai_settings()
     api_key = settings["apiKey"]
     if not api_key:
@@ -499,6 +574,7 @@ def api_ai_solve():
         }), 500
     base = settings["baseUrl"]
     model = settings["model"]
+    g.ai_model = model
 
     image = data.get("image") or ""
     text = (data.get("text") or "").strip()
@@ -533,7 +609,7 @@ def api_ai_solve():
             {"role": "user", "content": user_content},
         ],
     }
-    content, err = _chat_completion(base, api_key, payload)
+    content, err = _chat_completion(base, api_key, payload, AI_SOLVE_TIMEOUT)
     if err:
         return err
 
@@ -545,7 +621,7 @@ def api_ai_solve():
             {"role": "user", "content": "上面的输出不是合法 JSON。请只重新输出一个完整、合法的 JSON 对象，"
                                          "除代码块标记外不要任何解释文字。"},
         ]
-        content, err = _chat_completion(base, api_key, payload)
+        content, err = _chat_completion(base, api_key, payload, AI_SOLVE_TIMEOUT)
         if err:
             return err
         parsed = extract_json(content)
@@ -560,6 +636,9 @@ def api_ai_solve():
 def api_ai_tutor():
     """千问小讲堂：多轮对话式教学（独立于 /api/ai/solve，不复用其单轮逻辑）"""
     data = request.get_json(silent=True) or {}
+    limited = _ai_rate_check(session.get("user", "-"))
+    if limited:
+        return limited
     messages = data.get("messages")   # [{role: "user"|"assistant", content: "..."}]
     image = data.get("image") or ""   # 可选：题目图片（base64 或 dataURL）
 
@@ -589,6 +668,7 @@ def api_ai_tutor():
             "ok": False,
             "error": "服务器未配置 AI API Key（config/ai_config.json 或环境变量 AI_API_KEY）",
         }), 500
+    g.ai_model = settings["model"]
 
     # 首条 user 消息若带图片，则按多模态格式构造（与 solve 路由一致的 dataURL 归一化）
     if image and not image.startswith("data:"):
@@ -610,7 +690,7 @@ def api_ai_tutor():
         "temperature": 0.7,  # 对话教学比解题（0）更活泼
         "messages": api_messages,
     }
-    content, err = _chat_completion(settings["baseUrl"], api_key, payload)
+    content, err = _chat_completion(settings["baseUrl"], api_key, payload, AI_TUTOR_TIMEOUT)
     if err:
         return err
 

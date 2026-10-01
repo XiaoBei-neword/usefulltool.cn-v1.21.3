@@ -124,6 +124,11 @@ python app.py
   前端无需也不可填写 Key。后端 `/api/ai/solve`、`/api/ai/tutor` 用 Python 标准库 urllib
   代理调用，**零新增依赖**。模型偶发输出非法 JSON 时后端会自动追加纠正消息重试一次，
   并容忍代码块/尾逗号/前后杂散文字。
+- **调用保护**：每用户滑动窗口限流（默认 60 秒 10 次，`AI_RATE_LIMIT` / `AI_RATE_WINDOW`
+  可调，超限返回 429 并提示剩余秒数）+ 全站当日总配额（`AI_DAILY_QUOTA`，默认 400）；
+  请求体上限 12MB（超限返回 413 JSON）；模型超时 `AI_SOLVE_TIMEOUT`（默认 90s）/
+  `AI_TUTOR_TIMEOUT`（默认 60s）；每次调用追加一行用量审计到 `logs/ai_usage.log`
+  （时间/用户/路由/模型/耗时/状态码，该目录已 gitignore，且绝不出现在接口响应里）。
 - **System Prompt**：`config/ai_system_prompt.md`（可直接编辑）。其中参数 schema 与
   `config/templates.json` 完全一致；槽位列表（A–Z）以占位符动态注入。AI 返回的 entries
   会先经 `/api/preset` 归一化校验再灌入融合栈，非法参数会显示后端中文错误而不会污染画布。
@@ -204,6 +209,8 @@ python app.py
 | 32 | 查看真源目录与 `git status` | 目录仅 app.py / requirements.txt / README.md / config/ / static/ / templates/ / deploy/（+ .git/.gitignore），无 *.png 与 _task* 产物；工作区干净 |
 | 33 | 融合栈把动点名改为 `<img src=x onerror=alert(1)>` | 数据面板与两点关系行只显示该串文本，不创建 img 元素、不执行脚本（画布标签走 fillText 天然安全） |
 | 34 | 查看页面源码中静态资源 URL | 全部带 `?v=<build_tag>`（git 短 sha；无 git 的部署目录退化为 static 最新 mtime），代码更新后强刷不再命中旧缓存 |
+| 35 | 同一账号 60 秒内连续点 11 次「AI 解题」 | 前 10 次正常，第 11 次提示「调用过于频繁，请 N 秒后再试」；换账号立即可用 |
+| 36 | 上传超过 12MB 的题目图（或抓包放大请求体） | 返回 413 JSON「请求体过大」而非 HTML 错误页；logs/ai_usage.log 逐次记录调用 |
 
 ## 已知限制
 
