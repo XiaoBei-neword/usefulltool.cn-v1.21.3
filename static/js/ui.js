@@ -782,32 +782,89 @@
     updateDescribe(t);
   }
 
+  /* 数据面板行级缓存：行结构仅在动点集合/两点关系/空态变化时重建，
+     其余每帧只改写发生变化的文本节点（文案与结构同原版逐字一致） */
+  const dp = { sig: null, tSpan: null, tText: null, slotRows: new Map(), relSpan: null, relText: null };
+
   function updateDataPanel(t) {
     const panel = $('data-panel');
-    const parts = [];
-    parts.push(`<div class="data-row"><b>当前时刻</b>　t = ${t.toFixed(2)} s</div>`);
+    const vis = [];
+    const cell = new Map();
     let pa = null, pb = null, na = null, nb = null;
     for (const slot of MOTION_CONST.SLOTS) {
       const p = engine.position(slot, t);
       if (!p) continue;
       const ax = (p.projX != null ? p.projX : p.x);
-      const pname = escapeHtml(engine.nameFor(slot, t));
+      const pname = engine.nameFor(slot, t);
       if (slot === 'A') { pa = ax; na = pname; }
       if (slot === 'B') { pb = ax; nb = pname; }
-      const extra = p.kind === 'fold'
-        ? `（折线读数 ${MotionUtils.fmt(p.reading)}，位置 (${MotionUtils.fmt(p.x)}, ${MotionUtils.fmt(p.y)})）` : '';
-      parts.push(
-        `<div class="data-row"><b style="color:${MOTION_CONST.SLOT_COLORS[slot]}">${pname} 点</b>　` +
-        `坐标 x = ${MotionUtils.fmt(ax)}${extra}，距原点 |x| = ${MotionUtils.fmt(Math.abs(ax))}</div>`
-      );
+      vis.push(slot);
+      cell.set(slot, {
+        pname,
+        text: `坐标 x = ${MotionUtils.fmt(ax)}` +
+          (p.kind === 'fold'
+            ? `（折线读数 ${MotionUtils.fmt(p.reading)}，位置 (${MotionUtils.fmt(p.x)}, ${MotionUtils.fmt(p.y)})）` : '') +
+          `，距原点 |x| = ${MotionUtils.fmt(Math.abs(ax))}`,
+      });
     }
-    if (pa != null && pb != null) {
-      parts.push(
-        `<div class="data-row"><b>两点关系</b>　|${na}−${nb}| = ${MotionUtils.fmt(Math.abs(pa - pb))}，中点 = ${MotionUtils.fmt((pa + pb) / 2)}</div>`
-      );
+    const hasRel = pa != null && pb != null;
+    const sig = vis.join(',') + (hasRel ? '|R' : '') + (!vis.length ? '|E' : '');
+    if (sig !== dp.sig) {
+      dp.sig = sig;
+      dp.slotRows.clear();
+      dp.tText = null;
+      dp.relText = null;
+      panel.innerHTML = '';
+      const tDiv = document.createElement('div');
+      tDiv.className = 'data-row';
+      tDiv.innerHTML = '<b>当前时刻</b>　';
+      dp.tSpan = document.createElement('span');
+      tDiv.appendChild(dp.tSpan);
+      panel.appendChild(tDiv);
+      for (const slot of vis) {
+        const div = document.createElement('div');
+        div.className = 'data-row';
+        const b = document.createElement('b');
+        b.style.color = MOTION_CONST.SLOT_COLORS[slot];
+        const nameSpan = document.createElement('span');
+        b.appendChild(nameSpan);
+        b.appendChild(document.createTextNode(' 点'));
+        const valSpan = document.createElement('span');
+        div.appendChild(b);
+        div.appendChild(document.createTextNode('　'));
+        div.appendChild(valSpan);
+        panel.appendChild(div);
+        dp.slotRows.set(slot, { nameSpan, valSpan, name: null, text: null });
+      }
+      if (hasRel) {
+        const div = document.createElement('div');
+        div.className = 'data-row';
+        div.innerHTML = '<b>两点关系</b>　';
+        dp.relSpan = document.createElement('span');
+        div.appendChild(dp.relSpan);
+        panel.appendChild(div);
+      } else {
+        dp.relSpan = null;
+      }
+      if (!vis.length) {
+        const div = document.createElement('div');
+        div.className = 'data-row';
+        div.textContent = '暂无动点（融合栈为空或全部禁用）';
+        panel.appendChild(div);
+      }
     }
-    if (!engine.usedSlots().length) parts.push('<div class="data-row">暂无动点（融合栈为空或全部禁用）</div>');
-    panel.innerHTML = parts.join('');
+    const tText = `t = ${t.toFixed(2)} s`;
+    if (tText !== dp.tText) { dp.tText = tText; dp.tSpan.textContent = tText; }
+    for (const slot of vis) {
+      const c = cell.get(slot);
+      const r = dp.slotRows.get(slot);
+      if (c.pname !== r.name) { r.name = c.pname; r.nameSpan.textContent = c.pname; }
+      if (c.text !== r.text) { r.text = c.text; r.valSpan.textContent = c.text; }
+    }
+    if (hasRel) {
+      const rel = `|${na}−${nb}| = ${MotionUtils.fmt(Math.abs(pa - pb))}，中点 = ${MotionUtils.fmt((pa + pb) / 2)}`;
+      if (rel !== dp.relText) { dp.relText = rel; dp.relSpan.textContent = rel; }
+    }
   }
 
   /** 事件日志：t ≤ 当前时刻的事件按序展示（回放/倒放时自动增删） */
