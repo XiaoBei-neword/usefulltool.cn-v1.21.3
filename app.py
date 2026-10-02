@@ -665,9 +665,6 @@ def _chat_completion(base, api_key, payload, timeout):
 def api_ai_solve():
     """接收题目图片(base64/dataURL)与文字，代理调用 OpenAI 兼容多模态接口求解"""
     data = request.get_json(silent=True) or {}
-    limited = _ai_rate_check(session.get("user", "-"))
-    if limited:
-        return limited
     settings = _ai_settings()
     api_key = settings["apiKey"]
     if not api_key:
@@ -690,6 +687,11 @@ def api_ai_solve():
         prompt = AI_PROMPT_PATH.read_text(encoding="utf-8")
     except OSError as e:
         return jsonify({"ok": False, "error": f"读取 System Prompt 失败：{e}"}), 500
+
+    # 校验全通过后才计数：零模型调用的请求（空 body/无 Key/读 prompt 失败）不消耗配额
+    limited = _ai_rate_check(session.get("user", "-"))
+    if limited:
+        return limited
 
     # 动态注入当前有效槽位列表到 prompt（模板占位符 SLOT_IDS / SLOT_IDS_DISPLAY）
     slot_ids = json.dumps(sorted(VALID_SLOTS))          # '["A","B","C","D","E","F"]'
@@ -739,9 +741,6 @@ def api_ai_solve():
 def api_ai_tutor():
     """千问小讲堂：多轮对话式教学（独立于 /api/ai/solve，不复用其单轮逻辑）"""
     data = request.get_json(silent=True) or {}
-    limited = _ai_rate_check(session.get("user", "-"))
-    if limited:
-        return limited
     messages = data.get("messages")   # [{role: "user"|"assistant", content: "..."}]
     image = data.get("image") or ""   # 可选：题目图片（base64 或 dataURL）
 
@@ -771,6 +770,11 @@ def api_ai_tutor():
             "ok": False,
             "error": "服务器未配置 AI API Key（config/ai_config.json 或环境变量 AI_API_KEY）",
         }), 500
+
+    # 校验全通过后才计数：零模型调用的请求（空 messages/无 Key/读 prompt 失败）不消耗配额
+    limited = _ai_rate_check(session.get("user", "-"))
+    if limited:
+        return limited
     g.ai_model = settings["model"]
 
     # 首条 user 消息若带图片，则按多模态格式构造（与 solve 路由一致的 dataURL 归一化）
