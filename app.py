@@ -121,7 +121,8 @@ _ai_rate_lock = threading.Lock()
 
 
 def _ai_rate_check(username):
-    """滑动窗口限流 + 每用户日额度 + 全站兜底；放行返回 None，拦截返回 (响应, 429)"""
+    """滑动窗口限流 + 每用户日额度（AI_USER_DAILY_QUOTA，默认 20 次/用户/日）
+    + 全站兜底（AI_GLOBAL_DAILY_CAP，默认 400 次/日）；放行返回 None，拦截返回 (响应, 429)"""
     now = time.time()
     today = time.strftime("%Y-%m-%d")
     with _ai_rate_lock:
