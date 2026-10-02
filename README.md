@@ -213,7 +213,7 @@ python app.py
 | 32 | 查看真源目录与 `git status` | 目录仅 app.py / requirements.txt / README.md / config/ / static/ / templates/ / deploy/（+ .git/.gitignore），无 *.png 与 _task* 产物；工作区干净 |
 | 33 | 融合栈把动点名改为 `<img src=x onerror=alert(1)>` | 数据面板与两点关系行只显示该串文本，不创建 img 元素、不执行脚本（画布标签走 fillText 天然安全） |
 | 34 | 查看页面源码中静态资源 URL | 全部带 `?v=<build_tag>`（git 短 sha；无 git 的部署目录退化为 static 最新 mtime），代码更新后强刷不再命中旧缓存 |
-| 35 | 同一账号 60 秒内连续点 11 次「AI 解题」 | 前 10 次正常，第 11 次提示「调用过于频繁，请 N 秒后再试」；换账号立即可用 |
+| 35 | 同一账号 60 秒内连续点 11 次「AI 解题」 | 前 10 次正常，第 11 次提示「调用过于频繁，请 N 秒后再试」；换账号立即可用（除非该用户本人日额度已用尽；本人日额度耗尽提示「你今天的使用次数已用完，明天恢复」，全站兜底耗尽提示「今日全站额度已用完」） |
 | 36 | 上传超过 12MB 的题目图（或抓包放大请求体） | 返回 413 JSON「请求体过大」而非 HTML 错误页；logs/ai_usage.log 逐次记录调用 |
 | 37 | 抓包 POST /api/preset：slots 传 ["S1"]；或 ids 传 60 个模板 | "S1" 被规范化为合法空槽（响应不含 S1）；60 个 id 返回 400「条目过多，最多支持 26 个动点槽位」；导出 4 条同槽 A 返回 400「槽位冲突」 |
 | 38 | 把 config/users.json 改成坏 JSON 后访问 /register 与 /login（在副本目录操作） | /register 返回 500「账号存储暂时不可用」且不新增账号；/login 跳回 /?error=store 并显示同样提示；20 线程并发注册 20 个不同账号后 users.json 完整可解析、config/ 下无 .tmp 残留（%TEMP% 副本验证，真源文件不受影响） |

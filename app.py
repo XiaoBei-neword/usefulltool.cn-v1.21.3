@@ -33,7 +33,9 @@ AI_SOLVE_TIMEOUT = int(os.environ.get("AI_SOLVE_TIMEOUT", "90"))   # solve 路�
 AI_TUTOR_TIMEOUT = int(os.environ.get("AI_TUTOR_TIMEOUT", "60"))   # tutor 路由模型超时（秒）
 AI_RATE_LIMIT = int(os.environ.get("AI_RATE_LIMIT", "10"))         # 每用户滑动窗口内最大调用次数
 AI_RATE_WINDOW = int(os.environ.get("AI_RATE_WINDOW", "60"))       # 滑动窗口长度（秒）
-AI_DAILY_QUOTA = int(os.environ.get("AI_DAILY_QUOTA", "400"))      # 全站当日总调用上限
+AI_USER_DAILY_QUOTA = int(os.environ.get("AI_USER_DAILY_QUOTA", "40"))    # 每用户当日调用上限
+# 全站当日兜底上限；旧环境变量名 AI_DAILY_QUOTA 保留兼容，不再作为用户级额度
+AI_GLOBAL_DAILY_CAP = int(os.environ.get("AI_GLOBAL_DAILY_CAP", os.environ.get("AI_DAILY_QUOTA", "400")))
 AI_USAGE_LOG = BASE_DIR / "logs" / "ai_usage.log"
 
 # 常量集中定义，避免魔法数字
@@ -113,12 +115,13 @@ def _payload_too_large(_e):
 # ---------------------------------------------------------------------------
 
 _ai_calls = {}                 # username -> [时间戳]（窗口内）
-_ai_daily = {"date": "", "count": 0}
+_ai_daily_users = {}           # username -> {"date","count"}（每用户当日）
+_ai_daily_global = {"date": "", "count": 0}   # 全站当日兜底
 _ai_rate_lock = threading.Lock()
 
 
 def _ai_rate_check(username):
-    """滑动窗口限流 + 当日总配额；放行返回 None，拦截返回 (响应, 429)"""
+    """滑动窗口限流 + 每用户日额度 + 全站兜底；放行返回 None，拦截返回 (响应, 429)"""
     now = time.time()
     today = time.strftime("%Y-%m-%d")
     with _ai_rate_lock:
@@ -127,13 +130,20 @@ def _ai_rate_check(username):
         if len(ts) >= AI_RATE_LIMIT:
             wait = int(AI_RATE_WINDOW - (now - ts[0])) + 1
             return jsonify({"ok": False, "error": f"调用过于频繁，请 {wait} 秒后再试"}), 429
-        if _ai_daily["date"] != today:
-            _ai_daily["date"] = today
-            _ai_daily["count"] = 0
-        if _ai_daily["count"] >= AI_DAILY_QUOTA:
-            return jsonify({"ok": False, "error": "今日 AI 调用总额度已用完，请明天再试"}), 429
+        user = _ai_daily_users.get(username)
+        if not user or user["date"] != today:
+            user = {"date": today, "count": 0}
+            _ai_daily_users[username] = user
+        if user["count"] >= AI_USER_DAILY_QUOTA:
+            return jsonify({"ok": False, "error": "你今天的使用次数已用完，明天恢复"}), 429
+        if _ai_daily_global["date"] != today:
+            _ai_daily_global["date"] = today
+            _ai_daily_global["count"] = 0
+        if _ai_daily_global["count"] >= AI_GLOBAL_DAILY_CAP:
+            return jsonify({"ok": False, "error": "今日全站额度已用完"}), 429
         ts.append(now)
-        _ai_daily["count"] += 1
+        user["count"] += 1
+        _ai_daily_global["count"] += 1
     return None
 
 
