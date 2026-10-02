@@ -33,7 +33,7 @@ AI_SOLVE_TIMEOUT = int(os.environ.get("AI_SOLVE_TIMEOUT", "90"))   # solve 路�
 AI_TUTOR_TIMEOUT = int(os.environ.get("AI_TUTOR_TIMEOUT", "60"))   # tutor 路由模型超时（秒）
 AI_RATE_LIMIT = int(os.environ.get("AI_RATE_LIMIT", "10"))         # 每用户滑动窗口内最大调用次数
 AI_RATE_WINDOW = int(os.environ.get("AI_RATE_WINDOW", "60"))       # 滑动窗口长度（秒）
-AI_USER_DAILY_QUOTA = int(os.environ.get("AI_USER_DAILY_QUOTA", "40"))    # 每用户当日调用上限
+AI_USER_DAILY_QUOTA = int(os.environ.get("AI_USER_DAILY_QUOTA", "20"))    # 每用户当日调用上限
 # 全站当日兜底上限；旧环境变量名 AI_DAILY_QUOTA 保留兼容，不再作为用户级额度
 AI_GLOBAL_DAILY_CAP = int(os.environ.get("AI_GLOBAL_DAILY_CAP", os.environ.get("AI_DAILY_QUOTA", "400")))
 AI_USAGE_LOG = BASE_DIR / "logs" / "ai_usage.log"

@@ -127,7 +127,8 @@ python app.py
   代理调用，**零新增依赖**。模型偶发输出非法 JSON 时后端会自动追加纠正消息重试一次，
   并容忍代码块/尾逗号/前后杂散文字。
 - **调用保护**：每用户滑动窗口限流（默认 60 秒 10 次，`AI_RATE_LIMIT` / `AI_RATE_WINDOW`
-  可调，超限返回 429 并提示剩余秒数）+ 全站当日总配额（`AI_DAILY_QUOTA`，默认 400）；
+  可调，超限返回 429 并提示剩余秒数）+ 每用户日额度（`AI_USER_DAILY_QUOTA`，默认 20 次/用户/日）
+  + 全站当日兜底配额（`AI_GLOBAL_DAILY_CAP`，默认 400 次/日，旧名 `AI_DAILY_QUOTA` 兼容）；
   请求体上限 12MB（超限返回 413 JSON）；模型超时 `AI_SOLVE_TIMEOUT`（默认 90s）/
   `AI_TUTOR_TIMEOUT`（默认 60s）；每次调用追加一行用量审计到 `logs/ai_usage.log`
   （时间/用户/路由/模型/耗时/状态码，该目录已 gitignore，且绝不出现在接口响应里）。
