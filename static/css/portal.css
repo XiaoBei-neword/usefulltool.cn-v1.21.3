@@ -1,0 +1,176 @@
+/* static/css/portal.css — 面板主页（/portal）专用样式
+ *
+ * 色彩纪律（Designing P-B 规格第 6 条）：本文件只消费 main.css :root 的 var()，
+ * 不得出现任何 #RRGGBB / rgb() 硬编码色值；卡片主色走 --primary* 系列，
+ * 不使用 --color-ai*（面板不是 AI 归属区）。
+ * 尺度同样复用 main.css 的 --sp-* / --radius-* / --shadow-* / --fs-* token。
+ * main.css / ai-helper.css 本次零触碰。
+ */
+
+#page-portal {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+/* 顶栏：复用 .site-header 的渐变与白字（main.css 已定义，此处不重复声明） */
+#page-portal .site-header h1 {
+  font-size: var(--fs-lg);
+  margin: 0;
+  letter-spacing: .5px;
+}
+
+/* ---------- 主内容区 ---------- */
+.portal-main {
+  flex: 1;
+  max-width: 1080px;
+  width: 100%;
+  margin: 0 auto;
+  padding: var(--sp-5) var(--sp-4);
+}
+
+/* ---------- 功能卡网格：auto-fill 天然满足三/两/单列，无需断点特判 ---------- */
+.portal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--sp-4);
+}
+
+/* ---------- 卡片本体（比模板卡大一档） ---------- */
+.portal-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--sp-5);
+  text-decoration: none;
+  color: var(--text);
+  transition: box-shadow .15s, transform .15s, border-color .15s;
+}
+
+a.portal-card:hover {
+  box-shadow: var(--shadow-card);
+  transform: translateY(-2px);
+  border-color: var(--primary);
+}
+
+a.portal-card:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.card-icon {
+  /* 规格② 48px 图标位 */
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  line-height: 1;
+  background: var(--primary-wash);
+  color: var(--primary-ink);
+  border-radius: var(--radius-md);
+  margin-bottom: var(--sp-1);
+}
+
+.card-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.card-desc {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  line-height: 1.6;
+  flex: 1;
+}
+
+.card-enter {
+  margin-top: var(--sp-2);
+}
+
+/* ---------- 占位卡：明确「未用」态，与功能卡同尺寸 ---------- */
+.portal-card.is-disabled {
+  background: var(--bg);
+  border-style: dashed;
+  color: var(--muted);
+  cursor: default;
+  box-shadow: none;
+  transform: none;
+}
+
+.portal-card.is-disabled .card-icon {
+  background: var(--panel);
+  color: var(--muted);
+  opacity: .7;
+}
+
+.portal-card.is-disabled .card-title {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.portal-card.is-disabled .card-desc {
+  color: var(--muted);
+  opacity: .8;
+}
+
+.is-disabled-btn {
+  margin-top: var(--sp-2);
+  color: var(--muted);
+  cursor: default;
+  background: var(--panel);
+  border-color: var(--border);
+}
+
+.is-disabled-btn:hover {
+  background: var(--panel);
+}
+
+/* ---------- 空状态：portal.json 无 enabled 卡时的提示 ---------- */
+.portal-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40vh;
+  text-align: center;
+}
+
+.portal-empty p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+/* ---------- 「← 主页」返回链（/solver 顶栏，规格⑤） ----------
+ * 本页（/portal）不使用此选择器；/solver 侧由 index.html 引入本文件生效。
+ * 选择器只命中 .back-home 一个类，不影响 /solver 其余元素。 */
+#page-index .back-home {
+  position: absolute;
+  left: var(--sp-4);
+  bottom: var(--sp-2);
+  /* 顶栏是深色渐变，白字取自 main.css .site-header 的既有约定；
+   * 用 inherit 复用该处 color，不在本文件重复硬编码色值（规格⑥） */
+  color: inherit;
+  opacity: .85;
+  text-decoration: none;
+  font-size: var(--fs-sm);
+  transition: opacity .15s;
+}
+
+#page-index .back-home:hover {
+  opacity: 1;
+}
+
+#page-index .back-home:focus-visible {
+  outline: none;
+  opacity: 1;
+}

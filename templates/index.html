@@ -7,9 +7,12 @@
   <title>数轴动点模拟器 — 选择运动模板</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v=build_tag) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/ai-helper.css', v=build_tag) }}">
+  <!-- P-B：「← 主页」返回链的样式（定义在 portal.css，作用域仅 .back-home，不影响本页其余元素） -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css', v=build_tag) }}">
 </head>
 <body id="page-index">
   <header class="site-header">
+    <a class="back-home" href="{{ url_for('portal') }}">← 主页</a>
     <h1>数轴动点模拟器</h1>
     <p>解决初中数轴动点问题的可视化工具</p>
     <form class="logout-form" method="post" action="{{ url_for('logout') }}">

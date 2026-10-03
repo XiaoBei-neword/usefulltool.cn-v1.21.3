@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!-- templates/portal.html — 面板主页：功能卡网格（卡片数据由 config/portal.json 驱动） -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>星辰助教台 — 主页</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v=build_tag) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css', v=build_tag) }}">
+</head>
+<body id="page-portal">
+  <header class="site-header">
+    <h1>星辰助教台</h1>
+    <form class="logout-form" method="post" action="{{ url_for('logout') }}">
+      <span class="who">当前用户：{{ user }}</span>
+      <button class="btn" type="submit">退出登录</button>
+    </form>
+  </header>
+
+  <main class="portal-main">
+    {#- 有可用卡片才渲染网格，否则走空状态（portal.json 缺失/损坏时亦落此处） #}
+    {%- set active = cards | selectattr('enabled', 'equalto', true) | list -%}
+    {%- if active %}
+    <div class="portal-grid">
+      {%- for c in active %}
+      <a class="portal-card" href="{{ c.path }}">
+        <span class="card-icon" aria-hidden="true">{{ c.icon }}</span>
+        <h2 class="card-title">{{ c.name }}</h2>
+        <p class="card-desc">{{ c.desc }}</p>
+        <span class="btn btn-primary card-enter">进入 →</span>
+      </a>
+      {%- endfor %}
+
+      {#- 占位卡：与功能卡同网格同尺寸，明确「未用」两态 #}
+      {%- for c in cards if not c.get('enabled', true) %}
+      <div class="portal-card is-disabled" aria-disabled="true">
+        <span class="card-icon" aria-hidden="true">{{ c.icon }}</span>
+        <h2 class="card-title">{{ c.name }}</h2>
+        <p class="card-desc">{{ c.desc }}</p>
+        <span class="btn is-disabled-btn">即将上线</span>
+      </div>
+      {%- endfor %}
+    </div>
+    {%- else %}
+    <div class="portal-empty">
+      <p>暂无可用功能，请稍后再来</p>
+    </div>
+    {%- endif %}
+  </main>
+</body>
+</html>
