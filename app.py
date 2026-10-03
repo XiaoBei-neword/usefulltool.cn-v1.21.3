@@ -243,7 +243,7 @@ def login_required(fn):
     def wrapper(*args, **kwargs):
         if not session.get("user"):
             if request.path.startswith("/api/"):
-                return jsonify({"ok": False, "error": "未登录，请先在首页登录"}), 401
+                return jsonify({"ok": False, "error": "未登录，请先登录"}), 401
             return redirect(url_for("index"))
         return fn(*args, **kwargs)
     return wrapper

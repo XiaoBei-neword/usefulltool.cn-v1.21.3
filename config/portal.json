@@ -8,6 +8,13 @@
       "enabled": true
     },
     {
+      "name": "AI膳食管家",
+      "desc": "老项目 re-list：膳食记录与 AI 建议（服务重启后开放入口）",
+      "path": "",
+      "icon": "🍱",
+      "enabled": false
+    },
+    {
       "name": "即将上线",
       "desc": "第二个功能位占位",
       "path": "",
