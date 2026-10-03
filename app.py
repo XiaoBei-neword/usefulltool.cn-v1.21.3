@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """app.py — 数轴动点模拟器 Flask 入口（含全部路由）"""
+import html
 import json
 import math
 import os
@@ -16,6 +17,7 @@ from functools import wraps
 from pathlib import Path
 
 from flask import Flask, Response, g, jsonify, redirect, render_template, request, session, url_for
+from jinja2 import TemplateNotFound
 from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -25,6 +27,26 @@ USERS_PATH = BASE_DIR / "config" / "users.json"
 SECRET_PATH = BASE_DIR / "config" / "secret_key.txt"
 AI_CONFIG_PATH = BASE_DIR / "config" / "ai_config.json"
 AI_TUTOR_PROMPT_PATH = BASE_DIR / "config" / "ai_tutor_prompt.md"
+PORTAL_PATH = BASE_DIR / "config" / "portal.json"
+
+# 面板主页卡片兜底（config/portal.json 缺失或损坏时用，内容与入库默认一致）
+PORTAL_DEFAULT_CARDS = [
+    {"name": "数轴动点解题器", "desc": "数轴动点题模板建模，进入模拟器验证", "path": "/solver", "icon": "📐", "enabled": True},
+    {"name": "即将上线", "desc": "第二个功能位占位", "path": "", "icon": "🧩", "enabled": False},
+    {"name": "即将上线", "desc": "第三个功能位占位", "path": "", "icon": "🧩", "enabled": False},
+]
+
+
+def load_portal_cards():
+    """读 config/portal.json 卡片清单；缺失/损坏/空表时回退内置兜底，不许崩"""
+    try:
+        data = json.loads(PORTAL_PATH.read_text(encoding="utf-8"))
+        cards = [c for c in data.get("cards", []) if isinstance(c, dict)]
+        if cards:
+            return cards
+    except (OSError, ValueError, AttributeError):
+        pass
+    return [dict(c) for c in PORTAL_DEFAULT_CARDS]
 
 # AI 解题（阿里云 DashScope OpenAI 兼容模式）默认配置，可被请求/环境变量覆盖
 DEFAULT_AI_BASE = "https://dashscope.aliyuncs.com/compatible-mode/v1"
@@ -238,7 +260,7 @@ def login():
     for u in users:
         if u["username"] == username and check_password_hash(u["hash"], password):
             session["user"] = username
-            return redirect(url_for("index"))
+            return redirect(url_for("portal"))
     return redirect(url_for("index", error="login"))
 
 
@@ -266,7 +288,7 @@ def register():
         app.logger.error("users.json 写入失败：%s", e)
         return "账号存储暂时不可用，已记录，请联系管理员", 500
     session["user"] = username
-    return redirect(url_for("index"))
+    return redirect(url_for("portal"))
 
 
 @app.route("/logout", methods=["POST"])
@@ -499,13 +521,41 @@ LOGIN_ERRORS = {
 
 @app.route("/")
 def index():
-    """首页：未登录显示登录/注册页，已登录显示模板卡片"""
-    if not session.get("user"):
-        return render_template(
-            "login.html",
-            error=LOGIN_ERRORS.get(request.args.get("error", ""), ""),
-            tab=request.args.get("tab", "login"),
+    """认证页：未登录显示登录/注册页，已登录直达面板主页 /portal"""
+    if session.get("user"):
+        return redirect(url_for("portal"))
+    return render_template(
+        "login.html",
+        error=LOGIN_ERRORS.get(request.args.get("error", ""), ""),
+        tab=request.args.get("tab", "login"),
+    )
+
+
+@app.route("/portal")
+@login_required
+def portal():
+    """面板主页：卡片清单由 config/portal.json 驱动；portal.html 未就位前用内置极简页兜底"""
+    cards = load_portal_cards()
+    try:
+        return render_template("portal.html", cards=cards, user=session.get("user"))
+    except TemplateNotFound:
+        items = "".join(
+            f'<li><a href="{html.escape(c.get("path") or "#")}">{html.escape(c.get("name", ""))}</a>'
+            f'　{html.escape(c.get("desc", ""))}</li>'
+            for c in cards if c.get("enabled", True)
         )
+        return (
+            '<!doctype html><meta charset="utf-8"><title>主页</title>'
+            f'<p>你好，{html.escape(session.get("user", ""))}　'
+            '<form action="/logout" method="post"><button>退出登录</button></form></p>'
+            f'<ul>{items}</ul>'
+        )
+
+
+@app.route("/solver")
+@login_required
+def solver():
+    """模板选择页（原首页已登录态整体迁来，函数体与 index.html 内容不动）"""
     return render_template(
         "index.html",
         templates=load_templates(),

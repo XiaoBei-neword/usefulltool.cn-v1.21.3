@@ -1,0 +1,25 @@
+{
+  "cards": [
+    {
+      "name": "数轴动点解题器",
+      "desc": "数轴动点题模板建模，进入模拟器验证",
+      "path": "/solver",
+      "icon": "📐",
+      "enabled": true
+    },
+    {
+      "name": "即将上线",
+      "desc": "第二个功能位占位",
+      "path": "",
+      "icon": "🧩",
+      "enabled": false
+    },
+    {
+      "name": "即将上线",
+      "desc": "第三个功能位占位",
+      "path": "",
+      "icon": "🧩",
+      "enabled": false
+    }
+  ]
+}
