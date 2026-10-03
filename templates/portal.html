@@ -4,13 +4,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>星辰助教台 — 主页</title>
+  <title>那些实用工具们 — 主页</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v=build_tag) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css', v=build_tag) }}">
 </head>
 <body id="page-portal">
   <header class="site-header">
-    <h1>星辰助教台</h1>
+    <h1>那些实用工具们</h1>
     <form class="logout-form" method="post" action="{{ url_for('logout') }}">
       <span class="who">当前用户：{{ user }}</span>
       <button class="btn" type="submit">退出登录</button>
