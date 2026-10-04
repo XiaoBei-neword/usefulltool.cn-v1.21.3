@@ -30,6 +30,40 @@ foreach ($f in $private) {
     }
 }
 
+# --- OPS-C pre-gate: validate the release tree before it may be packed ---
+# 1) syntax gate (AST parse, writes no bytecode into the tree)
+python -c "import ast,sys; ast.parse(open(sys.argv[1],encoding='utf-8').read())" (Join-Path $OutDir "app.py")
+if ($LASTEXITCODE -ne 0) { throw "gate: syntax check failed on release tree app.py" }
+
+# 2) test-client assertions on the tree itself (fake config: no private files,
+#    SECRET_KEY via env so no secret_key.txt is created inside the tree)
+$gatePy = @'
+import os, sys
+sys.dont_write_bytecode = True
+os.environ.setdefault("SECRET_KEY", "release-gate-test")
+sys.path.insert(0, sys.argv[1])
+import app as m
+c = m.app.test_client()
+r1 = c.get("/")
+assert r1.status_code == 200, ("GET / ->", r1.status_code)
+r2 = c.post("/login", data={"username": "gate", "password": "gate123456"})
+assert r2.status_code == 302, ("POST /login ->", r2.status_code)
+print("GATE OK: GET / =200, POST /login =302")
+'@
+$gateFile = Join-Path $env:TEMP ("opsb_gate_{0}.py" -f [guid]::NewGuid().ToString("n"))
+Set-Content -Path $gateFile -Value $gatePy -Encoding ASCII
+python $gateFile $OutDir
+$gateCode = $LASTEXITCODE
+Remove-Item $gateFile -Force
+if ($gateCode -ne 0) { throw "gate: test-client assertions failed on release tree" }
+
+# 3) QA-5/QA-2 hooks: skip with notice until those checks land
+if (Test-Path (Join-Path $OutDir "tests\baseline_cases.json")) {
+    Write-Host "gate: QA-5/QA-2 artifacts present - extend gate here"
+} else {
+    Write-Host "gate: SKIP QA-5 smoke / QA-2 browser harness (not landed yet)"
+}
+
 $sha = (git rev-parse --short $Tag).Trim()
 Set-Content -Path (Join-Path $OutDir "RELEASE_TAG.txt") -Value $sha -NoNewline
 Write-Host "release tree ready: $OutDir (tag $sha)"
