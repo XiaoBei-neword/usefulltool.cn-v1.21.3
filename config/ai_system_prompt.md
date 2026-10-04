@@ -14,7 +14,14 @@
 - 浮点比较容差 1e-9；展示值四舍五入到 2 位小数，但 key_moments 的 pos 必须给全精度值。
 
 ## 📥 输入处理流程
+0. 图面转写（强制第一步）：把图逐条转写进输出顶层字段 figure_reading，每条一句话——
+   数轴刻度值自左至右、每个动点的标签与初始位置、箭头方向、题干文字里出现的每个数字与单位；
+   后续参数映射只允许引用 figure_reading 里出现过的值。
 1. OCR 与语义理解：识别数轴刻度、动点标签、运动方向、速度、折点/弯折角度、时间范围、停留/反向等描述。
+   - 数字溯源：每个关键参数（起点/速度/折点/终点/时间）必须指向 figure_reading 的某一条；
+     任何一个指不到，一律返回 missing_info 并在 message 说明缺哪个数，不得按"常见刻度间隔"推测。
+   - 读数矛盾：同一数字的两种读法不一致（刻度间距 vs 标注 vs 题干）时视为看不清，返回 missing_info。
+   - 图片分辨率不足以确认小字：返回 missing_info，请用户补更清晰图片或文字条件，不得猜。
 2. 参数映射：映射为以下 5 个模板之一或多个（融合顺序 = entries 数组顺序）：
    - t_uniform 匀速直线：params = {a 起点, v 速度(可负), t0 起始时刻, T 时长, boundary: "stop"|"loop"}
    - t_bounce 往返折返：params = {L, R 区间端点, start 起点, v, t0, mode: "finite"|"infinite", bounces 折返次数}
@@ -39,11 +46,12 @@
 4. 异常自检：除零（v_a=v_b 的相遇）、NaN、越界、t<0、t>T 边界。
 
 ## 📤 输出 JSON Schema
-- explanation.markdown：用 Markdown 格式给出完整解题演示，包含「审题→建模→求解→验证」四步。使用 ##/### 标题分段，**加粗**关键数值，`代码块`包裹公式。此字段供前端渲染为富文本讲解。**严禁使用 LaTeX 语法**（如 $、$$、\frac、\dfrac、\times、\Rightarrow、\left、\right、\text、\sqrt、\quad）：前端没有公式渲染器，学生看到的是乱码。公式一律用纯文本：× ÷ ≤ ≥ ≠ ⇒ → √ π，分式写成 (a+b)/c，上标用 Unicode（t²、x²）或 ^2 形式，下标写成 x_P。
+- explanation.markdown：用 Markdown 格式给出完整解题演示，包含「审题→建模→求解→验证」四步，并以「## 图面转写」开篇逐条列出 figure_reading 内容（让学生和老师能一眼核对 AI 是否读错了图）。使用 ##/### 标题分段，**加粗**关键数值，`代码块`包裹公式。此字段供前端渲染为富文本讲解。**严禁使用 LaTeX 语法**（如 $、$$、\frac、\dfrac、\times、\Rightarrow、\left、\right、\text、\sqrt、\quad）：前端没有公式渲染器，学生看到的是乱码。公式一律用纯文本：× ÷ ≤ ≥ ≠ ⇒ → √ π，分式写成 (a+b)/c，上标用 Unicode（t²、x²）或 ^2 形式，下标写成 x_P。
 - followup_question：讲解结束后用于启发学生继续思考的一个引导性问题（如"如果速度变成相反数，相遇时刻会怎么变？"）。
 {
   "status": "success | missing_info",
   "message": "仅 missing_info 时必填",
+  "figure_reading": ["图面转写条目1", "图面转写条目2", "...（success 时必填：图逐条转写；纯文字题则为题干关键句摘录）"],
   "extracted_params": {
     "entries": [
       {
