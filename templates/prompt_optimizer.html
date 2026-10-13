@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<!-- templates/prompt_optimizer.html — 提示词优化器：两步润色（提取澄清 → 生成 .md） -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>那些实用工具们 — 提示词优化器</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v=build_tag) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/ai-helper.css', v=build_tag) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css', v=build_tag) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/prompt-optimizer.css', v=build_tag) }}">
+</head>
+<body id="page-prompt-optimizer">
+  <header class="site-header">
+    <a class="back-home" href="{{ url_for('portal') }}">← 主页</a>
+    <h1>提示词优化器</h1>
+    <p>让 AI 编程 / Vibecoding 拿到更清晰的目标</p>
+    <form class="logout-form" method="post" action="{{ url_for('logout') }}">
+      <span class="who">当前用户：{{ user }}</span>
+      <button class="btn" type="submit">退出登录</button>
+    </form>
+  </header>
+
+  <div class="po-hero">让 AI 得到更清晰的目标</div>
+
+  <main class="po-main">
+    <section class="po-input-card">
+      <div class="po-input-head">
+        <span data-qwen-icon="36"></span>
+        <h2>把你的原始提示词贴进来</h2>
+      </div>
+      <textarea id="po-input" rows="9" placeholder="粘贴你要给 AI 的提示词，例如：帮我做一个记账小程序，能记收支、有图表……"></textarea>
+      <div class="po-input-foot">
+        <span id="po-count" class="po-count">0 / 8000</span>
+        <div class="po-actions">
+          <button id="po-extract" class="btn btn-primary">第一步 · 提取与澄清</button>
+          <button id="po-refine" class="btn" disabled>第二步 · 生成优化提示词</button>
+        </div>
+      </div>
+      <p id="po-status" class="po-status" role="status"></p>
+    </section>
+
+    <section id="po-analysis" class="po-analysis" hidden></section>
+
+    <section id="po-output" class="po-output" hidden>
+      <div class="po-out-head">
+        <h2>优化后的提示词</h2>
+        <div class="po-out-actions">
+          <button id="po-copy" class="btn">复制到剪贴板</button>
+          <button id="po-download" class="btn btn-primary">下载 .md</button>
+        </div>
+      </div>
+      <div id="po-markdown" class="po-markdown"></div>
+      <div id="po-notes" class="po-notes"></div>
+      <pre id="po-md-source" hidden></pre>
+    </section>
+
+    <p class="po-foot-note">
+      <span class="ai-note">AI 服务由服务器共用 Key 提供（{{ ai_model }}）</span>
+      · 语音输入需 HTTPS 才可用，本站当前为 HTTP，暂未开放语音。
+    </p>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/ai-common.js', v=build_tag) }}"></script>
+  <script src="{{ url_for('static', filename='js/prompt-opt.js', v=build_tag) }}"></script>
+</body>
+</html>

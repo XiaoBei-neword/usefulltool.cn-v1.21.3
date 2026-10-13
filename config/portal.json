@@ -5,28 +5,32 @@
       "desc": "数轴动点题模板建模，进入模拟器验证",
       "path": "/solver",
       "icon": "📐",
-      "enabled": true
+      "enabled": true,
+      "tier": "hero"
+    },
+    {
+      "name": "提示词优化器",
+      "desc": "AI 编程提示词两步润色：提取关键词→澄清→生成 .md",
+      "path": "/prompt-optimizer",
+      "icon": "✍️",
+      "enabled": true,
+      "tier": "mini"
     },
     {
       "name": "AI膳食管家",
       "desc": "膳食记录与 AI 建议（独立账号体系，老项目）",
       "path": "http://47.116.140.253:8080/",
       "icon": "🍱",
-      "enabled": true
+      "enabled": true,
+      "tier": "mini"
     },
     {
       "name": "即将上线",
-      "desc": "第二个功能位占位",
+      "desc": "未来工具占位",
       "path": "",
       "icon": "🧩",
-      "enabled": false
-    },
-    {
-      "name": "即将上线",
-      "desc": "第三个功能位占位",
-      "path": "",
-      "icon": "🧩",
-      "enabled": false
+      "enabled": false,
+      "tier": "mini"
     }
   ]
 }

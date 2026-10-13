@@ -155,9 +155,16 @@ python app.py
   按审题→建模→求解→验证推进），回复中的引导问题继续渲染为可点按钮。
 - 信息缺失时模型返回 `missing_info`，面板提示具体缺失内容，不会编造填参。
 
+### 提示词优化器（/prompt-optimizer）
+
+- 面向 AI 编程 / Vibecoding 人群。用户贴一段要交给 AI 的原始提示词，工具分两步帮它变清晰（全程用文本模型 `AI_MODEL`）。
+- **第一步 · 提取与澄清**（`POST /api/ai/optimize_extract`）：AI 整理其中目标/关键词/已写清楚处/待明确处，并就关键缺口生成至多 5 道**选择题**，每题至少 3 个预置选项 + 强制「其他（我自己填）」兜底；原始提示词已足够清晰时问题可为空。铁律：只提问、不替用户拍板、不臆造需求（`config/ai_prompt_optimizer_extract.md`）。
+- **第二步 · 生成**（`POST /api/ai/optimize_refine`）：把原始提示词 + 用户对澄清题的回答合并、去虚词、结构化，产出可下载的 `.md`（`config/ai_prompt_optimizer_refine.md`）。前端用 Blob 本地下载「优化提示词.md」，可复制（复制需 HTTPS）。
+- 语音输入需 HTTPS 才可用，本站当前 HTTP，暂未开放（见「已知限制」）。
+
 ## API
 
-- `GET /` 认证页（未登录登录页、已登录 302 至 /portal）；`GET /portal` 面板主页；`GET /solver` 模板选择；`GET /simulator` 模拟器。
+- `GET /` 认证页（未登录登录页、已登录 302 至 /portal）；`GET /portal` 面板主页；`GET /solver` 模板选择；`GET /simulator` 模拟器；`GET /prompt-optimizer` 提示词优化器。
 - `GET /api/templates` 全部模板元数据 JSON。
 - `POST /api/preset`：`{"ids": [...], "params": {模板id: {参数}}, "slots": ["A", null, ...]?}` → 归一化后的运行配置，
   entries[] 每项回传规范化后的 slot；参数非法返回 400 + 中文错误信息。
@@ -166,6 +173,12 @@ python app.py
   （缺 Key/连不上/重试后仍非 JSON 时返回 500/502 + 中文错误）。
 - `POST /api/ai/tutor`：`{messages: [{role, content}], image?}` → 小讲堂多轮对话；
   历史截最近 20 条，图片仅随首轮发送；模型不按 JSON 输出时降级为纯文本回复。
+- `POST /api/ai/optimize_extract`：`{prompt}` → 提示词优化器 Step 1（AI 提取关键词与澄清选择题，
+  每题至少 3 个预置选项 + 强制「其他（我自己填）」兜底）。空/超长/非法 prompt 返回 400 **且 Q-0 不计数**；
+  独立超时 `AI_OPTIMIZE_TIMEOUT`（默认 60s），与 solve/tutor 共用 `_ai_rate_check`。
+- `POST /api/ai/optimize_refine`：`{prompt, clarifications:[{question, answer}]}` → Step 2，
+  合并原始提示词与澄清回答，输出 `optimized_markdown`（分「项目目标/用户与场景/输入输出/技术栈/验收/边界」等节）+ `notes`；
+  clarifications 非数组→400 不计数，模型未按 JSON 输出时降级用整段文本作 markdown。
 
 ## 数学正确性说明
 
@@ -226,6 +239,9 @@ python app.py
 | 36 | 上传超过 12MB 的题目图（或抓包放大请求体） | 返回 413 JSON「请求体过大」而非 HTML 错误页；logs/ai_usage.log 逐次记录调用 |
 | 37 | 抓包 POST /api/preset：slots 传 ["S1"]；或 ids 传 60 个模板 | "S1" 被规范化为合法空槽（响应不含 S1）；60 个 id 返回 400「条目过多，最多支持 26 个动点槽位」；导出 4 条同槽 A 返回 400「槽位冲突」 |
 | 38 | 把 config/users.json 改成坏 JSON 后访问 /register 与 /login（在副本目录操作） | /register 返回 500「账号存储暂时不可用」且不新增账号；/login 跳回 /?error=store 并显示同样提示；20 线程并发注册 20 个不同账号后 users.json 完整可解析、config/ 下无 .tmp 残留（%TEMP% 副本验证，真源文件不受影响） |
+| 39 | 登录后进 /prompt-optimizer，贴一段模糊提示词点「第一步 · 提取与澄清」 | 展示 summary + 关键词 chip + 已写清楚/待明确两栏 + 至多 5 道选择题；每题最后固定一个「其他（我自己填）」，选它才启用自由输入框 |
+| 40 | 第一步空/超长提示词点提取；或抓包 POST /api/ai/optimize_extract 传空串 | 返回 400 中文提示且 **logs/ai_usage.log 不新增该行、当日额度不减**（Q-0 计数点后移）；配好的合法请求才计数 |
+| 41 | 回答（或跳过）澄清题点「第二步 · 生成优化提示词」，完成后点「下载 .md」 | 渲染分节 markdown + 改动说明 notes；浏览器下载「优化提示词.md」，内容与预览一致；HTTP 下「复制」提示不可用改走下载 |
 
 ## 已知限制
 

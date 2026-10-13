@@ -27,13 +27,16 @@ USERS_PATH = BASE_DIR / "config" / "users.json"
 SECRET_PATH = BASE_DIR / "config" / "secret_key.txt"
 AI_CONFIG_PATH = BASE_DIR / "config" / "ai_config.json"
 AI_TUTOR_PROMPT_PATH = BASE_DIR / "config" / "ai_tutor_prompt.md"
+PROMPT_OPT_EXTRACT_PATH = BASE_DIR / "config" / "ai_prompt_optimizer_extract.md"
+PROMPT_OPT_REFINE_PATH = BASE_DIR / "config" / "ai_prompt_optimizer_refine.md"
 PORTAL_PATH = BASE_DIR / "config" / "portal.json"
 
 # 面板主页卡片兜底（config/portal.json 缺失或损坏时用，内容与入库默认一致）
 PORTAL_DEFAULT_CARDS = [
-    {"name": "数轴动点解题器", "desc": "数轴动点题模板建模，进入模拟器验证", "path": "/solver", "icon": "📐", "enabled": True},
-    {"name": "即将上线", "desc": "第二个功能位占位", "path": "", "icon": "🧩", "enabled": False},
-    {"name": "即将上线", "desc": "第三个功能位占位", "path": "", "icon": "🧩", "enabled": False},
+    {"name": "数轴动点解题器", "desc": "数轴动点题模板建模，进入模拟器验证", "path": "/solver", "icon": "📐", "enabled": True, "tier": "hero"},
+    {"name": "提示词优化器", "desc": "AI 编程提示词两步润色：提取关键词→澄清→生成 .md", "path": "/prompt-optimizer", "icon": "✍️", "enabled": True, "tier": "mini"},
+    {"name": "AI膳食管家", "desc": "外部项目 · 老服务器 8080，自带登录门", "path": "http://47.116.140.253:8080/", "icon": "🍱", "enabled": True, "tier": "mini"},
+    {"name": "即将上线", "desc": "未来工具占位", "path": "", "icon": "🧩", "enabled": False, "tier": "mini"},
 ]
 
 
@@ -53,6 +56,7 @@ DEFAULT_AI_BASE = "https://dashscope.aliyuncs.com/compatible-mode/v1"
 DEFAULT_AI_MODEL = "qwen3-vl-flash"
 AI_SOLVE_TIMEOUT = int(os.environ.get("AI_SOLVE_TIMEOUT", "90"))   # solve 路由模型超时（秒）
 AI_TUTOR_TIMEOUT = int(os.environ.get("AI_TUTOR_TIMEOUT", "60"))   # tutor 路由模型超时（秒）
+AI_OPTIMIZE_TIMEOUT = int(os.environ.get("AI_OPTIMIZE_TIMEOUT", "60"))  # 提示词优化器两步路由超时（秒）
 AI_RATE_LIMIT = int(os.environ.get("AI_RATE_LIMIT", "10"))         # 每用户滑动窗口内最大调用次数
 AI_RATE_WINDOW = int(os.environ.get("AI_RATE_WINDOW", "60"))       # 滑动窗口长度（秒）
 AI_USER_DAILY_QUOTA = int(os.environ.get("AI_USER_DAILY_QUOTA", "20"))    # 每用户当日调用上限
@@ -62,6 +66,7 @@ AI_USAGE_LOG = BASE_DIR / "logs" / "ai_usage.log"
 
 # 常量集中定义，避免魔法数字
 MAX_TEXT_LEN = 2000          # text 参数最大长度
+MAX_PROMPT_INPUT_LEN = 8000  # 提示词优化器单次输入原始提示词的最大字符数
 DEFAULT_TOTAL_T = 30.0       # 存在无限时长模板时的默认总时长（秒）
 VALID_ACTIONS = {"continue", "stop", "reverse", "jump"}
 VALID_SLOTS = set(string.ascii_uppercase)   # A–Z，AI 可按需添加任意多动点
@@ -570,6 +575,13 @@ def simulator():
     return render_template("simulator.html", ai_model=_ai_settings()["model"])
 
 
+@app.route("/prompt-optimizer")
+@login_required
+def prompt_optimizer():
+    """提示词优化器主页面"""
+    return render_template("prompt_optimizer.html", ai_model=_ai_settings()["model"])
+
+
 @app.route("/api/templates")
 @login_required
 def api_templates():
@@ -866,6 +878,112 @@ def api_ai_tutor():
     if not isinstance(parsed, dict):
         # 模型未按 JSON 输出时降级：整段文本作为教学回复
         parsed = {"reply": content, "followup_question": None, "stage": "free", "progress": ""}
+    return jsonify({"ok": True, "data": parsed})
+
+
+@app.route("/api/ai/optimize_extract", methods=["POST"])
+@login_required
+def api_ai_optimize_extract():
+    """提示词优化器 Step 1：AI 提取关键词句 + 生成澄清选择题；挂 /api/ai/ 前缀继承限流与用量审计"""
+    data = request.get_json(silent=True) or {}
+    raw = data.get("prompt")
+    if not isinstance(raw, str) or not raw.strip():
+        return jsonify({"ok": False, "error": "请在文本框里粘贴需要优化的原始提示词"}), 400
+    prompt = raw.strip()
+    if len(prompt) > MAX_PROMPT_INPUT_LEN:
+        return jsonify({"ok": False, "error": f"原始提示词过长（最多 {MAX_PROMPT_INPUT_LEN} 字符，当前 {len(prompt)}）"}), 400
+    settings = _ai_settings()
+    if not settings["apiKey"]:
+        return jsonify({"ok": False, "error": "服务器未配置 AI API Key（config/ai_config.json 或环境变量 AI_API_KEY）"}), 500
+    try:
+        prompt_tpl = PROMPT_OPT_EXTRACT_PATH.read_text(encoding="utf-8")
+    except OSError as e:
+        return jsonify({"ok": False, "error": f"读取 Step 1 System Prompt 失败：{e}"}), 500
+    # 校验全通过后才计数（Q-0 硬红线，与 solve/tutor 一致）
+    limited = _ai_rate_check(session.get("user", "-"))
+    if limited:
+        return limited
+    g.ai_model = settings["model"]
+    payload = {
+        "model": settings["model"],
+        "temperature": 0,
+        "messages": [
+            {"role": "system", "content": prompt_tpl},
+            {"role": "user", "content": prompt},
+        ],
+    }
+    content, err = _chat_completion(settings["baseUrl"], settings["apiKey"], payload, AI_OPTIMIZE_TIMEOUT)
+    if err:
+        return err
+    parsed = extract_json(content)
+    if not isinstance(parsed, dict):
+        # 单轮失败重试一次（与 solve 同思路：追加纠正消息）
+        payload["messages"] = payload["messages"] + [
+            {"role": "assistant", "content": (content or "")[:1500]},
+            {"role": "user", "content": "上面的输出不是合法 JSON。请只重新输出一个完整、合法的 JSON 对象，除代码块标记外不要任何解释文字。"},
+        ]
+        content, err = _chat_completion(settings["baseUrl"], settings["apiKey"], payload, AI_OPTIMIZE_TIMEOUT)
+        if err:
+            return err
+        parsed = extract_json(content)
+    if not isinstance(parsed, dict):
+        return jsonify({"ok": False, "error": "模型返回不是合法 JSON", "raw": (content or "")[:800]}), 502
+    return jsonify({"ok": True, "data": parsed})
+
+
+@app.route("/api/ai/optimize_refine", methods=["POST"])
+@login_required
+def api_ai_optimize_refine():
+    """提示词优化器 Step 2：基于原始提示词 + 用户澄清回答，产出润色版 markdown"""
+    data = request.get_json(silent=True) or {}
+    raw = data.get("prompt")
+    if not isinstance(raw, str) or not raw.strip():
+        return jsonify({"ok": False, "error": "缺少原始提示词"}), 400
+    prompt = raw.strip()
+    if len(prompt) > MAX_PROMPT_INPUT_LEN:
+        return jsonify({"ok": False, "error": f"原始提示词过长（最多 {MAX_PROMPT_INPUT_LEN} 字符，当前 {len(prompt)}）"}), 400
+    clar = data.get("clarifications")
+    if not isinstance(clar, list):
+        return jsonify({"ok": False, "error": "澄清回答必须是数组"}), 400
+    cleaned = []
+    for item in clar:
+        if not isinstance(item, dict):
+            continue
+        q = (item.get("question") or "").strip()
+        a = (item.get("answer") or "").strip()
+        if not q:
+            continue
+        cleaned.append({"question": q[:400], "answer": a[:1200]})
+    settings = _ai_settings()
+    if not settings["apiKey"]:
+        return jsonify({"ok": False, "error": "服务器未配置 AI API Key（config/ai_config.json 或环境变量 AI_API_KEY）"}), 500
+    try:
+        prompt_tpl = PROMPT_OPT_REFINE_PATH.read_text(encoding="utf-8")
+    except OSError as e:
+        return jsonify({"ok": False, "error": f"读取 Step 2 System Prompt 失败：{e}"}), 500
+    limited = _ai_rate_check(session.get("user", "-"))
+    if limited:
+        return limited
+    g.ai_model = settings["model"]
+    user_blob = "原始提示词：\n```\n" + prompt + "\n```\n\n用户澄清回答：\n" + json.dumps(cleaned, ensure_ascii=False, indent=2)
+    payload = {
+        "model": settings["model"],
+        "temperature": 0,
+        "messages": [
+            {"role": "system", "content": prompt_tpl},
+            {"role": "user", "content": user_blob},
+        ],
+    }
+    content, err = _chat_completion(settings["baseUrl"], settings["apiKey"], payload, AI_OPTIMIZE_TIMEOUT)
+    if err:
+        return err
+    parsed = extract_json(content)
+    if not isinstance(parsed, dict) or not isinstance(parsed.get("optimized_markdown"), str):
+        # 兜底：模型直接吐 markdown 也接受
+        if isinstance(content, str) and content.strip():
+            parsed = {"optimized_markdown": content.strip(), "notes": []}
+        else:
+            return jsonify({"ok": False, "error": "模型返回不是合法 JSON", "raw": (content or "")[:800]}), 502
     return jsonify({"ok": True, "data": parsed})
 
 
