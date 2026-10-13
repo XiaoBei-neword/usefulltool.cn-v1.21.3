@@ -30,6 +30,67 @@
   padding: var(--sp-5) var(--sp-4);
 }
 
+/* ---------- Hero 大卡（tier=hero，独占一行、最重） ---------- */
+.portal-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--sp-5);
+  text-decoration: none;
+  color: var(--text);
+  transition: box-shadow .15s, transform .15s, border-color .15s;
+  margin-bottom: var(--sp-5);
+}
+.portal-hero:hover {
+  box-shadow: var(--shadow-card);
+  transform: translateY(-2px);
+  border-color: var(--primary);
+}
+.portal-hero:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hero-icon {
+  flex: none;
+  width: 64px; height: 64px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 34px; line-height: 1;
+  background: var(--primary-wash); color: var(--primary-ink);
+  border-radius: var(--radius-md);
+}
+.hero-body { flex: 1; }
+.hero-title { margin: 0 0 var(--sp-1); font-size: 22px; font-weight: 600; }
+.hero-desc { margin: 0; font-size: var(--fs-md); color: var(--muted); line-height: 1.6; }
+.hero-enter { flex: none; }
+
+/* ---------- 更多工具：一行小按钮（tier≠hero 的启用卡 + 占位卡） ---------- */
+.portal-minis { margin-top: var(--sp-2); }
+.minis-label {
+  font-size: var(--fs-sm); color: var(--muted); font-weight: 500;
+  margin: 0 0 var(--sp-3); letter-spacing: .5px;
+}
+.minis-row { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+.portal-mini {
+  display: inline-flex; align-items: center; gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  text-decoration: none; color: var(--text);
+  transition: box-shadow .15s, border-color .15s, transform .15s;
+}
+.portal-mini:hover { border-color: var(--primary); box-shadow: var(--shadow-card); transform: translateY(-1px); }
+.portal-mini:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.mini-icon { font-size: 18px; line-height: 1; }
+.mini-name { font-size: var(--fs-md); }
+.portal-mini.is-disabled {
+  background: var(--bg); border-style: dashed; color: var(--muted);
+  cursor: default; box-shadow: none; transform: none;
+}
+.portal-mini.is-disabled:hover { border-color: var(--border); box-shadow: none; transform: none; }
+.portal-mini.is-disabled .mini-icon { opacity: .6; }
+
+/* 旧类名保留兼容（app.py 兜底页与 Sites 镜像可能仍引用 .portal-card/.portal-grid） */
 /* ---------- 功能卡网格：auto-fill 天然满足三/两/单列，无需断点特判 ---------- */
 .portal-grid {
   display: grid;
@@ -173,4 +234,13 @@ a.portal-card:focus-visible {
 #page-index .back-home:focus-visible {
   outline: none;
   opacity: 1;
+}
+
+/* ---------- 移动端：hero 大卡在窄屏换行，「进入」按钮落到下方 ---------- */
+@media (max-width: 560px) {
+  .portal-main { padding: var(--sp-4) var(--sp-3); }
+  .portal-hero { flex-wrap: wrap; }
+  .hero-icon { width: 48px; height: 48px; font-size: 26px; }
+  .hero-body { flex: 1 1 100%; }
+  .hero-enter { margin-top: var(--sp-2); }
 }

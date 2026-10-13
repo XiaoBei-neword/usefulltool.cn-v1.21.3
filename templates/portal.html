@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- templates/portal.html — 面板主页：功能卡网格（卡片数据由 config/portal.json 驱动） -->
+<!-- templates/portal.html — 面板主页：hero 大卡独占一行 + 其余工具缩成小按钮一行（卡片数据由 config/portal.json 的 tier 驱动） -->
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
@@ -18,29 +18,41 @@
   </header>
 
   <main class="portal-main">
-    {#- 有可用卡片才渲染网格，否则走空状态（portal.json 缺失/损坏时亦落此处） #}
-    {%- set active = cards | selectattr('enabled', 'equalto', true) | list -%}
-    {%- if active %}
-    <div class="portal-grid">
-      {%- for c in active %}
-      <a class="portal-card" href="{{ c.path }}">
-        <span class="card-icon" aria-hidden="true">{{ c.icon }}</span>
-        <h2 class="card-title">{{ c.name }}</h2>
-        <p class="card-desc">{{ c.desc }}</p>
-        <span class="btn btn-primary card-enter">进入 →</span>
+    {%- set enabled = cards | selectattr('enabled', 'equalto', true) | list -%}
+    {%- set heroes = enabled | selectattr('tier', 'equalto', 'hero') | list -%}
+    {%- set minis = enabled | rejectattr('tier', 'equalto', 'hero') | list -%}
+    {%- set disabled = cards | rejectattr('enabled', 'equalto', true) | list -%}
+    {%- if heroes or minis %}
+      {%- for c in heroes %}
+      <a class="portal-hero" href="{{ c.path }}">
+        <span class="hero-icon" aria-hidden="true">{{ c.icon }}</span>
+        <span class="hero-body">
+          <h2 class="hero-title">{{ c.name }}</h2>
+          <p class="hero-desc">{{ c.desc }}</p>
+        </span>
+        <span class="btn btn-primary hero-enter">进入 →</span>
       </a>
       {%- endfor %}
 
-      {#- 占位卡：与功能卡同网格同尺寸，明确「未用」两态 #}
-      {%- for c in cards if not c.get('enabled', true) %}
-      <div class="portal-card is-disabled" aria-disabled="true">
-        <span class="card-icon" aria-hidden="true">{{ c.icon }}</span>
-        <h2 class="card-title">{{ c.name }}</h2>
-        <p class="card-desc">{{ c.desc }}</p>
-        <span class="btn is-disabled-btn">即将上线</span>
-      </div>
-      {%- endfor %}
-    </div>
+      {%- if minis or disabled %}
+      <section class="portal-minis">
+        <h2 class="minis-label">更多工具</h2>
+        <div class="minis-row">
+          {%- for c in minis %}
+          <a class="portal-mini" href="{{ c.path }}" title="{{ c.desc }}">
+            <span class="mini-icon" aria-hidden="true">{{ c.icon }}</span>
+            <span class="mini-name">{{ c.name }}</span>
+          </a>
+          {%- endfor %}
+          {%- for c in disabled %}
+          <span class="portal-mini is-disabled" aria-disabled="true" title="{{ c.desc }}">
+            <span class="mini-icon" aria-hidden="true">{{ c.icon }}</span>
+            <span class="mini-name">{{ c.name }}</span>
+          </span>
+          {%- endfor %}
+        </div>
+      </section>
+      {%- endif %}
     {%- else %}
     <div class="portal-empty">
       <p>暂无可用功能，请稍后再来</p>

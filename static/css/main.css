@@ -276,3 +276,36 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   background: #fff; border-radius: 10px; padding: 24px 30px; max-width: 480px; text-align: center;
 }
 .error-box p { color: var(--err); }
+
+/* ---------- 移动端 / 平板适配（老板直令 2026-10-13：登录/主页/模板/模拟器四页全覆盖） ----------
+ * 追加式断点，不改动上方既有规则；断点值经三栏最小宽(~1100px)与登录卡(360px)反推。 */
+
+/* ≤900px：平板竖屏 / 小笔记本 —— 模拟器三栏堆叠为「画布优先」单列，顶栏退出链不再绝对定位压住标题 */
+@media (max-width: 900px) {
+  .site-header { padding: 20px 18px; }
+  .site-header h1 { font-size: 22px; }
+  .logout-form { position: static; justify-content: flex-start; margin-top: 10px; }
+
+  /* 模板选择页：顶栏与卡片区左右留白收窄（选择栏 sticky 保持可用） */
+  .selection-bar { padding: 10px 16px; }
+  .cards { padding: 20px 16px 32px; }
+
+  /* 模拟器：三栏 grid 堆叠为「画布优先」单列 */
+  #simulator-main { display: flex; flex-direction: column; }
+  #canvas-wrap { order: 1; height: 340px; flex: none; }
+  #left-panel { order: 2; border-right: none; border-bottom: 1px solid var(--border); }
+  #right-panel { order: 3; border-left: none; }
+  #left-panel, #right-panel { overflow-y: visible; }   /* 单列后随整页滚动，不再各自内滚 */
+  #lbl-t { min-width: 0; }
+  .timeline-bar, #timeline-bar { flex-wrap: wrap; }
+}
+
+/* ≤560px：手机 —— 登录卡自适应宽度、工具栏收紧、画布降高、讲解区放宽 */
+@media (max-width: 560px) {
+  .login-card { box-sizing: border-box; width: calc(100% - 24px); max-width: 360px; padding: var(--sp-5) 22px; }
+  #toolbar { gap: 6px; padding: 6px 10px; }
+  .tb-item input[type="number"] { width: 58px; }
+  #canvas-wrap { height: 280px; }
+  #describe-box { max-height: 220px; }
+  #page-index .back-home { bottom: 6px; }
+}

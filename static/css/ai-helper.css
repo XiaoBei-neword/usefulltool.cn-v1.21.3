@@ -227,3 +227,13 @@
 @media (prefers-reduced-motion: reduce) {
   .tutor-bubble { animation: none; }
 }
+
+/* ---------- 移动端 / 平板（老板直令 2026-10-13；与 main.css 断点一致） ---------- */
+@media (max-width: 900px) {
+  #ai-teach { margin: 10px 8px; }
+}
+@media (max-width: 560px) {
+  #ai-verify { overflow-x: auto; }          /* 交叉验证宽表横向滚动，不再撑破布局 */
+  #tour-desc { min-width: 0; flex-basis: 100%; }  /* 巡演描述独占一行，按钮不再被挤爆 */
+  .tutor-messages { max-height: 240px; }
+}
