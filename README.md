@@ -3,17 +3,26 @@
 用于解决初中（初一~初三）数轴动点问题的 Web 可视化工具。
 用户在模板选择页（/solver）选择"运动模板"（按住 ALT 可多选并融合成复合运动），
 在模拟器中看到动点在直线 / 折线上真实连续移动的过程。
+本项目现归属父目录 `实用的工具_web/`（面板站「那些实用工具们」的源码根），作为其子文件夹 `数轴动点_web`。
 
 ## 部署到 Linux 服务器（Ubuntu 22.04 示例）
 
-1. 本地上传（PowerShell，项目根目录的上一级执行）：
-   `scp -r 数轴动点_web root@<公网IP>:/opt/shuzhou_web`
-2. 服务器上执行：`bash /opt/shuzhou_web/deploy/server_setup.sh`
-   脚本会：排查并**停止旧 Web 进程**（仅停止不删文件）→ 建 venv 装 Flask →
-   写 systemd 单元 `shuzhou-web`（`HOST=0.0.0.0 PORT=5000 FLASK_DEBUG=0`）→ 开机自启 →
-   ufw 放行 5000（若启用）→ 本机 curl 验证。
-3. 阿里云轻量服务器控制台 → 防火墙 → 放行 **TCP 5000**（控制台防火墙独立于 ufw）。
-4. 访问 `http://<公网IP>:5000/`，先注册账号再使用。
+> 服务器布局已迁移到嵌套路径 `/opt/实用的工具_web/数轴动点_web`（旧路径 `/opt/shuzhou_web`）。
+> 首次迁移在服务器上执行一次：`mkdir -p /opt/实用的工具_web && mv /opt/shuzhou_web /opt/实用的工具_web/数轴动点_web`
+> ，再按下节更新 systemd（`.venv` 随目录整体搬迁，其解释器为绝对软链，mv 后仍可用）。
+
+1. 本地打包（在 `数轴动点_web` 目录内，见「OPS」节 `release.ps1`）→ 上传（父目录路径）：
+   `scp <release.tar> root@<公网IP>:/root/`
+2. 服务器上部署代码（保留 `.venv` 与三份私有配置，先自动备份）：
+   `CONFIRM_DEPLOY=1 bash /opt/实用的工具_web/数轴动点_web/deploy_release.sh /root/<release.tar>`
+   （`deploy_release.sh` 默认目标即 `/opt/实用的工具_web/数轴动点_web`，可用 `SHUZHOU_TARGET` 覆盖）
+3. 全新机器（无 `/opt/…` 与 venv）才用 `bash /opt/实用的工具_web/数轴动点_web/deploy/server_setup.sh`
+   （`SHUZHOU_APP_DIR` 可覆盖路径）；脚本建 venv 装 Flask → 写 systemd 单元 `shuzhou-web`
+   （`HOST=0.0.0.0 PORT=5000 FLASK_DEBUG=0`）→ 开机自启 → ufw 放行 5000（若启用）→ 本机 curl 验证。
+4. 迁移后需刷新一次单元路径：编辑 `/etc/systemd/system/shuzhou-web.service` 的 `WorkingDirectory=`/`ExecStart=`
+   为 `/opt/实用的工具_web/数轴动点_web`（见 `deploy/shuzhou-web.service`），再 `systemctl daemon-reload && systemctl restart shuzhou-web`。
+5. 阿里云轻量服务器控制台 → 防火墙 → 放行 **TCP 5000**（控制台防火墙独立于 ufw）。
+6. 访问 `http://<公网IP>:5000/`，先注册账号再使用。
 - 生产环境用 Flask 自带服务器（本项目零额外依赖取向）；如需并发更高可自行换 gunicorn。
 - 查看日志：`journalctl -u shuzhou-web -f`；重启：`systemctl restart shuzhou-web`。
 

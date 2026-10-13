@@ -6,7 +6,7 @@
 set -euo pipefail
 
 REL="${1:?usage: bash deploy_release.sh <release.tar>}"
-TARGET="${SHUZHOU_TARGET:-/opt/shuzhou_web}"
+TARGET="${SHUZHOU_TARGET:-/opt/实用的工具_web/数轴动点_web}"
 BACKUP_DIR="${BACKUP_DIR:-/root}"
 SERVICE="${SHUZHOU_SERVICE:-shuzhou-web}"
 

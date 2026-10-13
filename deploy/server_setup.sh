@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # deploy/server_setup.sh — 在服务器（Ubuntu 22.04, root）上执行
-# 作用：停止旧 Flask 服务（不备份）→ 安装依赖 → 部署本项目到 /opt/shuzhou_web → systemd 托管 5000 端口
-# 用法：bash server_setup.sh   （项目文件需已上传到 /opt/shuzhou_web）
+# 作用：停止旧 Flask 服务（不备份）→ 安装依赖 → 部署本项目到 /opt/实用的工具_web/数轴动点_web → systemd 托管 5000 端口
+# 用法：bash server_setup.sh   （项目文件需已上传到 $APP_DIR）
+# 旧版路径 /opt/shuzhou_web 已迁移；升级时先在服务器 mv 过去（见 README「部署」节）
 set -euo pipefail
 
-APP_DIR=/opt/shuzhou_web
+APP_DIR="${SHUZHOU_APP_DIR:-/opt/实用的工具_web/数轴动点_web}"
 SERVICE=shuzhou-web
 PORT=5000
 
