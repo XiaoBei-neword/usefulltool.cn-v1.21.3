@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- templates/prompt_optimizer.html — 提示词优化器：两步润色（提取澄清 → 生成 .md） -->
+<!-- templates/prompt_optimizer.html — 提示词优化器（UI 重构版：Stepper + 玻璃卡 + 对比区，手写零依赖） -->
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
@@ -24,41 +24,60 @@
   <div class="po-hero">让 AI 得到更清晰的目标</div>
 
   <main class="po-main">
-    <section class="po-input-card">
-      <div class="po-input-head">
-        <span data-qwen-icon="36"></span>
-        <h2>把你的原始提示词贴进来</h2>
+    <!-- 步骤指示器 -->
+    <div class="stepper" id="po-stepper">
+      <div class="step is-current" data-step="1"><span class="step-num"><span class="num">1</span></span><span class="step-label">粘贴原始提示词</span></div>
+      <span class="step-bar" data-bar="1"></span>
+      <div class="step" data-step="2"><span class="step-num"><span class="num">2</span></span><span class="step-label">提取与澄清</span></div>
+      <span class="step-bar" data-bar="2"></span>
+      <div class="step" data-step="3"><span class="step-num"><span class="num">3</span></span><span class="step-label">生成优化结果</span></div>
+    </div>
+
+    <!-- 输入卡 -->
+    <section class="po-card glass-card">
+      <div class="po-quick" id="po-quick">
+        <span class="po-quick-tip">快速模板：</span>
+        <button class="po-chip" type="button" data-tpl="code">写代码</button>
+        <button class="po-chip" type="button" data-tpl="copy">写文案</button>
+        <button class="po-chip" type="button" data-tpl="data">数据分析</button>
+        <button class="po-chip" type="button" data-tpl="agent">做 Agent</button>
       </div>
-      <textarea id="po-input" rows="9" placeholder="粘贴你要给 AI 的提示词，例如：帮我做一个记账小程序，能记收支、有图表……"></textarea>
-      <div class="po-input-foot">
-        <span id="po-count" class="po-count">0 / 8000</span>
-        <div class="po-actions">
-          <button id="po-extract" class="btn btn-primary">第一步 · 提取与澄清</button>
-          <button id="po-refine" class="btn" disabled>第二步 · 生成优化提示词</button>
-        </div>
-      </div>
+      <textarea id="po-input" placeholder="粘贴你要给 AI 的提示词，例如：帮我做一个记账小程序，能记收支、有图表……"></textarea>
+      <div class="po-count" id="po-count">0 / 8000</div>
+      <button id="po-go" class="btn btn-primary po-go" disabled>提取与澄清 →</button>
       <p id="po-status" class="po-status" role="status"></p>
     </section>
 
-    <section id="po-analysis" class="po-analysis" hidden></section>
+    <!-- 第一步结果：分析 + 澄清题 -->
+    <section id="po-analysis" class="po-card glass-card" hidden></section>
 
-    <section id="po-output" class="po-output" hidden>
+    <!-- 第二步结果：原 vs 优化 对比 -->
+    <section id="po-output" class="po-card glass-card" hidden>
       <div class="po-out-head">
-        <h2>优化后的提示词</h2>
+        <h2>优化结果对比</h2>
         <div class="po-out-actions">
           <button id="po-copy" class="btn">复制到剪贴板</button>
           <button id="po-download" class="btn btn-primary">下载 .md</button>
         </div>
       </div>
-      <div id="po-markdown" class="po-markdown"></div>
+      <div class="po-compare">
+        <div class="po-pane">
+          <h3 class="po-pane-title">原始提示词</h3>
+          <pre id="po-original" class="po-original"></pre>
+        </div>
+        <div class="po-pane">
+          <h3 class="po-pane-title po-pane-title-ok">优化后提示词</h3>
+          <div id="po-markdown" class="po-markdown"></div>
+        </div>
+      </div>
       <div id="po-notes" class="po-notes"></div>
       <pre id="po-md-source" hidden></pre>
     </section>
 
-    <p class="po-foot-note">
-      <span class="ai-note">AI 服务由服务器共用 Key 提供（{{ ai_model }}）</span>
-      · 语音输入需 HTTPS 才可用，本站当前为 HTTP，暂未开放语音。
-    </p>
+    <div class="info-alert po-foot-note">
+      <span class="ia-icon" aria-hidden="true">💡</span>
+      <span>AI 服务由服务器共用 Key 提供（<span data-ai-model></span>）。语音输入需 HTTPS 才可用，本站当前为 HTTP，暂未开放语音。</span>
+    </div>
   </main>
 
   <script src="{{ url_for('static', filename='js/ai-common.js', v=build_tag) }}"></script>
