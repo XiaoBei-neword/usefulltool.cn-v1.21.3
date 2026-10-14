@@ -1,19 +1,28 @@
 /* static/css/main.css — 全局样式 */
 :root {
-  /* 表面与文字 */
-  --bg: #f5f7fa;
+  /* 表面与文字（UI 统一 2026-10-13：老板直令按《提示词优化器_UI优化提示词》铺全站 slate/blue 视觉语言） */
+  --bg: #f1f5f9;
   --panel: #ffffff;
-  --border: #d9e0e8;
-  --text: #2c3e50;
-  --muted: #7b8a99;
-  /* 主色蓝（老板 10-02「清新」校准：渐变整体提亮） */
-  --primary: #2563eb;
-  --primary-deep: #1d4fd7;
+  --border: #e2e8f0;
+  --text: #0f172a;
+  --muted: #64748b;
+  /* 主色蓝（提亮为 modern blue-500；深一档做 hover） */
+  --primary: #3b82f6;
+  --primary-deep: #2563eb;
   --primary-ink: #1e3a8a;
-  --primary-wash: #eef6ff;
-  --grad-topbar: linear-gradient(135deg, #2f5fd8, #38bdf8);
-  --grad-login: linear-gradient(135deg, #60a5fa, #38bdf8 55%, #7dd3fc);
-  /* AI 专用紫：只允许出现在 AI 归属区域（老板拍板纪律①） */
+  --primary-wash: #eef5ff;
+  /* 顶栏蓝渐变降饱和、更精致（brief 指定 #1e3a8a → #3b82f6） */
+  --grad-topbar: linear-gradient(135deg, #1e3a8a, #3b82f6);
+  --grad-login: linear-gradient(135deg, #2563eb, #3b82f6 55%, #60a5fa);
+  /* 成功语义（新）：完成/成功态、Stepper 打勾 */
+  --success: #10b981;
+  --success-ink: #065f46;
+  --success-wash: #ecfdf5;
+  /* 玻璃拟态（新）：半透白卡 + 柔和高光边 */
+  --glass-bg: rgba(255, 255, 255, .72);
+  --glass-border: rgba(255, 255, 255, .55);
+  --shadow-glass: 0 10px 30px rgba(15, 23, 42, .12);
+  /* AI 专用紫：只允许出现在 AI 归属区域（老板拍板纪律①，不动） */
   --color-ai: #615ced;
   --color-ai-light: #8b7ff5;
   --color-ai-ink: #3b3690;
@@ -30,14 +39,15 @@
   --warn-ink: #854d0e;
   --err: #d64545;
   --err-bg: #fdeaea;
-  /* 尺度：8px 间距基数 / 4 档圆角 / 3 档阴影 / 3 档正文 */
+  /* 尺度：8px 间距基数 / 5 档圆角 / 4 档阴影 / 3 档正文 */
   --sp-1: 4px; --sp-2: 8px; --sp-3: 16px; --sp-4: 24px; --sp-5: 32px;
-  --radius-sm: 2px; --radius-md: 6px; --radius-lg: 12px; --radius-pill: 999px;
+  --radius-sm: 2px; --radius-md: 6px; --radius-lg: 12px; --radius-xl: 16px; --radius-pill: 999px;
   --shadow-card: 0 2px 10px rgba(30, 58, 138, .08);
   --shadow-pop: 0 6px 24px rgba(31, 35, 41, .10);
+  --shadow-soft: 0 4px 14px rgba(15, 23, 42, .07);
   --shadow-float: 0 12px 40px rgba(30, 58, 138, .18);
   --fs-sm: 13px; --fs-md: 14px; --fs-lg: 17px;
-  --focus-ring: 0 0 0 3px rgba(37, 99, 235, .35);
+  --focus-ring: 0 0 0 3px rgba(59, 130, 246, .40);
   /* 动点槽位色（Renderer JS 调色板为真源，此处供面板文字引用） */
   --color-a: #e74c3c;
   --color-b: #3498db;
@@ -83,19 +93,21 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   display: inline-block; padding: 6px 14px; border: 1px solid var(--border);
   border-radius: var(--radius-md); background: #fff; color: var(--text); cursor: pointer;
   text-decoration: none; font-size: var(--fs-md); line-height: 1.4;
+  transition: all .2s ease;
 }
-.btn:hover { background: #eef2f7; }
+.btn:hover { background: #eef2f7; transform: translateY(-2px); box-shadow: var(--shadow-soft); }
+.btn:disabled { opacity: .5; cursor: not-allowed; transform: none; box-shadow: none; }
 .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
-.btn-primary:hover { background: var(--primary-deep); }
+.btn-primary:hover { background: var(--primary-deep); box-shadow: 0 6px 18px rgba(59, 130, 246, .35); }
 .btn.danger { color: var(--err); }
 
 /* ---------- 首页 ---------- */
 .site-header {
   background: var(--grad-topbar);
-  color: #fff; padding: 28px 40px;
+  color: #fff; padding: 18px 32px;
 }
-.site-header h1 { margin: 0 0 6px; font-size: 26px; }
-.site-header p { margin: 0; opacity: .85; }
+.site-header h1 { margin: 0 0 4px; font-size: 22px; }
+.site-header p { margin: 0; opacity: .85; font-size: var(--fs-md); }
 .hint-bar {
   background: var(--primary-wash); border-bottom: 1px solid var(--border);
   padding: 10px 40px; color: var(--primary-ink);
@@ -276,6 +288,66 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   background: #fff; border-radius: 10px; padding: 24px 30px; max-width: 480px; text-align: center;
 }
 .error-box p { color: var(--err); }
+
+/* ---------- 全站共用组件（UI 统一 2026-10-13；仅供优化器页与后续页复用） ---------- */
+
+/* 步骤指示器 Stepper：横向进度节点，当前步高亮、已完成步绿勾 */
+.stepper { display: flex; align-items: center; gap: 6px; margin: 0 0 var(--sp-4); }
+.stepper .step { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-sm); }
+.stepper .step-num {
+  width: 26px; height: 26px; flex: none; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--border); color: var(--muted); font-weight: 600; font-size: 13px;
+  transition: all .2s ease;
+}
+.stepper .step-bar { width: 34px; height: 2px; background: var(--border); border-radius: 2px; }
+.stepper .step.is-current { color: var(--text); font-weight: 600; }
+.stepper .step.is-current .step-num { background: var(--primary); color: #fff; box-shadow: 0 0 0 4px rgba(59,130,246,.18); }
+.stepper .step.is-done { color: var(--success-ink); }
+.stepper .step.is-done .step-num { background: var(--success); color: #fff; }
+.stepper .step.is-done .step-num::after { content: '\2713'; }
+.stepper .step.is-done .step-num .num { display: none; }
+.stepper .step-bar.is-done { background: var(--success); }
+
+/* 玻璃拟态卡片 */
+.glass-card {
+  background: var(--glass-bg);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-glass);
+}
+
+/* 信息提示条：浅蓝底 + 蓝色左边框 */
+.info-alert {
+  display: flex; gap: 8px; align-items: flex-start;
+  background: var(--primary-wash); border: 1px solid var(--border);
+  border-left: 3px solid var(--primary); border-radius: var(--radius-md);
+  padding: 10px 14px; font-size: 12px; color: var(--text); line-height: 1.6;
+}
+.info-alert .ia-icon { flex: none; }
+
+/* 骨架屏：AI 处理中占位 */
+.skeleton { position: relative; overflow: hidden; background: #e9eef5; border-radius: var(--radius-md); }
+.skeleton::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.6), transparent);
+  transform: translateX(-100%); animation: sz-shimmer 1.2s infinite;
+}
+@keyframes sz-shimmer { to { transform: translateX(100%); } }
+.spinner {
+  width: 16px; height: 16px; border: 2px solid var(--border);
+  border-top-color: var(--primary); border-radius: 50%;
+  display: inline-block; animation: sz-spin .7s linear infinite; vertical-align: -3px;
+}
+@keyframes sz-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after { animation: none; }
+  .spinner { animation-duration: 1.8s; }
+  .btn { transition: none; }
+  .btn:hover { transform: none; }
+}
 
 /* ---------- 移动端 / 平板适配（老板直令 2026-10-13：登录/主页/模板/模拟器四页全覆盖） ----------
  * 追加式断点，不改动上方既有规则；断点值经三栏最小宽(~1100px)与登录卡(360px)反推。 */
