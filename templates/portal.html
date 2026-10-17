@@ -1,5 +1,7 @@
 <!DOCTYPE html>
-<!-- templates/portal.html — 面板主页：hero 大卡独占一行 + 其余工具缩成小按钮一行（卡片数据由 config/portal.json 的 tier 驱动） -->
+<!-- templates/portal.html — 面板主页：hero 大卡独占一行 + 更多工具等宽小卡（卡片数据由 config/portal.json 的 tier/enabled 驱动）
+     2026-10-17 全站跟随方案B：暖白底、浅色顶栏、hero 内补数轴示意图、工具描述常驻可见、外链与占位加状态徽标。
+     图标不再用 emoji：portal.json 的 icon 字段改为语义键（axis/prompt/meal/soon），由下方 macro 映射为内联 SVG。 -->
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
@@ -9,11 +11,41 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css', v=build_tag) }}">
 </head>
 <body id="page-portal">
+
+  {# 功能图标：1.7px 单线描边 + currentColor，语义键 → SVG。新增工具时在此加一支。 #}
+  {% macro tool_icon(key) -%}
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      {%- if key == 'axis' -%}
+        <path d="M2 15h20"/><path d="M19 12l3 3-3 3"/><path d="M6 15v-2M11 15v-3M16 15v-2"/>
+        <circle cx="8" cy="7" r="2.2"/><path d="M10.4 7h6a2 2 0 0 1 0 4h-2"/>
+      {%- elif key == 'prompt' -%}
+        <path d="M3 6h11M3 11h8M3 16h11"/><path d="M17 14l4 4M21 14l-4 4"/>
+      {%- elif key == 'meal' -%}
+        <path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M7 8c0-2 1-3 1-5M12 8c0-2 1-3 1-5M17 8c0-2 1-3 1-5"/>
+      {%- else -%}
+        <rect x="3" y="5" width="18" height="14" rx="2" stroke-dasharray="4 4"/><path d="M12 9v4l2.5 1.5"/>
+      {%- endif -%}
+    </svg>
+  {%- endmacro %}
+
   <header class="site-header">
-    <h1>那些实用工具们</h1>
-    <form class="logout-form" method="post" action="{{ url_for('logout') }}">
-      <span class="who">当前用户：{{ user }}</span>
-      <button class="btn" type="submit">退出登录</button>
+    <span class="brand">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" role="img" aria-label="那些实用工具们：一条带刻度的数轴与一个动点">
+        <title>品牌标：数轴 + 动点</title>
+        <path d="M2 12h20"/><path d="M5 12v3M9 12v4M13 12v3M17 12v4M21 12v3"/>
+        <circle cx="9" cy="8" r="2.4" fill="currentColor" stroke="none"/>
+      </svg>
+      <h1>那些实用工具们</h1>
+    </span>
+    <p class="portal-tagline">初中数学与写作，几个真能用上的小工具</p>
+    <form class="logout-form" id="logout-form" method="post" action="{{ url_for('logout') }}">
+      <span class="user-chip">
+        <span class="avatar" aria-hidden="true">{{ (user or '?')[0] | upper }}</span>
+        <span class="who">{{ user }}</span>
+        <button class="btn" type="submit">退出</button>
+      </span>
     </form>
   </header>
 
@@ -25,12 +57,62 @@
     {%- if heroes or minis %}
       {%- for c in heroes %}
       <a class="portal-hero" href="{{ c.path }}">
-        <span class="hero-icon" aria-hidden="true">{{ c.icon }}</span>
-        <span class="hero-body">
-          <h2 class="hero-title">{{ c.name }}</h2>
-          <p class="hero-desc">{{ c.desc }}</p>
+        <span class="hero-row">
+          <span class="hero-icon">{{ tool_icon(c.icon) }}</span>
+          <span class="hero-body">
+            <h2 class="hero-title">{{ c.name }}</h2>
+            <p class="hero-desc">{{ c.desc }}</p>
+          </span>
+          <span class="badge">站内 · 已可用</span>
         </span>
-        <span class="btn btn-primary hero-enter">进入 →</span>
+        <span class="hero-acts">
+          <span class="btn btn-primary">进入 {{ c.name }}
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+          </span>
+        </span>
+
+        {# hero 示意图：数轴 + 动点 A/B 相遇，数值取自产品真实语义（t_meet：A −3/+2 与 B 9/−1 在 t=4 相遇于 5）。
+           仅面板静态示意，不参与模拟器计算，与 engine/ 与三条不变式无关。 #}
+        <figure class="portal-figure">
+          <svg viewBox="0 0 900 190" role="img"
+               aria-label="数轴示意图：动点 A 从 -3 以每秒 2 个单位向右，动点 B 从 9 以每秒 1 个单位向左，两者在 t = 4 秒相遇于 5。">
+            <title>双点相遇（t_meet）</title>
+            <line x1="150" y1="60" x2="550" y2="60" stroke="var(--err-ink)" stroke-width="2" stroke-dasharray="6 5" opacity=".55"/>
+            <line x1="750" y1="60" x2="550" y2="60" stroke="var(--success-ink)" stroke-width="2" stroke-dasharray="2 5" opacity=".7"/>
+            <path d="M170 60h48m0 0l-9-5m9 5l-9 5" stroke="var(--err-ink)" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <path d="M730 60h-48m0 0l9-5m-9 5l9 5" stroke="var(--success-ink)" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <text x="194" y="44" fill="var(--err-ink)" font-size="12">2 单位/秒</text>
+            <text x="706" y="44" fill="var(--success-ink)" font-size="12" text-anchor="middle">1 单位/秒</text>
+            <circle cx="550" cy="60" r="9" fill="var(--primary)"/>
+            <text x="550" y="30" fill="var(--text)" font-size="14" font-weight="600" text-anchor="middle">相遇于 x = 5</text>
+            <line x1="60" y1="110" x2="850" y2="110" stroke="var(--muted)" stroke-width="1.6"/>
+            <path d="M850 110l-11-5v10z" fill="var(--muted)"/><path d="M60 110l11-5v10z" fill="var(--muted)"/>
+            <g stroke="var(--faint)" stroke-width="1.4">
+              <line x1="100" y1="104" x2="100" y2="116"/><line x1="150" y1="106" x2="150" y2="114"/>
+              <line x1="200" y1="104" x2="200" y2="116"/><line x1="250" y1="106" x2="250" y2="114"/>
+              <line x1="300" y1="104" x2="300" y2="116"/><line x1="350" y1="106" x2="350" y2="114"/>
+              <line x1="400" y1="104" x2="400" y2="116"/><line x1="450" y1="106" x2="450" y2="114"/>
+              <line x1="500" y1="104" x2="500" y2="116"/><line x1="550" y1="106" x2="550" y2="114"/>
+              <line x1="600" y1="104" x2="600" y2="116"/><line x1="650" y1="106" x2="650" y2="114"/>
+              <line x1="700" y1="104" x2="700" y2="116"/><line x1="750" y1="106" x2="750" y2="114"/>
+            </g>
+            <g fill="var(--muted)" font-size="13" text-anchor="middle">
+              <text x="100" y="136">-4</text><text x="200" y="136">-2</text><text x="300" y="136">0</text>
+              <text x="400" y="136">2</text><text x="500" y="136">4</text><text x="600" y="136">6</text>
+              <text x="700" y="136">8</text>
+            </g>
+            <circle cx="150" cy="110" r="6" fill="none" stroke="var(--err-ink)" stroke-width="2"/>
+            <text x="150" y="166" fill="var(--err-ink)" font-size="13" font-weight="600" text-anchor="middle">A 起点 −3</text>
+            <circle cx="750" cy="110" r="6" fill="none" stroke="var(--success-ink)" stroke-width="2"/>
+            <text x="750" y="166" fill="var(--success-ink)" font-size="13" font-weight="600" text-anchor="middle">B 起点 9</text>
+            <text x="550" y="166" fill="var(--muted)" font-size="12" text-anchor="middle">t = 4 s</text>
+            <text x="800" y="103" fill="var(--muted)" font-size="13">x</text>
+          </svg>
+          <figcaption>
+            <b>不靠颜色单独承载信息</b>：A 的轨道是长划虚线、B 的是点状虚线，再加文字起点标签，灰度打印与色觉障碍下仍可分辨。
+          </figcaption>
+        </figure>
       </a>
       {%- endfor %}
 
@@ -39,15 +121,33 @@
         <h2 class="minis-label">更多工具</h2>
         <div class="minis-row">
           {%- for c in minis %}
-          <a class="portal-mini" href="{{ c.path }}" title="{{ c.desc }}">
-            <span class="mini-icon" aria-hidden="true">{{ c.icon }}</span>
-            <span class="mini-name">{{ c.name }}</span>
+          {%- set external = c.path.startswith('http') %}
+          <a class="portal-mini" href="{{ c.path }}"{% if external %} target="_blank" rel="noopener"{% endif %}>
+            <span class="mini-top">
+              <span class="mini-icon">{{ tool_icon(c.icon) }}</span>
+              <span class="mini-name">{{ c.name }}</span>
+            </span>
+            {# 描述从 title 属性提到卡面：触屏与键盘用户此前永远看不到这句话 #}
+            <p class="mini-desc">{{ c.desc }}</p>
+            {%- if external %}
+            <span class="badge is-ext">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>
+              外部站点 · 会离开本站
+            </span>
+            {%- else %}
+            <span class="badge">站内 · 已可用</span>
+            {%- endif %}
           </a>
           {%- endfor %}
           {%- for c in disabled %}
-          <span class="portal-mini is-disabled" aria-disabled="true" title="{{ c.desc }}">
-            <span class="mini-icon" aria-hidden="true">{{ c.icon }}</span>
-            <span class="mini-name">{{ c.name }}</span>
+          <span class="portal-mini is-off" aria-disabled="true">
+            <span class="mini-top">
+              <span class="mini-icon">{{ tool_icon(c.icon) }}</span>
+              <span class="mini-name">{{ c.name }}</span>
+            </span>
+            <p class="mini-desc">{{ c.desc }}</p>
+            <span class="badge is-soon">未开放 · 不可点击</span>
           </span>
           {%- endfor %}
         </div>
@@ -55,7 +155,19 @@
       {%- endif %}
     {%- else %}
     <div class="portal-empty">
-      <p>暂无可用功能，请稍后再来</p>
+      <svg width="56" height="40" viewBox="0 0 56 40" fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" role="img" aria-label="空状态：一条没有动点的数轴与一个虚线卡片轮廓">
+        <title>暂无可用功能</title>
+        <rect x="1" y="1" width="54" height="38" rx="8" stroke-dasharray="5 5"/>
+        <path d="M10 24h36"/><path d="M46 24l-5-2.5v5z" fill="currentColor"/>
+        <circle cx="28" cy="24" r="3" stroke-dasharray="2 3"/>
+      </svg>
+      <h3>还没有可用功能</h3>
+      <p>面板的功能由 config/portal.json 决定，当前没有任何一项处于开启状态。</p>
+      <div class="acts">
+        <a class="btn" href="{{ url_for('portal') }}">刷新页面</a>
+        <button class="btn" type="submit" form="logout-form">退出登录</button>
+      </div>
     </div>
     {%- endif %}
   </main>

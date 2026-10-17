@@ -33,10 +33,10 @@ PORTAL_PATH = BASE_DIR / "config" / "portal.json"
 
 # 面板主页卡片兜底（config/portal.json 缺失或损坏时用，内容与入库默认一致）
 PORTAL_DEFAULT_CARDS = [
-    {"name": "数轴动点解题器", "desc": "数轴动点题模板建模，进入模拟器验证", "path": "/solver", "icon": "📐", "enabled": True, "tier": "hero"},
-    {"name": "提示词优化器", "desc": "AI 编程提示词两步润色：提取关键词→澄清→生成 .md", "path": "/prompt-optimizer", "icon": "✍️", "enabled": True, "tier": "mini"},
-    {"name": "AI膳食管家", "desc": "外部项目 · 老服务器 8080，自带登录门", "path": "http://47.116.140.253:8080/", "icon": "🍱", "enabled": True, "tier": "mini"},
-    {"name": "即将上线", "desc": "未来工具占位", "path": "", "icon": "🧩", "enabled": False, "tier": "mini"},
+    {"name": "数轴动点解题器", "desc": "数轴动点题模板建模，进入模拟器验证", "path": "/solver", "icon": "axis", "enabled": True, "tier": "hero"},
+    {"name": "提示词优化器", "desc": "AI 编程提示词两步润色：提取关键词→澄清→生成 .md", "path": "/prompt-optimizer", "icon": "prompt", "enabled": True, "tier": "mini"},
+    {"name": "AI膳食管家", "desc": "外部项目 · 老服务器 8080，自带登录门", "path": "http://47.116.140.253:8080/", "icon": "meal", "enabled": True, "tier": "mini"},
+    {"name": "即将上线", "desc": "未来工具占位", "path": "", "icon": "soon", "enabled": False, "tier": "mini"},
 ]
 
 
