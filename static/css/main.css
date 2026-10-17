@@ -1,27 +1,31 @@
 /* static/css/main.css — 全局样式 */
 :root {
-  /* 表面与文字（UI 统一 2026-10-13：老板直令按《提示词优化器_UI优化提示词》铺全站 slate/blue 视觉语言） */
-  --bg: #f1f5f9;
+  /* 表面与文字（全站跟随 2026-10-17：老板选定方案B「轻教育工具」方向，暖白底 + 单一蓝主色。
+     这一版推翻 10-13 的 slate/blue 冷灰蓝底，属老板明示的决策，非编码者擅自改动。）
+     ★ 生产 CSS 里不用 color-mix()：Chromium < 111 / Safari < 16.2 不支持，
+       一旦不支持派生色整页掉色。下面的值是把设计稿的 color-mix 结果按 OKLab 实算后落成的显式值。 */
+  --bg: #fffcf5;
   --panel: #ffffff;
-  --border: #e2e8f0;
-  --text: #0f172a;
-  --muted: #64748b;
-  /* 主色蓝（提亮为 modern blue-500；深一档做 hover） */
-  --primary: #3b82f6;
-  --primary-deep: #2563eb;
-  --primary-ink: #1e3a8a;
-  --primary-wash: #eef5ff;
-  /* 顶栏蓝渐变降饱和、更精致（brief 指定 #1e3a8a → #3b82f6） */
-  --grad-topbar: linear-gradient(135deg, #1e3a8a, #3b82f6);
-  --grad-login: linear-gradient(135deg, #2563eb, #3b82f6 55%, #60a5fa);
-  /* 成功语义（新）：完成/成功态、Stepper 打勾 */
+  --surface-2: #f7f4ec;
+  --border: #d9d9d6;
+  --border-strong: #b9b9b3;
+  --text: #1f2937;
+  --muted: #5f666f;
+  --faint: #6c727a;
+  /* 主色蓝（单一强调色；深浅两档 + 浅底 + 浅线，不再引入第二色相） */
+  --primary: #2563eb;
+  --primary-deep: #2559c8;
+  --primary-ink: #1d4ed8;
+  --on-accent: #ffffff;
+  --primary-wash: #ebf2ff;
+  --primary-line: #b8d0fd;
+  /* 顶栏：全站跟随后改浅色，蓝渐变停用。保留变量名以兼容既有引用，改值不改选择器。 */
+  --grad-topbar: var(--panel);
+  --grad-login: var(--bg);
+  /* 语义色：饱和档只做图形，文字与描边一律用 ink 档（对白卡实测 ≥4.5:1） */
   --success: #10b981;
-  --success-ink: #065f46;
-  --success-wash: #ecfdf5;
-  /* 玻璃拟态（新）：半透白卡 + 柔和高光边 */
-  --glass-bg: rgba(255, 255, 255, .72);
-  --glass-border: rgba(255, 255, 255, .55);
-  --shadow-glass: 0 10px 30px rgba(15, 23, 42, .12);
+  --success-ink: #277c64;
+  --success-wash: #eef9f2;
   /* AI 专用紫：只允许出现在 AI 归属区域（老板拍板纪律①，不动） */
   --color-ai: #615ced;
   --color-ai-light: #8b7ff5;
@@ -38,16 +42,18 @@
   --warn-border: #eab308;
   --warn-ink: #854d0e;
   --err: #d64545;
+  --err-ink: #b94445;
   --err-bg: #fdeaea;
-  /* 尺度：8px 间距基数 / 5 档圆角 / 4 档阴影 / 3 档正文 */
-  --sp-1: 4px; --sp-2: 8px; --sp-3: 16px; --sp-4: 24px; --sp-5: 32px;
-  --radius-sm: 2px; --radius-md: 6px; --radius-lg: 12px; --radius-xl: 16px; --radius-pill: 999px;
-  --shadow-card: 0 2px 10px rgba(30, 58, 138, .08);
-  --shadow-pop: 0 6px 24px rgba(31, 35, 41, .10);
-  --shadow-soft: 0 4px 14px rgba(15, 23, 42, .07);
-  --shadow-float: 0 12px 40px rgba(30, 58, 138, .18);
-  --fs-sm: 13px; --fs-md: 14px; --fs-lg: 17px;
-  --focus-ring: 0 0 0 3px rgba(59, 130, 246, .40);
+  /* 尺度：8px 间距基数 / 圆角升到教育向的圆润档（md 6→8，lg 12→20，xl 16→24）
+     --sp-6 为本次新增（48px，仍是 8 的倍数）：portal.css 的大卡留白要用它。 */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 16px; --sp-4: 24px; --sp-5: 32px; --sp-6: 48px;
+  --radius-sm: 2px; --radius-md: 8px; --radius-lg: 20px; --radius-xl: 24px; --radius-pill: 999px;
+  --shadow-card: 0 2px 10px rgba(31, 41, 55, .08);
+  --shadow-pop: 0 6px 24px rgba(31, 41, 55, .10);
+  --shadow-soft: 0 4px 14px rgba(31, 41, 55, .07);
+  --shadow-float: 0 12px 40px rgba(31, 41, 55, .16);
+  --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-lg: 17px; --fs-xl: 20px; --fs-2xl: 28px; --fs-3xl: 40px;
+  --focus-ring: 0 0 0 3px rgba(37, 99, 235, .40);
   /* 动点槽位色（Renderer JS 调色板为真源，此处供面板文字引用） */
   --color-a: #e74c3c;
   --color-b: #3498db;
@@ -73,8 +79,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   background: var(--grad-login);
 }
 .login-card {
-  background: var(--panel); border: 1px solid var(--glass-border); border-radius: var(--radius-xl); padding: var(--sp-5) 36px; width: 360px;
-  box-shadow: var(--shadow-glass);
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: var(--sp-5) 36px; width: 360px;
+  box-shadow: var(--shadow-float);
 }
 .login-card h1 { margin: 0 0 var(--sp-1); font-size: 22px; text-align: center; }
 .login-sub { color: var(--muted); text-align: center; margin: 0 0 18px; font-size: var(--fs-sm); }
@@ -85,29 +91,32 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 .auth-form button { width: 100%; margin-top: var(--sp-2); }
 .logout-form { position: absolute; top: 26px; right: 40px; display: flex; gap: 10px; align-items: center; }
-.logout-form .who { font-size: var(--fs-sm); opacity: .9; }
+.logout-form .who { font-size: var(--fs-sm); color: var(--muted); }
 .site-header { position: relative; }
 
 /* ---------- 通用 ---------- */
 .btn {
   display: inline-block; padding: 6px 14px; border: 1px solid var(--border);
-  border-radius: var(--radius-md); background: #fff; color: var(--text); cursor: pointer;
+  border-radius: var(--radius-md); background: var(--panel); color: var(--text); cursor: pointer;
   text-decoration: none; font-size: var(--fs-md); line-height: 1.4;
   transition: all .2s ease;
 }
-.btn:hover { background: #eef2f7; transform: translateY(-2px); box-shadow: var(--shadow-soft); }
+.btn:hover { background: var(--surface-2); transform: translateY(-2px); box-shadow: var(--shadow-soft); }
 .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; box-shadow: none; }
-.btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
-.btn-primary:hover { background: var(--primary-deep); box-shadow: 0 6px 18px rgba(59, 130, 246, .35); }
+.btn-primary { background: var(--primary); border-color: var(--primary); color: var(--on-accent); }
+.btn-primary:hover { background: var(--primary-deep); box-shadow: 0 6px 18px rgba(37, 99, 235, .35); }
 .btn.danger { color: var(--err); }
 
 /* ---------- 首页 ---------- */
+/* 顶栏：全站跟随后由「蓝渐变 + 白字」改为「浅色 + 深字」。
+   这一处是「接缝」的真正修复点——四个内页共用本规则，改一处即全站内页顶栏一致。 */
 .site-header {
-  background: var(--grad-topbar);
-  color: #fff; padding: 18px 32px;
+  background: var(--panel);
+  color: var(--text); border-bottom: 1px solid var(--border);
+  padding: 18px 32px;
 }
-.site-header h1 { margin: 0 0 4px; font-size: 22px; }
-.site-header p { margin: 0; opacity: .85; font-size: var(--fs-md); }
+.site-header h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: -.01em; }
+.site-header p { margin: 0; color: var(--muted); font-size: var(--fs-md); }
 .hint-bar {
   background: var(--primary-wash); border-bottom: 1px solid var(--border);
   padding: 10px 40px; color: var(--primary-ink);
@@ -125,7 +134,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 .tpl-card {
   position: relative; background: var(--panel); border: 1px solid var(--border);
-  border-radius: 10px; padding: var(--sp-3) 18px; cursor: pointer;
+  border-radius: var(--radius-lg); padding: var(--sp-3) 18px; cursor: pointer;
   transition: box-shadow .15s, transform .15s, border-color .15s;
 }
 .tpl-card:hover { box-shadow: var(--shadow-card); transform: translateY(-2px); }
@@ -138,15 +147,15 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 .summary { color: var(--muted); font-size: var(--fs-sm); line-height: 1.6; margin: 10px 0; }
 .tags span {
-  display: inline-block; background: #eef2f7; color: var(--muted);
+  display: inline-block; background: var(--surface-2); color: var(--muted);
   border-radius: var(--radius-sm); padding: 2px 8px; margin: 0 6px 6px 0; font-size: 12px;
 }
 .conflict-note { color: var(--warn-ink); font-size: 12px; margin-top: 6px; }
-.card-foot { color: var(--muted); font-size: 11px; margin-top: var(--sp-2); }
+.card-foot { color: var(--muted); font-size: 12px; margin-top: var(--sp-2); }
 .sel-badge {
   position: absolute; top: -10px; right: -8px;
   width: 26px; height: 26px; border-radius: 50%;
-  background: var(--primary); color: #fff; font-weight: bold;
+  background: var(--primary); color: var(--on-accent); font-weight: bold;
   display: flex; align-items: center; justify-content: center;
   box-shadow: 0 2px 6px rgba(0,0,0,.25); z-index: 2;
 }
@@ -181,7 +190,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 #left-panel h2, #right-panel h2 { font-size: 15px; margin: 10px 0 8px; }
 .fusion-rules {
   font-size: 12px; color: var(--muted); line-height: 1.7;
-  background: #f8fafc; border: 1px dashed var(--border); border-radius: 6px; padding: 8px 10px;
+  background: var(--surface-2); border: 1px dashed var(--border); border-radius: var(--radius-md); padding: 8px 10px;
 }
 
 #fusion-warnings { margin: 10px 0; }
@@ -197,7 +206,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 /* 融合栈条目 */
 .stack-entry {
   border: 1px solid var(--border); border-radius: 8px;
-  margin-bottom: 12px; background: #fbfcfe;
+  margin-bottom: 12px; background: var(--surface-2);
 }
 .stack-entry.disabled { opacity: .55; }
 .stack-head {
@@ -205,14 +214,14 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   padding: 8px 10px; border-bottom: 1px solid var(--border);
 }
 .stack-head .order {
-  width: 22px; height: 22px; border-radius: 50%; background: var(--primary-ink); color: #fff;
+  width: 22px; height: 22px; border-radius: 50%; background: var(--primary-ink); color: var(--on-accent);
   display: inline-flex; align-items: center; justify-content: center; font-size: 12px;
 }
 .stack-head .name { font-weight: bold; flex: 1; min-width: 80px; }
 .stack-head select { padding: 2px 4px; }
 .stack-head .name-input { width: 64px; padding: 2px 5px; font-size: 12px; }
 .stack-head button {
-  border: 1px solid var(--border); background: #fff; border-radius: 4px;
+  border: 1px solid var(--border); background: var(--panel); border-radius: var(--radius-sm);
   cursor: pointer; padding: 2px 7px;
 }
 .stack-summary { font-size: 12px; color: var(--muted); padding: 6px 10px 0; }
@@ -230,8 +239,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 /* 分段编辑器 */
 .segments-editor .seg-row {
   display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 6px;
-  border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px;
-  background: #fff;
+  border: 1px solid var(--border); border-radius: var(--radius-md); padding: 6px 8px; margin-bottom: 6px;
+  background: var(--panel);
 }
 .segments-editor .seg-row .full { grid-column: 1 / -1; }
 .segments-editor .seg-row label { font-size: 11.5px; color: var(--muted); }
@@ -240,12 +249,12 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .seg-hint { font-size: 11.5px; color: var(--muted); line-height: 1.6; }
 
 /* 画布 */
-#canvas-wrap { position: relative; min-width: 0; min-height: 0; background: #fdfefe; }
+#canvas-wrap { position: relative; min-width: 0; min-height: 0; background: #fffefb; }
 #main-canvas { display: block; width: 100%; height: 100%; cursor: grab; }
 #main-canvas:active { cursor: grabbing; }
 #canvas-hint {
   position: absolute; left: 12px; bottom: 10px;
-  background: rgba(15, 23, 42, .72); color: #e2e8f0;
+  background: rgba(31, 41, 55, .82); color: #f5f3ee;
   font-size: 12px; padding: 5px 10px; border-radius: 6px;
   pointer-events: none;
 }
@@ -265,7 +274,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 
 /* 底部讲解区（老板「清新」校准：深底横条改浅灰蓝底+深字） */
 #describe-box {
-  background: #eef4fb; color: #334155; padding: 10px 18px;
+  background: #f5f1e8; color: var(--text); padding: 10px 18px;
   border-top: 1px solid var(--border);
   min-height: 58px; max-height: 120px; overflow-y: auto;
   font-size: 13.5px; line-height: 1.8; white-space: pre-wrap;
@@ -281,11 +290,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 /* 错误遮罩 */
 #error-overlay[hidden] { display: none; }
 #error-overlay {
-  position: fixed; inset: 0; background: rgba(15, 23, 42, .55);
+  position: fixed; inset: 0; background: rgba(31, 41, 55, .55);
   display: flex; align-items: center; justify-content: center; z-index: 50;
 }
 .error-box {
-  background: #fff; border-radius: 10px; padding: 24px 30px; max-width: 480px; text-align: center;
+  background: var(--panel); border-radius: var(--radius-lg); padding: 24px 30px; max-width: 480px; text-align: center;
 }
 .error-box p { color: var(--err); }
 
@@ -302,20 +311,21 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 .stepper .step-bar { width: 34px; height: 2px; background: var(--border); border-radius: 2px; }
 .stepper .step.is-current { color: var(--text); font-weight: 600; }
-.stepper .step.is-current .step-num { background: var(--primary); color: #fff; box-shadow: 0 0 0 4px rgba(59,130,246,.18); }
+.stepper .step.is-current .step-num { background: var(--primary); color: var(--on-accent); box-shadow: 0 0 0 4px rgba(37,99,235,.18); }
 .stepper .step.is-done { color: var(--success-ink); }
-.stepper .step.is-done .step-num { background: var(--success); color: #fff; }
+.stepper .step.is-done .step-num { background: var(--success); color: var(--on-accent); }
 .stepper .step.is-done .step-num::after { content: '\2713'; }
 .stepper .step.is-done .step-num .num { display: none; }
 .stepper .step-bar.is-done { background: var(--success); }
 
-/* 玻璃拟态卡片 */
+/* 玻璃拟态卡片 → 全站跟随后改「平铺白卡 + 边框 + 柔影」。
+   类名保留（prompt_optimizer.html 在用），只换实现：Education 方向规范要求默认表面是平的，
+   不用 backdrop-filter——模糊在纯色底上是白付渲染成本。 */
 .glass-card {
-  background: var(--glass-bg);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-glass);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-soft);
 }
 
 /* 信息提示条：浅蓝底 + 蓝色左边框 */
@@ -328,7 +338,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .info-alert .ia-icon { flex: none; }
 
 /* 骨架屏：AI 处理中占位 */
-.skeleton { position: relative; overflow: hidden; background: #e9eef5; border-radius: var(--radius-md); }
+.skeleton { position: relative; overflow: hidden; background: #ece8de; border-radius: var(--radius-md); }
 .skeleton::after {
   content: ''; position: absolute; inset: 0;
   background: linear-gradient(90deg, transparent, rgba(255,255,255,.6), transparent);
