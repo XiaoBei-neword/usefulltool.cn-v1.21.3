@@ -53,7 +53,7 @@ def load_portal_cards():
 
 # AI 解题（阿里云 DashScope OpenAI 兼容模式）默认配置，可被请求/环境变量覆盖
 DEFAULT_AI_BASE = "https://dashscope.aliyuncs.com/compatible-mode/v1"
-DEFAULT_AI_MODEL = "qwen3-vl-flash"
+DEFAULT_AI_MODEL = "qwen3-vl-plus"   # DashScope 账号实测可用（qwen3-vl-flash 报 model_not_found）
 AI_SOLVE_TIMEOUT = int(os.environ.get("AI_SOLVE_TIMEOUT", "90"))   # solve 路由模型超时（秒）
 AI_TUTOR_TIMEOUT = int(os.environ.get("AI_TUTOR_TIMEOUT", "60"))   # tutor 路由模型超时（秒）
 AI_OPTIMIZE_TIMEOUT = int(os.environ.get("AI_OPTIMIZE_TIMEOUT", "60"))  # 提示词优化器两步路由超时（秒）

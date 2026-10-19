@@ -138,8 +138,10 @@ python app.py
 - **入口**：模板选择页（/solver）模板卡片正下方的「千问解题帮手」面板。支持三种给题方式：文件选择、拖入、
   **Ctrl+V 粘贴截图**；也可只填题目文字。大图先在客户端压缩（>200KB 才压，保留小截图清晰度）。
 - **模型接入**：服务器共用一把 Key（`config/ai_config.json`，环境变量 `AI_API_KEY` /
-  `AI_BASE_URL` / `AI_MODEL` 优先），默认 DashScope OpenAI 兼容模式 `qwen3-vl-flash`；
+  `AI_BASE_URL` / `AI_MODEL` 优先），默认 DashScope OpenAI 兼容模式 `qwen3-vl-plus`；
   **模型名以 `config/ai_config.json` 实际值为准**（模拟器讲解区标题实时显示当前模型）；
+  注意：DashScope 模型 id 会变动，`qwen3-vl-flash` 已返回 `model_not_found`，账号实测可用的是
+  `qwen3-vl-plus`（带视觉，solve 传图需 VL 模型）；配置里写死无效模型会让 solve/tutor/优化器全部 502。
   前端无需也不可填写 Key。后端 `/api/ai/solve`、`/api/ai/tutor` 用 Python 标准库 urllib
   代理调用，**零新增依赖**。模型偶发输出非法 JSON 时后端会自动追加纠正消息重试一次，
   并容忍代码块/尾逗号/前后杂散文字。
