@@ -324,6 +324,9 @@ def login_required(fn):
             return redirect(url_for("index"))
         return fn(*args, **kwargs)
     return wrapper
+
+
+@app.route("/login", methods=["POST"])
 def login():
     username = (request.form.get("username") or "").strip()
     password = request.form.get("password") or ""
