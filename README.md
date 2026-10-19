@@ -22,9 +22,27 @@
 4. 迁移后需刷新一次单元路径：编辑 `/etc/systemd/system/shuzhou-web.service` 的 `WorkingDirectory=`/`ExecStart=`
    为 `/opt/实用的工具_web/数轴动点_web`（见 `deploy/shuzhou-web.service`），再 `systemctl daemon-reload && systemctl restart shuzhou-web`。
 5. 阿里云轻量服务器控制台 → 防火墙 → 放行 **TCP 5000**（控制台防火墙独立于 ufw）。
-6. 访问 `http://<公网IP>:5000/`，先注册账号再使用。
+6. 访问 `http://<公网IP>:5000/`（或未开 HTTPS 前），先注册账号再使用。
 - 生产环境用 Flask 自带服务器（本项目零额外依赖取向）；如需并发更高可自行换 gunicorn。
 - 查看日志：`journalctl -u shuzhou-web -f`；重启：`systemctl restart shuzhou-web`。
+
+### 启用 HTTPS（自签，可选）
+
+裸 IP 无域名/备案拿不到受信证书；本项目用**自签证书 + Flask 直接跑 TLS**（零新增依赖，`ssl` 属标准库），
+:5000 由 http **原地转 https**。一条命令（服务器上 root）：
+
+```bash
+bash /opt/实用的工具_web/数轴动点_web/deploy/enable_https.sh [公网IP]
+```
+
+脚本做：openssl 自签含 `IP:` SAN 的证书到 `ssl/`（已 gitignore，私钥不入库）→ systemd drop-in 注入
+`SSL_CERT/SSL_KEY` → `daemon-reload`+`restart` → `curl -k` 自检。`app.py` 的 `_ssl_context()`：env 指到
+存在的证书才走 https，否则纯 http 且路径写错也不崩（回退+日志）。
+
+- 浏览器首访 `https://<IP>:5000/` 会提示证书不受信，点「高级→继续访问」即可；此后 https 安全上下文成立，
+  **提示词优化器的语音输入/剪贴板复制解除“需 HTTPS”限制**可用。
+- 旧 `http://<IP>:5000` 转为 https-only 后失效，收藏/外链改 https。回退：删 drop-in `https.conf` + `daemon-reload` + `restart`。
+- 若日后有已解析域名+备案，可换 Let's Encrypt/阿里云信证书并（可选）上 nginx 反代做 80→443 跳转。
 
 ## 安装与运行
 
@@ -172,7 +190,7 @@ python app.py
 - **第一步 · 提取与澄清**（`POST /api/ai/optimize_extract`）：AI 整理其中目标/关键词/已写清楚处/待明确处，并就关键缺口生成至多 5 道**选择题**，每题至少 3 个预置选项 + 强制「其他（我自己填）」兜底；原始提示词已足够清晰时问题可为空。铁律：只提问、不替用户拍板、不臆造需求（`config/ai_prompt_optimizer_extract.md`）。
 - **第二步 · 生成**（`POST /api/ai/optimize_refine`）：把原始提示词 + 用户对澄清题的回答合并、去虚词、结构化，产出可下载的 `.md`（`config/ai_prompt_optimizer_refine.md`）。前端用 Blob 本地下载「优化提示词.md」，可复制（复制需 HTTPS）。
 - **对话记录（仅优化器）**：每次「生成」成功即按用户落一条记录（原始提示词 + 澄清问答 + 优化结果 + 模型 + 时间），存 `config/optimizer_history.json`（运行时生成、已 gitignore、私有，与账号 store 同源的原子写+锁，0600）；每用户截断保留最近 50 条（`OPT_HIST_KEEP`）。页底「历史对话记录」区可 查看/重开/删除；`GET /api/optimizer/history`、`GET/DELETE /api/optimizer/history/<id>`，均 `@login_required` 且只认自己名下（越权 id → 404）。这些是文件读写、不调模型，故**不占额度、不进 AI 用量审计**；记录写失败只记日志、绝不影响本次优化返回（best-effort）。
-- 语音输入需 HTTPS 才可用，本站当前 HTTP，暂未开放（见「已知限制」）。
+- 语音输入/剪贴板复制需 HTTPS；启用自签 HTTPS（见「启用 HTTPS」节 `enable_https.sh`）后即可用，纯 http 下浏览器会禁用。
 
 ## API
 
@@ -259,6 +277,7 @@ python app.py
 | 42 | 第二步完成后观察结果区 | 「原始 vs 优化后」左右分栏对比（≤768px 自动上下堆叠），优化后 pane 标题绿色；编辑输入框任一改动会整体回到第1步并清空后两段；全站沿用新视觉（蓝主色/玻璃卡/按钮上浮） |
 | 43 | 生成一次后看页底「历史对话记录」，点某条「查看」、点「✕」删除 | 生成成功即在 `config/optimizer_history.json` 落一条（原始+澄清+结果+模型+时间，新在前，每用户截断 50）；点条目展开只读详情并可复用其 复制/下载；删除即时从列表消失；A 用户看不到 B 用户的记录 |
 | 44 | 未登录访问 /api/optimizer/history；越权取他人 id；把 optimizer_history.json 改成坏 JSON（副本内） | 未登录 401；越权 id → 404；坏文件 → 列表 503 且**不静默清空/不覆盖**；反复 GET history 不增加 `logs/ai_usage.log`、不减当日模型额度（记录是文件读写，不占模型） |
+| 45 | 服务器跑 `deploy/enable_https.sh <IP>` 后 curl 与浏览器验证；或本地不设 SSL_* 启动 | 有证书+env 时 `https://IP:5000/` 返回 200（`curl -k`）、`/prompt-optimizer` 302，浏览器点「继续访问」后语音/剪贴板可用；无 `SSL_CERT/SSL_KEY` 时仍是纯 http 正常启动；env 设了但证书文件缺失→告警回退 http 不崩 |
 
 ## 已知限制
 

@@ -14,3 +14,8 @@ config/ai_config.json
 
 # 用户数据（提示词优化器对话记录，运行时生成，严禁入库）
 config/optimizer_history.json
+
+# 自签 HTTPS 证书与私钥（enable_https.sh 生成，严禁入库）
+ssl/
+*.key
+*.crt

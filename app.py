@@ -1102,10 +1102,26 @@ def api_optimizer_history_delete(rid):
     return jsonify({"ok": True})
 
 
+def _ssl_context():
+    """自签 HTTPS 开关：环境变量 SSL_CERT + SSL_KEY 均指向存在的文件时返回 (cert, key)，
+    否则 None（继续纯 HTTP）。用 Flask 自带 ssl_context，零新增依赖。缺文件只记日志不崩，
+    避免证书路径写错导致服务起不来。"""
+    cert = os.environ.get("SSL_CERT")
+    key = os.environ.get("SSL_KEY")
+    if not cert or not key:
+        return None
+    if not (os.path.exists(cert) and os.path.exists(key)):
+        app.logger.warning("SSL_CERT/SSL_KEY 已设但文件不存在，回退 HTTP（cert=%s key=%s）", cert, key)
+        return None
+    return (cert, key)
+
+
 if __name__ == "__main__":
     # 本地默认 127.0.0.1:5000 + debug；生产部署用环境变量覆盖（见 deploy/server_setup.sh）
+    # 设了 SSL_CERT/SSL_KEY 即走 https（自签），否则 http。
     app.run(
         host=os.environ.get("HOST", "127.0.0.1"),
         port=int(os.environ.get("PORT", "5000")),
         debug=os.environ.get("FLASK_DEBUG", "0") == "1",
+        ssl_context=_ssl_context(),
     )
