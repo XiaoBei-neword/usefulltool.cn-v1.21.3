@@ -74,6 +74,33 @@
       <pre id="po-md-source" hidden></pre>
     </section>
 
+    <!-- 历史对话记录（仅优化器；按用户隔离） -->
+    <section id="po-history" class="po-card glass-card">
+      <div class="po-hist-head">
+        <h2>历史对话记录</h2>
+        <button id="po-hist-refresh" class="btn">刷新</button>
+      </div>
+      <ul id="po-history-list" class="po-history-list"><li class="po-empty">加载中…</li></ul>
+    </section>
+
+    <!-- 单条记录详情 -->
+    <section id="po-history-view" class="po-card glass-card" hidden>
+      <div class="po-out-head">
+        <h2 id="po-hv-title">记录详情</h2>
+        <div class="po-out-actions">
+          <button id="po-hv-copy" class="btn">复制</button>
+          <button id="po-hv-download" class="btn btn-primary">下载 .md</button>
+          <button id="po-hv-close" class="btn">返回</button>
+        </div>
+      </div>
+      <div class="po-compare">
+        <div class="po-pane"><h3 class="po-pane-title">原始提示词</h3><pre id="po-hv-original" class="po-original"></pre></div>
+        <div class="po-pane"><h3 class="po-pane-title po-pane-title-ok">优化后提示词</h3><div id="po-hv-markdown" class="po-markdown"></div></div>
+      </div>
+      <div id="po-hv-clar" class="po-hv-clar"></div>
+      <div id="po-hv-notes" class="po-notes"></div>
+    </section>
+
     <div class="info-alert po-foot-note">
       <span class="ia-icon" aria-hidden="true">💡</span>
       <span>AI 服务由服务器共用 Key 提供（<span data-ai-model></span>）。语音输入需 HTTPS 才可用，本站当前为 HTTP，暂未开放语音。</span>

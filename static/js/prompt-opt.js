@@ -40,7 +40,7 @@
 
   function resetTo(step) {
     state = step;
-    if (step === "input") { $("po-analysis").hidden = true; $("po-output").hidden = true; }
+    if (step === "input") { $("po-analysis").hidden = true; $("po-output").hidden = true; const hv = $("po-history-view"); if (hv) hv.hidden = true; }
     updateStepper();
     setGo(step === "input" ? "提取与澄清 →" : step === "clarify" ? "生成优化提示词 →" : "重新生成 →",
       !(step === "input" && !($("po-input").value.trim())));
@@ -144,26 +144,85 @@
       ? '<h4>改动说明</h4><ul>' + notes.map((n) => "<li>" + AC.escapeHtml(n) + "</li>").join("") + "</ul>"
       : "";
     $("po-output").hidden = false;
+    const hv = $("po-history-view"); if (hv) hv.hidden = true;
     state = "done"; updateStepper(); setGo("重新生成 →", true);
     setStatus("已生成，可复制或下载 .md");
+    loadHistory();
   }
 
   function onGo() { if (state === "input") doExtract(); else doRefine(); }
 
-  function download() {
-    const md = $("po-md-source").textContent || "";
-    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+  function saveText(md, name) {
+    const blob = new Blob([md || ""], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a"); a.href = url; a.download = "优化提示词.md";
+    const a = document.createElement("a"); a.href = url; a.download = name || "优化提示词.md";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  function copy() {
-    const md = $("po-md-source").textContent || "";
+  function copyText(md) {
     if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(md).then(() => setStatus("已复制到剪贴板"), () => setStatus("复制失败，请用「下载 .md」"));
+      navigator.clipboard.writeText(md || "").then(() => setStatus("已复制到剪贴板"), () => setStatus("复制失败，请用「下载 .md」"));
     } else setStatus("当前非 HTTPS，剪贴板不可用，请用「下载 .md」");
   }
+  function download() { saveText($("po-md-source").textContent || ""); }
+  function copy() { copyText($("po-md-source").textContent || ""); }
+
+  // ---- 历史对话记录 ----
+  let hvMd = "";
+  function fmtTime(s) { return (s || "").replace(/^\d{4}-/, "").replace(/:\d{2}$/, ""); }
+
+  async function loadHistory() {
+    const list = $("po-history-list"); if (!list) return;
+    list.innerHTML = '<li class="po-empty">加载中…</li>';
+    let resp, body;
+    try { resp = await fetch("/api/optimizer/history", { credentials: "same-origin" }); body = await resp.json(); }
+    catch (e) { list.innerHTML = '<li class="po-empty">加载失败</li>'; return; }
+    if (!resp.ok || !body || !body.ok) { list.innerHTML = '<li class="po-empty">' + AC.escapeHtml((body && body.error) || "加载失败") + "</li>"; return; }
+    const items = body.items || [];
+    if (!items.length) { list.innerHTML = '<li class="po-empty">还没有记录，先完成一次优化吧。</li>'; return; }
+    list.innerHTML = items.map((it) =>
+      '<li class="po-hist-item" data-id="' + AC.escapeHtml(it.id) + '">' +
+      '<button class="po-hist-open" type="button"><span class="ph-time">' + AC.escapeHtml(fmtTime(it.created_at)) + "</span>" +
+      '<span class="ph-title">' + AC.escapeHtml(it.title || "（无标题）") + "</span>" +
+      '<span class="ph-meta">原始 ' + it.original_len + " 字 · 澄清 " + it.clar_count + " · " + AC.escapeHtml(it.model || "") + "</span></button>" +
+      '<button class="po-hist-del" type="button" title="删除">✕</button></li>').join("");
+    list.querySelectorAll(".po-hist-item").forEach((li) => {
+      const id = li.dataset.id;
+      li.querySelector(".po-hist-open").addEventListener("click", () => openHistory(id));
+      li.querySelector(".po-hist-del").addEventListener("click", () => delHistory(id));
+    });
+  }
+
+  async function openHistory(id) {
+    let resp, body;
+    try { resp = await fetch("/api/optimizer/history/" + encodeURIComponent(id), { credentials: "same-origin" }); body = await resp.json(); }
+    catch (e) { setStatus("读取记录失败"); return; }
+    if (!resp.ok || !body || !body.ok) { setStatus((body && body.error) || "读取记录失败"); return; }
+    const r = body.record;
+    hvMd = r.optimized_markdown || "";
+    $("po-hv-title").textContent = "记录详情 · " + (r.created_at || "");
+    $("po-hv-original").textContent = r.original || "";
+    $("po-hv-markdown").innerHTML = AC.miniMarkdown(hvMd);
+    const clar = r.clarifications || [];
+    $("po-hv-clar").innerHTML = clar.length
+      ? "<h4>当时的澄清问答</h4><ul>" + clar.map((c) => "<li>" + AC.escapeHtml(c.question) + " → " + AC.escapeHtml(c.answer) + "</li>").join("") + "</ul>"
+      : "";
+    const notes = r.notes || [];
+    $("po-hv-notes").innerHTML = notes.length ? "<h4>改动说明</h4><ul>" + notes.map((n) => "<li>" + AC.escapeHtml(n) + "</li>").join("") + "</ul>" : "";
+    $("po-history-view").hidden = false;
+    $("po-output").hidden = true;
+    $("po-history-view").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function delHistory(id) {
+    if (!window.confirm("删除这条优化记录？不可恢复。")) return;
+    let resp, body;
+    try { resp = await fetch("/api/optimizer/history/" + encodeURIComponent(id), { method: "DELETE", credentials: "same-origin" }); body = await resp.json(); }
+    catch (e) { return; }
+    if (!resp.ok || !body || !body.ok) { setStatus((body && body.error) || "删除失败"); return; }
+    loadHistory();
+  }
+
 
   function updateCount() {
     const inp = $("po-input");
@@ -183,11 +242,16 @@
     $("po-go").addEventListener("click", onGo);
     $("po-download").addEventListener("click", download);
     $("po-copy").addEventListener("click", copy);
+    if ($("po-hist-refresh")) $("po-hist-refresh").addEventListener("click", loadHistory);
+    if ($("po-hv-copy")) $("po-hv-copy").addEventListener("click", () => copyText(hvMd));
+    if ($("po-hv-download")) $("po-hv-download").addEventListener("click", () => saveText(hvMd));
+    if ($("po-hv-close")) $("po-hv-close").addEventListener("click", () => { $("po-history-view").hidden = true; });
     $("po-quick").querySelectorAll("[data-tpl]").forEach((b) => b.addEventListener("click", () => {
       inp.value = TPL[b.dataset.tpl] || "";
       updateCount(); resetTo("input"); setGo("提取与澄清 →", true);
       inp.focus();
     }));
     updateCount(); updateStepper(); setGo("提取与澄清 →", false);
+    loadHistory();
   });
 })();

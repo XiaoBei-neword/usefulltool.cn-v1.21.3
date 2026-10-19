@@ -171,6 +171,7 @@ python app.py
 - 面向 AI 编程 / Vibecoding 人群。用户贴一段要交给 AI 的原始提示词，工具分两步帮它变清晰（全程用文本模型 `AI_MODEL`）。
 - **第一步 · 提取与澄清**（`POST /api/ai/optimize_extract`）：AI 整理其中目标/关键词/已写清楚处/待明确处，并就关键缺口生成至多 5 道**选择题**，每题至少 3 个预置选项 + 强制「其他（我自己填）」兜底；原始提示词已足够清晰时问题可为空。铁律：只提问、不替用户拍板、不臆造需求（`config/ai_prompt_optimizer_extract.md`）。
 - **第二步 · 生成**（`POST /api/ai/optimize_refine`）：把原始提示词 + 用户对澄清题的回答合并、去虚词、结构化，产出可下载的 `.md`（`config/ai_prompt_optimizer_refine.md`）。前端用 Blob 本地下载「优化提示词.md」，可复制（复制需 HTTPS）。
+- **对话记录（仅优化器）**：每次「生成」成功即按用户落一条记录（原始提示词 + 澄清问答 + 优化结果 + 模型 + 时间），存 `config/optimizer_history.json`（运行时生成、已 gitignore、私有，与账号 store 同源的原子写+锁，0600）；每用户截断保留最近 50 条（`OPT_HIST_KEEP`）。页底「历史对话记录」区可 查看/重开/删除；`GET /api/optimizer/history`、`GET/DELETE /api/optimizer/history/<id>`，均 `@login_required` 且只认自己名下（越权 id → 404）。这些是文件读写、不调模型，故**不占额度、不进 AI 用量审计**；记录写失败只记日志、绝不影响本次优化返回（best-effort）。
 - 语音输入需 HTTPS 才可用，本站当前 HTTP，暂未开放（见「已知限制」）。
 
 ## API
@@ -189,7 +190,9 @@ python app.py
   独立超时 `AI_OPTIMIZE_TIMEOUT`（默认 60s），与 solve/tutor 共用 `_ai_rate_check`。
 - `POST /api/ai/optimize_refine`：`{prompt, clarifications:[{question, answer}]}` → Step 2，
   合并原始提示词与澄清回答，输出 `optimized_markdown`（分「项目目标/用户与场景/输入输出/技术栈/验收/边界」等节）+ `notes`；
-  clarifications 非数组→400 不计数，模型未按 JSON 输出时降级用整段文本作 markdown。
+  clarifications 非数组→400 不计数，模型未按 JSON 输出时降级用整段文本作 markdown。成功即落一条对话记录，响应带 `history_id`。
+- `GET /api/optimizer/history` → 当前用户对话记录摘要列表（新者在前）；`GET /api/optimizer/history/<id>` → 单条完整记录；
+  `DELETE /api/optimizer/history/<id>` → 删除。均 `@login_required`、只认本用户名下（越权→404）、不占模型额度。
 
 ## 数学正确性说明
 
@@ -254,6 +257,8 @@ python app.py
 | 40 | 第一步空/超长提示词点提取；或抓包 POST /api/ai/optimize_extract 传空串 | 返回 400 中文提示且 **logs/ai_usage.log 不新增该行、当日额度不减**（Q-0 计数点后移）；配好的合法请求才计数 |
 | 41 | 回答（或跳过）澄清题点「生成优化提示词 →」，完成后点「下载 .md」 | 渲染分节 markdown + 改动说明 notes；浏览器下载「优化提示词.md」，内容与预览一致；HTTP 下「复制」提示不可用改走下载 |
 | 42 | 第二步完成后观察结果区 | 「原始 vs 优化后」左右分栏对比（≤768px 自动上下堆叠），优化后 pane 标题绿色；编辑输入框任一改动会整体回到第1步并清空后两段；全站沿用新视觉（蓝主色/玻璃卡/按钮上浮） |
+| 43 | 生成一次后看页底「历史对话记录」，点某条「查看」、点「✕」删除 | 生成成功即在 `config/optimizer_history.json` 落一条（原始+澄清+结果+模型+时间，新在前，每用户截断 50）；点条目展开只读详情并可复用其 复制/下载；删除即时从列表消失；A 用户看不到 B 用户的记录 |
+| 44 | 未登录访问 /api/optimizer/history；越权取他人 id；把 optimizer_history.json 改成坏 JSON（副本内） | 未登录 401；越权 id → 404；坏文件 → 列表 503 且**不静默清空/不覆盖**；反复 GET history 不增加 `logs/ai_usage.log`、不减当日模型额度（记录是文件读写，不占模型） |
 
 ## 已知限制
 

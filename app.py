@@ -30,6 +30,7 @@ AI_TUTOR_PROMPT_PATH = BASE_DIR / "config" / "ai_tutor_prompt.md"
 PROMPT_OPT_EXTRACT_PATH = BASE_DIR / "config" / "ai_prompt_optimizer_extract.md"
 PROMPT_OPT_REFINE_PATH = BASE_DIR / "config" / "ai_prompt_optimizer_refine.md"
 PORTAL_PATH = BASE_DIR / "config" / "portal.json"
+OPT_HIST_PATH = BASE_DIR / "config" / "optimizer_history.json"   # 提示词优化器对话记录（私有，gitignore）
 
 # 面板主页卡片兜底（config/portal.json 缺失或损坏时用，内容与入库默认一致）
 PORTAL_DEFAULT_CARDS = [
@@ -67,6 +68,7 @@ AI_USAGE_LOG = BASE_DIR / "logs" / "ai_usage.log"
 # 常量集中定义，避免魔法数字
 MAX_TEXT_LEN = 2000          # text 参数最大长度
 MAX_PROMPT_INPUT_LEN = 8000  # 提示词优化器单次输入原始提示词的最大字符数
+OPT_HIST_KEEP = 50           # 每用户保留的优化器对话记录条数上限（超出丢最旧）
 DEFAULT_TOTAL_T = 30.0       # 存在无限时长模板时的默认总时长（秒）
 VALID_ACTIONS = {"continue", "stop", "reverse", "jump"}
 VALID_SLOTS = set(string.ascii_uppercase)   # A–Z，AI 可按需添加任意多动点
@@ -243,6 +245,76 @@ def _save_users(users):
         raise
 
 
+# ---------------------------------------------------------------------------
+# 提示词优化器对话记录（仅优化器；文件式存储，与账号 store 同源的原子写+锁）
+# 记录 = 一次优化会话：原始提示词 + 澄清问答 + 优化结果。按用户名分桶，互不可见。
+# ---------------------------------------------------------------------------
+_opt_lock = threading.Lock()
+
+
+def _load_opt_history():
+    """读对话记录 {username: [record,...]}。文件不存在返回 {}；解析失败抛 ValueError（调用方 503，
+    绝不把"读坏了"当成"没有记录"进而覆盖丢失）。"""
+    if not OPT_HIST_PATH.exists():
+        return {}
+    data = json.loads(OPT_HIST_PATH.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("optimizer_history.json 顶层结构非法")
+    return data
+
+
+def _save_opt_history(hist):
+    """原子写 optimizer_history.json：临时文件 + fsync + os.replace（0600）。调用方须持 _opt_lock。"""
+    fd, tmp = tempfile.mkstemp(dir=OPT_HIST_PATH.parent, prefix=".ophist-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(hist, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, OPT_HIST_PATH)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def _opt_summarize(rec):
+    first_line = next((ln.strip() for ln in rec.get("original", "").splitlines() if ln.strip()), "")
+    return {
+        "id": rec["id"], "created_at": rec["created_at"], "model": rec.get("model", ""),
+        "title": first_line[:60], "original_len": len(rec.get("original", "")),
+        "result_len": len(rec.get("optimized_markdown", "")),
+        "clar_count": len(rec.get("clarifications", [])),
+    }
+
+
+def _opt_record(user, original, clarifications, parsed, model):
+    """落一条记录（新者在前），每用户截断到 OPT_HIST_KEEP。best-effort：任何异常只记日志，绝不影响本次优化返回。"""
+    rec = {
+        "id": secrets.token_hex(8),
+        "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "original": original[:MAX_PROMPT_INPUT_LEN],
+        "clarifications": clarifications,
+        "optimized_markdown": parsed.get("optimized_markdown", "") if isinstance(parsed, dict) else "",
+        "notes": parsed.get("notes", []) if isinstance(parsed, dict) else [],
+        "model": model,
+    }
+    try:
+        with _opt_lock:
+            hist = _load_opt_history()
+            bucket = hist.get(user, [])
+            bucket.insert(0, rec)
+            hist[user] = bucket[:OPT_HIST_KEEP]
+            _save_opt_history(hist)
+    except Exception:
+        app.logger.warning("优化器对话记录写入失败", exc_info=True)
+        return None
+    return rec["id"]
+
+
 def login_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
@@ -252,9 +324,6 @@ def login_required(fn):
             return redirect(url_for("index"))
         return fn(*args, **kwargs)
     return wrapper
-
-
-@app.route("/login", methods=["POST"])
 def login():
     username = (request.form.get("username") or "").strip()
     password = request.form.get("password") or ""
@@ -984,7 +1053,50 @@ def api_ai_optimize_refine():
             parsed = {"optimized_markdown": content.strip(), "notes": []}
         else:
             return jsonify({"ok": False, "error": "模型返回不是合法 JSON", "raw": (content or "")[:800]}), 502
-    return jsonify({"ok": True, "data": parsed})
+    hist_id = _opt_record(session.get("user", "-"), prompt, cleaned, parsed, settings["model"])
+    return jsonify({"ok": True, "data": parsed, "history_id": hist_id})
+
+
+@app.route("/api/optimizer/history")
+@login_required
+def api_optimizer_history():
+    """当前用户的优化器对话记录列表（摘要，新者在前）。只读文件、不调模型，故不占额度、不进 AI 审计。"""
+    try:
+        hist = _load_opt_history()
+    except (ValueError, OSError) as e:
+        app.logger.error("optimizer_history 读取失败：%s", e)
+        return jsonify({"ok": False, "error": "记录存储暂时不可用，已记录，请联系管理员"}), 503
+    items = [_opt_summarize(r) for r in hist.get(session.get("user", "-"), []) if isinstance(r, dict)]
+    return jsonify({"ok": True, "items": items})
+
+
+@app.route("/api/optimizer/history/<rid>")
+@login_required
+def api_optimizer_history_get(rid):
+    hist = _load_opt_history()
+    for r in hist.get(session.get("user", "-"), []):
+        if isinstance(r, dict) and r.get("id") == rid:
+            return jsonify({"ok": True, "record": r})
+    return jsonify({"ok": False, "error": "记录不存在"}), 404
+
+
+@app.route("/api/optimizer/history/<rid>", methods=["DELETE"])
+@login_required
+def api_optimizer_history_delete(rid):
+    user = session.get("user", "-")
+    try:
+        with _opt_lock:
+            hist = _load_opt_history()
+            bucket = hist.get(user, [])
+            remain = [r for r in bucket if not (isinstance(r, dict) and r.get("id") == rid)]
+            if len(remain) == len(bucket):
+                return jsonify({"ok": False, "error": "记录不存在"}), 404
+            hist[user] = remain
+            _save_opt_history(hist)
+    except (ValueError, OSError) as e:
+        app.logger.error("optimizer_history 删除失败：%s", e)
+        return jsonify({"ok": False, "error": "记录存储暂时不可用，已记录，请联系管理员"}), 503
+    return jsonify({"ok": True})
 
 
 if __name__ == "__main__":

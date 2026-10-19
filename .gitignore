@@ -11,3 +11,6 @@ logs/
 config/users.json
 config/secret_key.txt
 config/ai_config.json
+
+# 用户数据（提示词优化器对话记录，运行时生成，严禁入库）
+config/optimizer_history.json

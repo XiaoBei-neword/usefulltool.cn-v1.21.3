@@ -94,3 +94,25 @@
   #page-prompt-optimizer .po-hero { font-size: 19px; letter-spacing: 1px; }
   .po-go { font-size: 15px; }
 }
+
+/* ===== 历史对话记录 ===== */
+.po-hist-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.po-hist-head h2 { margin: 0; font-size: 16px; }
+.po-history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.po-hist-item { display: flex; align-items: stretch; gap: 8px; }
+.po-hist-open {
+  flex: 1; text-align: left; cursor: pointer; background: #f8fafc; border: 1px solid var(--border);
+  border-radius: var(--radius-md); padding: 10px 12px; color: var(--text); font: inherit;
+  display: flex; flex-direction: column; gap: 3px; transition: border-color .15s, background .15s;
+}
+.po-hist-open:hover { border-color: var(--primary); background: var(--primary-wash); }
+.ph-time { font-size: 12px; color: var(--muted); }
+.ph-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ph-meta { font-size: 12px; color: var(--muted); }
+.po-hist-del {
+  flex: none; width: 34px; border: 1px solid var(--border); background: var(--panel); color: var(--muted);
+  border-radius: var(--radius-md); cursor: pointer; font-size: 14px; transition: all .15s;
+}
+.po-hist-del:hover { color: var(--err); border-color: var(--err); background: var(--err-bg); }
+.po-hv-clar { margin-top: 14px; border-top: 1px dashed var(--border); padding-top: 10px; font-size: 13.5px; color: var(--muted); }
+.po-hv-clar ul { padding-left: 20px; line-height: 1.7; }
