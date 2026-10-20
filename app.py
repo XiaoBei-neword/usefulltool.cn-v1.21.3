@@ -37,6 +37,7 @@ PORTAL_DEFAULT_CARDS = [
     {"name": "数轴动点解题器", "desc": "数轴动点题模板建模，进入模拟器验证", "path": "/solver", "icon": "axis", "enabled": True, "tier": "hero"},
     {"name": "提示词优化器", "desc": "AI 编程提示词两步润色：提取关键词→澄清→生成 .md", "path": "/prompt-optimizer", "icon": "prompt", "enabled": True, "tier": "mini"},
     {"name": "文本处理", "desc": "字数/行数统计、去空行、去重、大小写、查找替换、反转、下载", "path": "/text-tools", "icon": "text", "enabled": True, "tier": "mini"},
+    {"name": "日期换算", "desc": "两天相差多少天、年月日拆解、工作日统计、日期加减推算", "path": "/date-tools", "icon": "date", "enabled": True, "tier": "mini"},
     {"name": "AI膳食管家", "desc": "外部项目 · 老服务器 8080，自带登录门", "path": "http://47.116.140.253:8080/", "icon": "meal", "enabled": True, "tier": "mini"},
     {"name": "即将上线", "desc": "未来工具占位", "path": "", "icon": "soon", "enabled": False, "tier": "mini"},
 ]
@@ -660,6 +661,13 @@ def prompt_optimizer():
 def text_tools():
     """文本处理小工具主页面（纯前端，不占 AI 额度）"""
     return render_template("text_tools.html", user=session.get("user"))
+
+
+@app.route("/date-tools")
+@login_required
+def date_tools():
+    """日期换算小工具主页面（纯前端 + 原生日历控件，不占 AI 额度）"""
+    return render_template("date_tools.html", user=session.get("user"))
 
 
 @app.route("/api/templates")

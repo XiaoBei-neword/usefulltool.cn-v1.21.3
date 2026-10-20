@@ -1,0 +1,87 @@
+/* static/css/date-tools.css — 日期换算小工具页面专用样式 */
+
+#page-date-tools { min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
+
+.dt-main {
+  flex: 1; max-width: 1040px; width: 100%; margin: 0 auto;
+  padding: var(--sp-5) var(--sp-6);
+  display: flex; flex-direction: column; gap: var(--sp-4);
+}
+
+.dt-card { padding: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-4); }
+.dt-h { margin: 0; font-size: var(--fs-lg); font-weight: 600; letter-spacing: -.01em; }
+
+/* 输入行 */
+.dt-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); }
+.dt-field { display: flex; flex-direction: column; gap: 6px; }
+.dt-field-narrow { min-width: 120px; }
+.dt-label { font-size: var(--fs-xs); color: var(--muted); font-weight: 500; }
+
+.dt-field input[type="date"],
+.dt-field input[type="number"],
+.dt-field select {
+  padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-md);
+  font-size: var(--fs-md); min-width: 160px;
+}
+.dt-field input[type="date"]:focus,
+.dt-field input[type="number"]:focus,
+.dt-field select:focus { outline: none; border-color: var(--primary); box-shadow: var(--focus-ring); }
+
+/* 原生日历图标在深色档下几乎看不见，反色处理 */
+[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); opacity: .7; }
+[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
+
+.dt-arrow { font-size: var(--fs-lg); color: var(--faint); padding-bottom: 8px; }
+
+.dt-check {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: var(--fs-sm); color: var(--muted); padding-bottom: 9px; cursor: pointer;
+}
+.dt-today { font-size: var(--fs-sm); color: var(--muted); padding-bottom: 9px; }
+.dt-today b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* 结果网格 */
+.dt-results {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2);
+}
+.dt-results.is-empty { opacity: .45; }
+.dt-cell {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: var(--sp-3);
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-md);
+}
+.dt-cell.is-lead {
+  background: var(--primary-wash); border-color: var(--primary-line);
+}
+.dt-num {
+  font-size: var(--fs-lg); font-weight: 600; color: var(--text);
+  font-variant-numeric: tabular-nums; line-height: 1.35; word-break: break-word;
+}
+.dt-cell.is-lead .dt-num { font-size: var(--fs-2xl); color: var(--primary-ink); }
+.dt-cap { font-size: var(--fs-xs); color: var(--muted); }
+
+.dt-note { margin: 0; font-size: var(--fs-sm); color: var(--muted); line-height: 1.7; }
+.dt-err {
+  margin: 0; padding: 8px 12px; font-size: var(--fs-sm);
+  background: var(--err-bg); border: 1px solid var(--err); color: var(--err-ink);
+  border-radius: var(--radius-md);
+}
+
+/* 响应式：与 main.css/portal.css 共用 900 / 560 断点 */
+@media (max-width: 900px) {
+  .dt-main { padding: var(--sp-4); }
+  .dt-card { padding: var(--sp-4); }
+  .dt-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dt-field input[type="date"], .dt-field input[type="number"], .dt-field select { min-width: 140px; }
+}
+
+@media (max-width: 560px) {
+  .dt-card { padding: var(--sp-3); gap: var(--sp-3); }
+  .dt-fields { gap: var(--sp-2); }
+  .dt-field, .dt-field-narrow { flex: 1 1 100%; }
+  .dt-field input[type="date"], .dt-field input[type="number"], .dt-field select { width: 100%; min-width: 0; }
+  .dt-arrow { display: none; }
+  .dt-check, .dt-today { padding-bottom: 0; }
+  .dt-results { grid-template-columns: 1fr; }
+  .dt-cell.is-lead .dt-num { font-size: var(--fs-xl); }
+}
