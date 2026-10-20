@@ -192,9 +192,16 @@ python app.py
 - **对话记录（仅优化器）**：每次「生成」成功即按用户落一条记录（原始提示词 + 澄清问答 + 优化结果 + 模型 + 时间），存 `config/optimizer_history.json`（运行时生成、已 gitignore、私有，与账号 store 同源的原子写+锁，0600）；每用户截断保留最近 50 条（`OPT_HIST_KEEP`）。页底「历史对话记录」区可 查看/重开/删除；`GET /api/optimizer/history`、`GET/DELETE /api/optimizer/history/<id>`，均 `@login_required` 且只认自己名下（越权 id → 404）。这些是文件读写、不调模型，故**不占额度、不进 AI 用量审计**；记录写失败只记日志、绝不影响本次优化返回（best-effort）。
 - 语音输入/剪贴板复制需 HTTPS；启用自签 HTTPS（见「启用 HTTPS」节 `enable_https.sh`）后即可用，纯 http 下浏览器会禁用。
 
+### 文本处理（/text-tools）
+
+- 纯前端小工具，**不占 AI 额度**，无需联网。
+- 功能：实时字数/词数/行数/非空行统计；首尾去空、删除空行、折叠连续空行、去重行、行排序（升/降）；
+  全大写/全小写/首字母大写、文本反转；查找替换；复制结果、下载 `.txt`。
+- 双栏布局：左侧输入，右侧结果；全部在浏览器本地完成，不上传服务器。
+
 ## API
 
-- `GET /` 认证页（未登录登录页、已登录 302 至 /portal）；`GET /portal` 面板主页；`GET /solver` 模板选择；`GET /simulator` 模拟器；`GET /prompt-optimizer` 提示词优化器。
+- `GET /` 认证页（未登录登录页、已登录 302 至 /portal）；`GET /portal` 面板主页；`GET /solver` 模板选择；`GET /simulator` 模拟器；`GET /prompt-optimizer` 提示词优化器；`GET /text-tools` 文本处理小工具。
 - `GET /api/templates` 全部模板元数据 JSON。
 - `POST /api/preset`：`{"ids": [...], "params": {模板id: {参数}}, "slots": ["A", null, ...]?}` → 归一化后的运行配置，
   entries[] 每项回传规范化后的 slot；参数非法返回 400 + 中文错误信息。
@@ -287,6 +294,7 @@ python app.py
 | 44 | 未登录访问 /api/optimizer/history；越权取他人 id；把 optimizer_history.json 改成坏 JSON（副本内） | 未登录 401；越权 id → 404；坏文件 → 列表 503 且**不静默清空/不覆盖**；反复 GET history 不增加 `logs/ai_usage.log`、不减当日模型额度（记录是文件读写，不占模型） |
 | 45 | 服务器跑 `deploy/enable_https.sh <IP>` 后 curl 与浏览器验证；或本地不设 SSL_* 启动 | 有证书+env 时 `https://IP:5000/` 返回 200（`curl -k`）、`/prompt-optimizer` 302，浏览器点「继续访问」后语音/剪贴板可用；无 `SSL_CERT/SSL_KEY` 时仍是纯 http 正常启动；env 设了但证书文件缺失→告警回退 http 不崩 |
 | 46 | 右上角 ☀/ 切换，逐页看登录/主页/模板/模拟器/优化器；模拟器内切换看画布是否即时重绘；刷新与换页看是否记住选择 | 夜间为深灰底（`--bg:#1b1d21`）非纯黑，卡片/文字/边框/表单控件全部翻色可读；画布走 `themePalette()` 只换色不改几何（主轴提亮、网格降对比、标签药丸浅底深字），切主题即时按当前 t 重绘；选择存 `localStorage('sz_theme')`，未显式切换时首访跟随系统 `prefers-color-scheme`；`<head>` 内联片段抢在样式前定色防闪白；外部「AI膳食管家」站不受影响（非本页渲染） |
+| 47 | 登录后从主页点「文本处理」进入；输入带空行/重复行的文本，依次点「删除空行」「去重行」「全大写」「查找替换」；点「复制结果」「下载 .txt」 | 页面双栏、顶部实时统计准确；每次操作右侧即时刷新；复制/下载内容与右侧一致；深色模式下图标/按钮/输入区可读；返回主页后文本处理卡片仍在 |
 
 ## 已知限制
 
