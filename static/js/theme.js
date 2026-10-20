@@ -1,4 +1,4 @@
-/* static/js/theme.js — 夜间模式：主题初始化 + 固定 ☀/🌙 切换按钮（各页 <head> 另有一段内联片段抢在样式前定色防闪）
+/* static/js/theme.js — 夜间模式：主题初始化 + 玻璃拟态切换按钮（各页 <head> 另有一段内联片段抢在样式前定色防闪）
    偏好存 localStorage('sz_theme')；未设置时跟随系统 prefers-color-scheme。只改配色，不碰任何计算逻辑。 */
 'use strict';
 
@@ -26,13 +26,27 @@
     refreshLabel();
   }
 
+  var ICON_SUN = '<svg class="sz-theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+  var ICON_MOON = '<svg class="sz-theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+
   var btn = null;
+  var iconEl = null;
+  var labelEl = null;
+
   function refreshLabel() {
-    if (!btn) return;
     var dark = applied() === 'dark';
-    btn.textContent = dark ? '☀' : '🌙';
-    btn.setAttribute('aria-label', dark ? '切换到日间模式' : '切换到夜间模式');
-    btn.setAttribute('title', btn.getAttribute('aria-label'));
+    var aria = dark ? '切换到日间模式' : '切换到夜间模式';
+    if (btn) {
+      btn.setAttribute('aria-label', aria);
+      btn.setAttribute('title', aria);
+    }
+    if (iconEl) {
+      iconEl.innerHTML = dark ? ICON_SUN : ICON_MOON;
+      iconEl.classList.toggle('is-dark', dark);
+    }
+    if (labelEl) {
+      labelEl.textContent = dark ? '日间' : '夜间';
+    }
   }
 
   function ensureBtn() {
@@ -45,6 +59,17 @@
       document.body.appendChild(b);
     }
     btn = b;
+    if (!b.querySelector('.sz-theme-icon-wrap')) {
+      iconEl = document.createElement('span');
+      iconEl.className = 'sz-theme-icon-wrap';
+      labelEl = document.createElement('span');
+      labelEl.className = 'sz-theme-label';
+      b.appendChild(iconEl);
+      b.appendChild(labelEl);
+    } else {
+      iconEl = b.querySelector('.sz-theme-icon-wrap');
+      labelEl = b.querySelector('.sz-theme-label');
+    }
     refreshLabel();
     if (!b._wired) { b.addEventListener('click', toggle); b._wired = true; }
   }
