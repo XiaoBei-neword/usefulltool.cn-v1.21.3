@@ -17,6 +17,22 @@
       "tier": "mini"
     },
     {
+      "name": "文本处理",
+      "desc": "字数/行数统计、去空行、去重、大小写、查找替换、反转、下载",
+      "path": "/text-tools",
+      "icon": "text",
+      "enabled": true,
+      "tier": "mini"
+    },
+    {
+      "name": "日期换算",
+      "desc": "两天相差多少天、年月日拆解、工作日统计、日期加减推算",
+      "path": "/date-tools",
+      "icon": "date",
+      "enabled": true,
+      "tier": "mini"
+    },
+    {
       "name": "AI膳食管家",
       "desc": "膳食记录与 AI 建议（独立账号体系，老项目）",
       "path": "http://47.116.140.253:8080/",
