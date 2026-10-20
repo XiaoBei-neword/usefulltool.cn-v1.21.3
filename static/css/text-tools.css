@@ -1,0 +1,100 @@
+/* static/css/text-tools.css — 文本处理小工具页面专用样式 */
+
+#page-text-tools { min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
+#page-text-tools .site-header { padding-bottom: 44px; }
+#page-text-tools .back-home {
+  position: absolute; left: var(--sp-6); bottom: var(--sp-3);
+  color: var(--muted); text-decoration: none; font-size: var(--fs-sm); transition: color .15s;
+}
+#page-text-tools .back-home:hover { color: var(--primary-ink); }
+#page-text-tools .back-home:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-sm); }
+
+.tt-main {
+  flex: 1; max-width: 1200px; width: 100%; margin: 0 auto;
+  padding: var(--sp-5) var(--sp-6);
+}
+
+.tt-card {
+  display: flex; flex-direction: column; gap: var(--sp-4);
+  padding: var(--sp-5);
+}
+
+/* 统计栏 */
+.tt-stats {
+  display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: var(--radius-md); font-size: var(--fs-sm); color: var(--muted);
+}
+.tt-stat b {
+  color: var(--text); font-variant-numeric: tabular-nums; font-size: var(--fs-lg);
+  display: inline-block; min-width: 2.2ch; text-align: right;
+}
+
+/* 双栏输入/输出 */
+.tt-panes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); min-height: 0; }
+.tt-pane { display: flex; flex-direction: column; gap: var(--sp-2); min-height: 0; }
+.tt-label { font-size: var(--fs-sm); color: var(--muted); font-weight: 500; }
+.tt-area {
+  flex: 1; min-height: 240px; resize: vertical;
+  padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--panel); color: var(--text); font-size: var(--fs-md); line-height: 1.6;
+  font-family: "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+}
+.tt-area:focus { outline: none; border-color: var(--primary); box-shadow: var(--focus-ring); }
+#tt-output { background: var(--surface-2); }
+
+/* 工具按钮区 */
+.tt-tools {
+  display: flex; flex-direction: column; gap: var(--sp-3);
+  padding: var(--sp-4);
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-md);
+}
+.tt-tool-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.tt-group-label {
+  flex: none; font-size: var(--fs-xs); color: var(--faint); text-transform: uppercase;
+  letter-spacing: .06em; min-width: 72px;
+}
+.tt-find { gap: var(--sp-2) var(--sp-3); }
+.tt-find input[type="text"] {
+  flex: 1; min-width: 120px; max-width: 220px;
+  padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--panel); color: var(--text); font-size: var(--fs-md);
+}
+.tt-find input[type="text"]:focus { outline: none; border-color: var(--primary); box-shadow: var(--focus-ring); }
+
+/* 底部操作 */
+.tt-actions {
+  display: flex; flex-wrap: wrap; gap: var(--sp-3); justify-content: flex-end;
+  padding-top: var(--sp-2);
+}
+
+/* 复制/清空提示 */
+.tt-toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+  padding: 8px 16px; border-radius: var(--radius-md);
+  background: var(--text); color: var(--bg); font-size: var(--fs-sm);
+  box-shadow: var(--shadow-pop); z-index: 1001; opacity: 0; transition: opacity .2s ease;
+  pointer-events: none;
+}
+.tt-toast.is-shown { opacity: 1; }
+
+/* 响应式：与 main.css/portal.css 共用 900 / 560 断点 */
+@media (max-width: 900px) {
+  #page-text-tools .site-header { padding: 18px var(--sp-4) 44px; }
+  #page-text-tools .back-home { left: var(--sp-4); }
+  .tt-main { padding: var(--sp-4); }
+  .tt-card { padding: var(--sp-4); }
+  .tt-panes { grid-template-columns: 1fr; }
+  .tt-area { min-height: 180px; }
+}
+
+@media (max-width: 560px) {
+  .tt-card { padding: var(--sp-3); gap: var(--sp-3); }
+  .tt-stats { gap: var(--sp-2) var(--sp-3); padding: var(--sp-2) var(--sp-3); }
+  .tt-tool-group { gap: var(--sp-2); }
+  .tt-group-label { min-width: 100%; margin-bottom: 2px; }
+  .tt-find input[type="text"] { max-width: none; width: 100%; }
+  .tt-actions { justify-content: stretch; }
+  .tt-actions .btn { flex: 1; }
+}
