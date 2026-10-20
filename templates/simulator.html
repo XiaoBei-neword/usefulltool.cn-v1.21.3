@@ -4,6 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){try{var s=localStorage.getItem('sz_theme');var d=s?s===('dark'):!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
   <title>那些实用工具们 — 模拟器</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v=build_tag) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/ai-helper.css', v=build_tag) }}">
@@ -120,7 +121,8 @@
     </div>
   </div>
 
-  <!-- 引入顺序：常量/基类 → 各模板 → 注册表/融合引擎 → 渲染引擎 → UI -->
+  <!-- 引入顺序：主题 → 常量/基类 → 各模板 → 注册表/融合引擎 → 渲染引擎 → UI -->
+  <script src="{{ url_for('static', filename='js/theme.js', v=build_tag) }}"></script>
   <script src="{{ url_for('static', filename='js/templates/base.js', v=build_tag) }}"></script>
   <script src="{{ url_for('static', filename='js/templates/t_uniform.js', v=build_tag) }}"></script>
   <script src="{{ url_for('static', filename='js/templates/t_bounce.js', v=build_tag) }}"></script>

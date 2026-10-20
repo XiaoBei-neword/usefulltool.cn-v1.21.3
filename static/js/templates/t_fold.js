@@ -95,6 +95,7 @@ class TFoldTemplate extends MotionTemplate {
 
   render(ctx, axis, t, opts) {
     const { L, showProj } = this.params;
+    const col = themePalette();
     const P = this._path();
     const pts = [
       axis.worldToScreen(L, 0),
@@ -106,7 +107,7 @@ class TFoldTemplate extends MotionTemplate {
 
     ctx.save();
     // —— 折线路径 ——
-    ctx.strokeStyle = '#7c3aed';
+    ctx.strokeStyle = col.fold;
     ctx.lineWidth = 2.5;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
@@ -116,8 +117,8 @@ class TFoldTemplate extends MotionTemplate {
     ctx.stroke();
 
     // —— 折点手柄（按住 ` 键可拖动；拖动模式下高亮）——
-    ctx.fillStyle = opts && opts.foldDrag ? '#f5b301' : '#7c3aed';
-    ctx.strokeStyle = '#fff';
+    ctx.fillStyle = opts && opts.foldDrag ? col.flash : col.fold;
+    ctx.strokeStyle = col.nodeRing;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.rect(pts[1][0] - 5, pts[1][1] - 5, 10, 10);
@@ -136,13 +137,13 @@ class TFoldTemplate extends MotionTemplate {
         if (S < -MOTION_CONST.EPS || S > total + MOTION_CONST.EPS) continue;
         const p = this._pointAtArc(S);
         const [px, py] = axis.worldToScreen(p.x, p.y);
-        ctx.strokeStyle = '#7c3aed';
+        ctx.strokeStyle = col.fold;
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(px, py - 4);
         ctx.lineTo(px, py + 4);
         ctx.stroke();
-        ctx.fillStyle = '#6d28d9';
+        ctx.fillStyle = col.foldSolid;
         ctx.fillText(MotionUtils.fmt(r), px, py + 6);
       }
       // θ 弧（折点处）与 φ 弧（回轴拐点处，即用户关心的那个角）
@@ -156,7 +157,7 @@ class TFoldTemplate extends MotionTemplate {
       if (Math.abs(pos.y) > MOTION_CONST.EPS) {
         const [sxp, syp] = axis.worldToScreen(pos.x, pos.y);
         const [sxq] = axis.worldToScreen(pos.projX, 0);
-        ctx.strokeStyle = '#9ca3af';
+        ctx.strokeStyle = col.foldHalo;
         ctx.lineWidth = 1.2;
         ctx.setLineDash([4, 4]);
         ctx.beginPath();
@@ -166,7 +167,7 @@ class TFoldTemplate extends MotionTemplate {
         ctx.setLineDash([]);
         ctx.beginPath();
         ctx.arc(sxq, axis.centerYpx, 4, 0, Math.PI * 2);
-        ctx.strokeStyle = '#6b7280';
+        ctx.strokeStyle = col.hollow;
         ctx.lineWidth = 1.5;
         ctx.stroke();
       }
@@ -184,13 +185,13 @@ class TFoldTemplate extends MotionTemplate {
     const angA = -Math.atan2(dirA.y / lenA, dirA.x / lenA);
     const angB = -Math.atan2(dirB.y / lenB, dirB.x / lenB);
     ctx.save();
-    ctx.strokeStyle = '#7c3aed';
+    ctx.strokeStyle = col.fold;
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.arc(vx, vy, 18, angA, angB, angB < angA);
     ctx.stroke();
     const mid = (angA + angB) / 2;
-    ctx.fillStyle = '#6d28d9';
+    ctx.fillStyle = col.foldSolid;
     ctx.font = '10px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

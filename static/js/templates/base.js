@@ -116,3 +116,57 @@ class MotionTemplate {
   /** 参数校验，返回中文错误信息数组（空数组 = 通过） */
   validate() { return []; }
 }
+
+/* ---------- 夜间模式配色桥（只读颜色，绝不触碰 position/融合/命名三大不变式） ----------
+   themePalette() 从当前生效的 CSS 变量取色：浅色值与写死十六进制一一对应（浅色画布逐像素不变），
+   深色档由 main.css 的 [data-theme="dark"] 覆盖。按主题缓存，切主题时随 szthemechange 失效。 */
+window.szTheme = (document.documentElement.dataset.theme === 'dark') ? 'dark' : 'light';
+
+const THEME_COLOR_VARS = {
+  grid:       ['--ax-grid',       '#e7ecf2'],
+  axis:       ['--ax-axis',       '#2c3e50'],
+  origin:     ['--ax-origin',     '#1e3a8a'],
+  tick:       ['--ax-tick',       '#4a5b6c'],
+  unit:       ['--ax-unit',       '#8a97a6'],
+  pillBg:     ['--ax-pill-bg',    '#ffffff'],
+  pillInk:    ['--ax-pill-ink',   '#5b6b7c'],
+  nodeRing:   ['--ax-node-ring',  '#ffffff'],
+  flash:      ['--ax-flash',      '#f5b301'],
+  accentLine: ['--ax-accent-line','#94a3b8'],
+  accentInk:  ['--ax-accent-ink', '#64748b'],
+  fold:       ['--ax-fold',       '#7c3aed'],
+  foldSolid:  ['--ax-fold-solid', '#6d28d9'],
+  foldHalo:   ['--ax-fold-halo',  '#9ca3af'],
+  hollow:     ['--ax-hollow',     '#6b7280'],
+  meet:       ['--ax-meet',       '#b45309'],
+  warnLine:   ['--ax-warn-line',  '#b0852b'],
+  warnInk:    ['--ax-warn-ink',   '#8a6d00'],
+};
+
+let _paletteCache = { theme: null, p: null };
+
+function themePalette() {
+  const theme = window.szTheme;
+  if (_paletteCache.theme === theme && _paletteCache.p) return _paletteCache.p;
+  const css = getComputedStyle(document.documentElement);
+  const p = {};
+  for (const key in THEME_COLOR_VARS) {
+    const spec = THEME_COLOR_VARS[key];
+    p[key] = (css.getPropertyValue(spec[0]) || '').trim() || spec[1];
+  }
+  // 槽位色沿用 MOTION_CONST.SLOT_COLORS；深色画布上把 HSL 生成色的亮度抬高，固定 A–F 色保持不变
+  const slots = {};
+  for (const s in MOTION_CONST.SLOT_COLORS) {
+    const c = MOTION_CONST.SLOT_COLORS[s];
+    const m = /^hsl\((\d+),\s*58%,\s*42%\)$/.exec(c);
+    slots[s] = (theme === 'dark' && m) ? ('hsl(' + m[1] + ', 68%, 66%)') : c;
+  }
+  p.slots = slots;
+  _paletteCache = { theme, p };
+  return p;
+}
+
+window.addEventListener('szthemechange', function () {
+  window.szTheme = (document.documentElement.dataset.theme === 'dark') ? 'dark' : 'light';
+  _paletteCache = { theme: null, p: null };
+});

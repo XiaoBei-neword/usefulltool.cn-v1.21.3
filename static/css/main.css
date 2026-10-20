@@ -58,6 +58,114 @@
   --color-a: #e74c3c;
   --color-b: #3498db;
   --color-c: #27ae60;
+  /* 新增：夜间模式所需“表面/内嵌”语义档（light 值 = 原来写死的浅色，改成 token 才能随主题翻） */
+  --canvas-bg: #fffefb;
+  --describe-bg: #f5f1e8;
+  --skeleton-bg: #ece8de;
+  --inset-bg: #f8f9fc;
+  --inset-border: #e8ecf4;
+  --code-bg: #e9ecf5;
+  --bubble-bg: #f0f2f5;
+  --bubble-ink: #1a1a2e;
+  --hl-bg: #fff8e6;
+  --hl-ink: #8b6914;
+  --verify-ok: #1a7f37;
+  --verify-bad: #cf222e;
+  /* 画布配色 token（engine/Axis.js、Renderer.js 与模板 render 经 themePalette() 读取；
+     浅色值 = 原先写死的十六进制，改成 token 后深色画布才翻得过来。几何/不变式与此无关。） */
+  --ax-grid: #e7ecf2;
+  --ax-axis: #2c3e50;
+  --ax-origin: #1e3a8a;
+  --ax-tick: #4a5b6c;
+  --ax-unit: #8a97a6;
+  --ax-pill-bg: #ffffff;
+  --ax-pill-ink: #5b6b7c;
+  --ax-node-ring: #ffffff;
+  --ax-flash: #f5b301;
+  --ax-accent-line: #94a3b8;
+  --ax-accent-ink: #64748b;
+  --ax-fold: #7c3aed;
+  --ax-fold-solid: #6d28d9;
+  --ax-fold-halo: #9ca3af;
+  --ax-hollow: #6b7280;
+  --ax-meet: #b45309;
+  --ax-warn-line: #b0852b;
+  --ax-warn-ink: #8a6d00;
+}
+
+/* ===== 夜间模式：深灰底，翻转整套语义 token；仅改配色，不动任何几何/不变式 ===== */
+[data-theme="dark"] {
+  --bg: #1b1d21;
+  --panel: #24272c;
+  --surface-2: #2c3037;
+  --border: #3a3f47;
+  --border-strong: #4b515b;
+  --text: #e8eaed;
+  --muted: #a2a8b0;
+  --faint: #848b95;
+  --primary: #4c8dff;
+  --primary-deep: #2f6fe0;
+  --primary-ink: #8fbaff;
+  --on-accent: #ffffff;
+  --primary-wash: #1c2740;
+  --primary-line: #33507f;
+  --grad-topbar: var(--panel);
+  --grad-login: var(--bg);
+  --success: #34d399;
+  --success-ink: #6ee7b7;
+  --success-wash: #10231d;
+  --color-ai: #8b7ff5;
+  --color-ai-light: #a99ffb;
+  --color-ai-ink: #c7c0ff;
+  --color-ai-wash: #23213d;
+  --color-ai-border: #3b3670;
+  --color-ai-10: rgba(139, 127, 245, .16);
+  --color-ai-06: rgba(139, 127, 245, .10);
+  --color-ai-05: rgba(139, 127, 245, .08);
+  --color-ai-12: rgba(139, 127, 245, .20);
+  --color-ai-35: rgba(139, 127, 245, .40);
+  --warn-bg: #3a2f10;
+  --warn-border: #ca8a04;
+  --warn-ink: #fbbf24;
+  --err: #f87171;
+  --err-ink: #fca5a5;
+  --err-bg: #3a1d1d;
+  --shadow-card: 0 2px 10px rgba(0, 0, 0, .35);
+  --shadow-pop: 0 6px 24px rgba(0, 0, 0, .45);
+  --shadow-soft: 0 4px 14px rgba(0, 0, 0, .35);
+  --shadow-float: 0 12px 40px rgba(0, 0, 0, .55);
+  --focus-ring: 0 0 0 3px rgba(76, 141, 255, .5);
+  --canvas-bg: #1e2126;
+  --describe-bg: #222a34;
+  --skeleton-bg: #2c3037;
+  --inset-bg: #20242a;
+  --inset-border: #343a42;
+  --code-bg: #2a2f3a;
+  --bubble-bg: #2b3038;
+  --bubble-ink: #e8eaed;
+  --hl-bg: #3a3312;
+  --hl-ink: #e2b64a;
+  --verify-ok: #4ade80;
+  --verify-bad: #f87171;
+  /* 画布配色 token 深色档：主轴/文字提亮到冷灰白，刻度线降对比，紫/灰结构线在深底上够可见 */
+  --ax-grid: #2e333b;
+  --ax-axis: #c8cdd4;
+  --ax-origin: #8fbaff;
+  --ax-tick: #9aa2ad;
+  --ax-unit: #6f7680;
+  --ax-pill-bg: #d7dbe2;
+  --ax-pill-ink: #1f2937;
+  --ax-node-ring: #1e2126;
+  --ax-flash: #ffcf3f;
+  --ax-accent-line: #7c8698;
+  --ax-accent-ink: #aeb6c2;
+  --ax-fold: #b8a0ff;
+  --ax-fold-solid: #a98cff;
+  --ax-fold-halo: #5b6472;
+  --ax-hollow: #8b95a3;
+  --ax-meet: #f0a840;
+  --ax-warn-line: #d8b25a;
+  --ax-warn-ink: #d6b24a;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
@@ -70,6 +178,12 @@ body {
 a:focus-visible, .btn:focus-visible, button:focus-visible,
 input:focus-visible, select:focus-visible, textarea:focus-visible {
   outline: none; box-shadow: var(--focus-ring);
+}
+
+/* 表单控件默认色随主题翻：浏览器默认白底黑字在深色卡片上不可读（登录框、参数面板等裸样式控件全靠这条）。
+   排除 checkbox/radio/range——它们靠 accent-color 上色，设 background 会破坏原生外观。 */
+input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea {
+  background: var(--panel); color: var(--text);
 }
 
 /* ---------- 登录/注册页 ---------- */
@@ -249,7 +363,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .seg-hint { font-size: 11.5px; color: var(--muted); line-height: 1.6; }
 
 /* 画布 */
-#canvas-wrap { position: relative; min-width: 0; min-height: 0; background: #fffefb; }
+#canvas-wrap { position: relative; min-width: 0; min-height: 0; background: var(--canvas-bg); }
 #main-canvas { display: block; width: 100%; height: 100%; cursor: grab; }
 #main-canvas:active { cursor: grabbing; }
 #canvas-hint {
@@ -274,7 +388,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 
 /* 底部讲解区（老板「清新」校准：深底横条改浅灰蓝底+深字） */
 #describe-box {
-  background: #f5f1e8; color: var(--text); padding: 10px 18px;
+  background: var(--describe-bg); color: var(--text); padding: 10px 18px;
   border-top: 1px solid var(--border);
   min-height: 58px; max-height: 120px; overflow-y: auto;
   font-size: 13.5px; line-height: 1.8; white-space: pre-wrap;
@@ -338,7 +452,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .info-alert .ia-icon { flex: none; }
 
 /* 骨架屏：AI 处理中占位 */
-.skeleton { position: relative; overflow: hidden; background: #ece8de; border-radius: var(--radius-md); }
+.skeleton { position: relative; overflow: hidden; background: var(--skeleton-bg); border-radius: var(--radius-md); }
 .skeleton::after {
   content: ''; position: absolute; inset: 0;
   background: linear-gradient(90deg, transparent, rgba(255,255,255,.6), transparent);
@@ -390,4 +504,24 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   #canvas-wrap { height: 280px; }
   #describe-box { max-height: 220px; }
   #page-index .back-home { bottom: 6px; }
+}
+
+/* ---------- 夜间模式切换按钮（theme.js 注入，各页共用；固定右上角悬浮胶囊） ---------- */
+.sz-theme-toggle {
+  position: fixed; top: 12px; right: 14px; z-index: 1000;
+  width: 40px; height: 40px; border-radius: 50%;
+  border: 1px solid var(--border); background: var(--panel); color: var(--text);
+  font-size: 18px; line-height: 1; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  box-shadow: var(--shadow-soft);
+  transition: transform .15s ease, border-color .15s ease, background .15s ease;
+}
+.sz-theme-toggle:hover { border-color: var(--primary); transform: translateY(-1px); }
+.sz-theme-toggle:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+@media (max-width: 560px) {
+  .sz-theme-toggle { top: 8px; right: 8px; width: 34px; height: 34px; font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sz-theme-toggle { transition: none; }
+  .sz-theme-toggle:hover { transform: none; }
 }

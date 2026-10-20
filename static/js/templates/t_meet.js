@@ -50,9 +50,10 @@ class TMeetTemplate extends MotionTemplate {
     // 相遇点标记：星标 + 时刻标注
     const sx = axis.xToScreen(info.xm);
     const cy = axis.centerYpx;
+    const p = themePalette();
     ctx.save();
     const near = Math.abs(t - info.tm) < MOTION_CONST.FLASH_SPAN;
-    ctx.strokeStyle = near ? '#f5b301' : '#b45309';
+    ctx.strokeStyle = near ? p.flash : p.meet;
     ctx.lineWidth = near ? 2.5 : 1.6;
     // 星标（五角星近似为菱形×2）
     ctx.beginPath();
@@ -67,7 +68,7 @@ class TMeetTemplate extends MotionTemplate {
     ctx.closePath();
     ctx.stroke();
     if (opts.labels) {
-      ctx.fillStyle = near ? '#8a6d00' : '#b45309';
+      ctx.fillStyle = near ? p.warnInk : p.meet;
       ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';

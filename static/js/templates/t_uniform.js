@@ -35,7 +35,7 @@ class TUniformTemplate extends MotionTemplate {
     const [sx, sy] = axis.worldToScreen(p.x, p.y);
     const dir = MotionUtils.sign(v);
     ctx.save();
-    ctx.strokeStyle = MOTION_CONST.SLOT_COLORS[this.slotLabel] || '#666';
+    ctx.strokeStyle = themePalette().slots[this.slotLabel] || themePalette().accentInk;
     ctx.lineWidth = 1.6;
     const y = sy + 14;
     ctx.beginPath();

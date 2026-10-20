@@ -96,6 +96,7 @@ class Axis {
    */
   draw(ctx, w, h, opts) {
     const cy = this.centerYpx;
+    const p = themePalette();
     ctx.save();
     ctx.font = '12px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
@@ -109,7 +110,7 @@ class Axis {
       const wx1 = this.screenToWorld(w, 0)[0];
       const i0 = Math.ceil(wx0 / step - 1e-9);
       const i1 = Math.floor(wx1 / step + 1e-9);
-      ctx.strokeStyle = '#e7ecf2';
+      ctx.strokeStyle = p.grid;
       ctx.lineWidth = 1;
       for (let i = i0; i <= i1; i++) {
         const sx = Math.round(this.xToScreen(i * step)) + 0.5;
@@ -121,7 +122,7 @@ class Axis {
     }
 
     // 主轴线
-    ctx.strokeStyle = '#2c3e50';
+    ctx.strokeStyle = p.axis;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, cy);
@@ -131,7 +132,7 @@ class Axis {
     // 双向箭头
     this._drawArrow(ctx, w - 4, cy, 0);
     this._drawArrow(ctx, 4, cy, Math.PI);
-    ctx.fillStyle = '#2c3e50';
+    ctx.fillStyle = p.axis;
     ctx.textBaseline = 'alphabetic';
     ctx.font = 'italic 14px serif';
     ctx.fillText('x', w - 12, cy - 10);
@@ -151,7 +152,7 @@ class Axis {
       const sx = Math.round(this.xToScreen(v)) + 0.5;
       const isMajor = (i % 5 === 0);
       const len = isMajor ? 9 : 5;
-      ctx.strokeStyle = '#2c3e50';
+      ctx.strokeStyle = p.axis;
       ctx.lineWidth = isMajor ? 1.6 : 1;
       ctx.beginPath();
       ctx.moveTo(sx, cy - len);
@@ -164,11 +165,11 @@ class Axis {
         // 原点加粗标注 O
         ctx.save();
         ctx.font = 'bold 14px "Microsoft YaHei", sans-serif';
-        ctx.fillStyle = '#1e3a8a';
+        ctx.fillStyle = p.origin;
         ctx.fillText('O', sx, cy + 12);
         ctx.restore();
       } else {
-        ctx.fillStyle = '#4a5b6c';
+        ctx.fillStyle = p.tick;
         ctx.fillText(Axis.formatTick(v), sx, cy + 12);
       }
     }
@@ -177,7 +178,7 @@ class Axis {
     const s0 = this.xToScreen(0);
     const s1 = this.xToScreen(1);
     if (s1 - s0 > 26) {
-      ctx.strokeStyle = '#8a97a6';
+      ctx.strokeStyle = p.unit;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(s0, cy - 26);
@@ -187,7 +188,7 @@ class Axis {
       ctx.moveTo(s1, cy - 30);
       ctx.lineTo(s1, cy - 22);
       ctx.stroke();
-      ctx.fillStyle = '#8a97a6';
+      ctx.fillStyle = p.unit;
       ctx.textBaseline = 'bottom';
       ctx.fillText('1', (s0 + s1) / 2, cy - 32);
     }
@@ -198,7 +199,7 @@ class Axis {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
-    ctx.fillStyle = '#2c3e50';
+    ctx.fillStyle = themePalette().axis;
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(-12, -5);

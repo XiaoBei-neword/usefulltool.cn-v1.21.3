@@ -68,6 +68,7 @@ class TStateTemplate extends MotionTemplate {
     // 在数轴上标注每个分段切换时刻对应的位置（虚线小竖线 + t 标签）
     if (!opts.labels) return;
     const cy = axis.centerYpx;
+    const p = themePalette();
     ctx.save();
     ctx.font = '10px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
@@ -75,7 +76,7 @@ class TStateTemplate extends MotionTemplate {
     for (const seg of this.params.segments || []) {
       const p = this.position(seg.t0);
       const sx = axis.xToScreen(p.x);
-      ctx.strokeStyle = '#94a3b8';
+      ctx.strokeStyle = p.accentLine;
       ctx.lineWidth = 1;
       ctx.setLineDash([3, 3]);
       ctx.beginPath();
@@ -83,7 +84,7 @@ class TStateTemplate extends MotionTemplate {
       ctx.lineTo(sx, cy + 14);
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = '#64748b';
+      ctx.fillStyle = p.accentInk;
       ctx.fillText(`t=${MotionUtils.fmt(seg.t0)}s`, sx, cy - 28);
     }
     ctx.restore();

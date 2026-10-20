@@ -212,6 +212,14 @@ python app.py
 - `GET /api/optimizer/history` → 当前用户对话记录摘要列表（新者在前）；`GET /api/optimizer/history/<id>` → 单条完整记录；
   `DELETE /api/optimizer/history/<id>` → 删除。均 `@login_required`、只认本用户名下（越权→404）、不占模型额度。
 
+## 夜间模式（全站）
+
+- 右上角固定 ☀/ 胶囊按钮（`theme.js` 注入，五页共用）切换日间/夜间；夜间为**深灰底**（`--bg:#1b1d21`）非纯黑。
+- 配色全靠 CSS 变量：`main.css` 的 `:root` 是浅色档，`[data-theme="dark"]` 覆盖为深色档；组件一律引用 `var(--token)`，切主题即整站翻色（含卡片、文字、边框、表单控件、AI 气泡、骨架屏）。
+- 偏好存 `localStorage('sz_theme')`；未显式切换时首访跟随系统 `prefers-color-scheme`，并监听系统切换。各页 `<head>` 有一段内联片段抢在样式前定 `data-theme`，避免刷新闪白。
+- **画布**（模拟器 `Axis.js`/`Renderer.js` 与五个模板）经 `themePalette()` 从 CSS 变量取色——只换颜色，绝不触碰 `position(t)` 纯函数、融合接管、命名三大不变式与任何几何；切主题派发 `szthemechange`，`ui.js` 按当前 `t` 即时重绘。浅色档取值与原写死十六进制逐一对应，故浅色画布像素不变。
+- 外部「AI膳食管家」是独立站点，不在本页渲染，夜间模式不涉及。
+
 ## 数学正确性说明
 
 1. **所有位置计算都是 t 的显式分段函数（纯函数）**，Animator 只推进时间；
@@ -278,6 +286,7 @@ python app.py
 | 43 | 生成一次后看页底「历史对话记录」，点某条「查看」、点「✕」删除 | 生成成功即在 `config/optimizer_history.json` 落一条（原始+澄清+结果+模型+时间，新在前，每用户截断 50）；点条目展开只读详情并可复用其 复制/下载；删除即时从列表消失；A 用户看不到 B 用户的记录 |
 | 44 | 未登录访问 /api/optimizer/history；越权取他人 id；把 optimizer_history.json 改成坏 JSON（副本内） | 未登录 401；越权 id → 404；坏文件 → 列表 503 且**不静默清空/不覆盖**；反复 GET history 不增加 `logs/ai_usage.log`、不减当日模型额度（记录是文件读写，不占模型） |
 | 45 | 服务器跑 `deploy/enable_https.sh <IP>` 后 curl 与浏览器验证；或本地不设 SSL_* 启动 | 有证书+env 时 `https://IP:5000/` 返回 200（`curl -k`）、`/prompt-optimizer` 302，浏览器点「继续访问」后语音/剪贴板可用；无 `SSL_CERT/SSL_KEY` 时仍是纯 http 正常启动；env 设了但证书文件缺失→告警回退 http 不崩 |
+| 46 | 右上角 ☀/ 切换，逐页看登录/主页/模板/模拟器/优化器；模拟器内切换看画布是否即时重绘；刷新与换页看是否记住选择 | 夜间为深灰底（`--bg:#1b1d21`）非纯黑，卡片/文字/边框/表单控件全部翻色可读；画布走 `themePalette()` 只换色不改几何（主轴提亮、网格降对比、标签药丸浅底深字），切主题即时按当前 t 重绘；选择存 `localStorage('sz_theme')`，未显式切换时首访跟随系统 `prefers-color-scheme`；`<head>` 内联片段抢在样式前定色防闪白；外部「AI膳食管家」站不受影响（非本页渲染） |
 
 ## 已知限制
 

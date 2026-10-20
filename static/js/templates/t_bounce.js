@@ -68,8 +68,9 @@ class TBounceTemplate extends MotionTemplate {
     const cy = axis.centerYpx;
     const sL = axis.xToScreen(L);
     const sR = axis.xToScreen(R);
+    const p = themePalette();
     ctx.save();
-    ctx.strokeStyle = '#b0852b';
+    ctx.strokeStyle = p.warnLine;
     ctx.lineWidth = 1.4;
     for (const yy of [cy - 16, cy + 16]) {
       ctx.beginPath();
@@ -82,7 +83,7 @@ class TBounceTemplate extends MotionTemplate {
       ctx.stroke();
     }
     if (opts.labels) {
-      ctx.fillStyle = '#8a6d00';
+      ctx.fillStyle = p.warnInk;
       ctx.font = '11px "Microsoft YaHei", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';

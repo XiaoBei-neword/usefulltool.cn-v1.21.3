@@ -75,7 +75,7 @@ class Renderer {
     const [sx, sy] = this.axis.worldToScreen(p.x, p.y);
     const pulse = Math.sin(performance.now() / 180);
     ctx.save();
-    ctx.strokeStyle = MOTION_CONST.SLOT_COLORS[this.tourSlot] || '#615ced';
+    ctx.strokeStyle = MOTION_CONST.SLOT_COLORS[this.tourSlot] || themePalette().fold;
     ctx.lineWidth = 2.5;
     ctx.globalAlpha = 0.9;
     ctx.beginPath(); ctx.arc(sx, sy, 12 + pulse * 1.5, 0, Math.PI * 2); ctx.stroke();
@@ -87,6 +87,7 @@ class Renderer {
   /** 已走过轨迹：对 [0, t] 均匀采样求值并连线 */
   _drawTrails(t) {
     const T = this.animator ? this.animator.T : 10;
+    const p = themePalette();
     const n = Math.min(
       MOTION_CONST.TRAIL_SAMPLES,
       Math.max(2, Math.ceil(T / MOTION_CONST.TRAIL_MIN_DT))
@@ -98,7 +99,7 @@ class Renderer {
       ctx.save();
       ctx.globalAlpha = 0.28;
       ctx.lineWidth = 2.5;
-      ctx.strokeStyle = MOTION_CONST.SLOT_COLORS[slot];
+      ctx.strokeStyle = p.slots[slot];
       ctx.beginPath();
       let started = false;
       for (let i = 0; i <= kMax; i++) {
@@ -120,6 +121,7 @@ class Renderer {
    */
   _drawEndMarkers(t) {
     const ctx = this.ctx;
+    const p = themePalette();
     const stopT = this.engine.stopT;
     for (const e of this.engine.entries) {
       if (!e.enabled || !e.params || !e.params.endEnabled) continue;
@@ -127,10 +129,10 @@ class Renderer {
       if (!isFinite(x)) continue;
       const [sx, sy] = this.axis.worldToScreen(x, 0);
       const reached = stopT != null && t >= stopT - MOTION_CONST.EPS;
-      const color = MOTION_CONST.SLOT_COLORS[e.slot] || '#666';
+      const color = p.slots[e.slot] || p.accentInk;
       ctx.save();
       ctx.strokeStyle = color;
-      ctx.fillStyle = reached ? color : 'rgba(255,255,255,0.9)';
+      ctx.fillStyle = reached ? color : p.pillBg;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.rect(sx - 5, sy - 5, 10, 10);
@@ -149,16 +151,17 @@ class Renderer {
   /** 动点 + 字母 + 坐标标签 + 到原点距离虚线 */
   _drawPoints(t) {
     const ctx = this.ctx;
+    const p = themePalette();
     for (const slot of MOTION_CONST.SLOTS) {
-      const p = this.engine.position(slot, t);
-      if (!p || !isFinite(p.x)) continue;
-      const y = p.y || 0;
-      const [sx, sy] = this.axis.worldToScreen(p.x, y);
-      const color = MOTION_CONST.SLOT_COLORS[slot];
+      const pos = this.engine.position(slot, t);
+      if (!pos || !isFinite(pos.x)) continue;
+      const y = pos.y || 0;
+      const [sx, sy] = this.axis.worldToScreen(pos.x, y);
+      const color = p.slots[slot];
       const name = this.engine.nameFor(slot, t);
 
       // 到原点的距离虚线（画在数轴上，略高于轴线；默认关闭）
-      const ax = Renderer.axisX(p);
+      const ax = Renderer.axisX(pos);
       if (this.opts.origin && Math.abs(ax) > 1e-6) {
         const s0 = this.axis.xToScreen(0);
         const s1 = this.axis.xToScreen(ax);
@@ -191,7 +194,7 @@ class Renderer {
       ctx.beginPath();
       ctx.arc(sx, sy, 5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#fff';
+      ctx.strokeStyle = p.nodeRing;
       ctx.lineWidth = 1.5;
       ctx.stroke();
       ctx.restore();
@@ -207,6 +210,7 @@ class Renderer {
     const pa = this.engine.position('A', t);
     const pb = this.engine.position('B', t);
     if (!pa || !pb || !this.opts.dist) return;
+    const p = themePalette();
     const axa = Renderer.axisX(pa), axb = Renderer.axisX(pb);
     const ctx = this.ctx;
     const [sa, ya] = this.axis.worldToScreen(pa.x, pa.y || 0);
@@ -214,7 +218,7 @@ class Renderer {
 
     // 连线（虚线）
     ctx.save();
-    ctx.strokeStyle = '#8a97a6';
+    ctx.strokeStyle = p.unit;
     ctx.lineWidth = 1.2;
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
@@ -227,13 +231,13 @@ class Renderer {
     const d = Math.abs(axa - axb);
     const na = this.engine.nameFor('A', t);
     const nb = this.engine.nameFor('B', t);
-    this._placeLabel((sa + sb) / 2, (ya + yb) / 2, `|${na}−${nb}| = ${MotionUtils.fmt(d)}`, '#5b6b7c', false);
+    this._placeLabel((sa + sb) / 2, (ya + yb) / 2, `|${na}−${nb}| = ${MotionUtils.fmt(d)}`, p.pillInk, false);
 
     // 中点标记（菱形）+ 标注
     const midX = (axa + axb) / 2;
     const sm = this.axis.xToScreen(midX);
     const cy = this.axis.centerYpx;
-    ctx.fillStyle = '#5b6b7c';
+    ctx.fillStyle = p.pillInk;
     ctx.beginPath();
     ctx.moveTo(sm, cy - 6);
     ctx.lineTo(sm + 5, cy);
@@ -251,6 +255,7 @@ class Renderer {
   /** 事件闪光：|t - e.t| < FLASH_SPAN 时画细金色扩散圆环（不叠文字，避免遮挡） */
   _drawFlashes(t) {
     const ctx = this.ctx;
+    const p = themePalette();
     for (const e of this.engine.eventList || []) {
       if (e.x == null || !isFinite(e.x)) continue;
       const phase = (t - e.t) / MOTION_CONST.FLASH_SPAN;
@@ -259,7 +264,7 @@ class Renderer {
       const fade = 1 - Math.abs(phase);
       ctx.save();
       ctx.globalAlpha = 0.85 * fade;
-      ctx.strokeStyle = '#f5b301';
+      ctx.strokeStyle = p.flash;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.arc(sx, sy, 9 + 13 * fade, 0, Math.PI * 2);
@@ -296,7 +301,7 @@ class Renderer {
     ctx.font = (bold ? 'bold ' : '') + '12px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.fillStyle = themePalette().pillBg;
     ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
     ctx.fillStyle = color;
     ctx.fillText(text, rect.x + rect.w / 2, rect.y + 1);

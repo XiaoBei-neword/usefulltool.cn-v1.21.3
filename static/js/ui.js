@@ -208,6 +208,11 @@
       get userT() { return userT; },
       refreshAll, autoFitView,
     };
+
+    // 夜间模式：theme.js 切换主题时派发 szthemechange，按当前 t 重绘画布（themePalette 已随事件失效重取）
+    window.addEventListener('szthemechange', function () {
+      if (renderer) renderer.draw(animator ? animator.t : 0);
+    });
   }
 
   /** 重算融合结果；structural=true 时重建融合栈 DOM */
