@@ -56,7 +56,21 @@
       b.id = 'sz-theme-toggle';
       b.type = 'button';
       b.className = 'sz-theme-toggle';
-      document.body.appendChild(b);
+    }
+    // 右上角已经有别的控件：内页是「当前用户 / 退出」那一簇，模拟器是 #toolbar 末尾的
+    // 按钮组。再悬浮一个 fixed 胶囊就会压上去（胶囊从 40px 圆变宽胶囊后必现）。
+    // 所以有宿主时把按钮并进那一簇交给 flex 排间距——flex 流里两个兄弟不可能重叠；
+    // 只有登录页这类既无页头簇又无工具栏的页面才退回 fixed 悬浮。
+    var host = null, hosts = ['.site-header .logout-form', '#toolbar'];
+    for (var i = 0; i < hosts.length && !host; i++) {
+      host = document.querySelector(hosts[i]);
+    }
+    if (host) {
+      if (b.parentNode !== host) host.appendChild(b);
+      b.classList.add('is-inline');
+    } else {
+      b.classList.remove('is-inline');
+      if (!b.parentNode) document.body.appendChild(b);
     }
     btn = b;
     if (!b.querySelector('.sz-theme-icon-wrap')) {

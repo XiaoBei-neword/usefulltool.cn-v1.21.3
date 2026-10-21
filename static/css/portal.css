@@ -27,8 +27,9 @@
   margin: 0; padding-left: var(--sp-3); border-left: 1px solid var(--border);
   font-size: var(--fs-sm); color: var(--muted);
 }
-/* 用户胶囊：取代原来绝对定位压在顶栏上的「当前用户 + 退出登录」 */
-#page-portal .logout-form { position: static; margin-left: auto; gap: 0; }
+/* 用户胶囊：取代原来绝对定位压在顶栏上的「当前用户 + 退出登录」
+   gap 不再是 0——主题切换按钮（theme.js）现在也并进这一簇，需要留间距避免贴在一起 */
+#page-portal .logout-form { position: static; margin-left: auto; gap: 10px; }
 #page-portal .user-chip {
   display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px 4px 4px;
   background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-pill);

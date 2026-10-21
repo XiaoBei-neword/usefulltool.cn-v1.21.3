@@ -544,6 +544,19 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
 .sz-theme-icon-wrap.is-dark .sz-theme-icon { transform: rotate(360deg); }
 .sz-theme-label { min-width: 26px; text-align: center; }
 
+/* 并进页头右侧那一簇时不再 fixed 悬浮，改由 flex 排间距（theme.js 决定加不加这个类） */
+.sz-theme-toggle.is-inline {
+  position: static; flex: none;
+  align-self: center;
+}
+/* 退到簇内后不再需要盖住页面，去掉悬浮层的 z-index 依赖 */
+.sz-theme-toggle.is-inline:hover { transform: translateY(-1px) scale(1.04); }
+
+@media (max-width: 900px) {
+  /* 窄屏下 .logout-form 会变成 static 且左对齐，按钮跟着换行即可，不再抢右上角 */
+  .sz-theme-toggle.is-inline { align-self: flex-start; }
+}
+
 @media (max-width: 560px) {
   .sz-theme-toggle { top: 8px; right: 8px; padding: 4px 10px; gap: 4px; font-size: 12px; }
   .sz-theme-icon-wrap { width: 16px; height: 16px; }
