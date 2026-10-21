@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<!-- templates/prompt_pricing.html — 提示词优化器付费页（占位空页，刻意不实现任何内容）
+     老板 2026-10-21 直令「什么都别做，就一个页面空着」：本页只有路由 + 空态提示，
+     无套餐、无价格、无支付入口、无按钮。后续要做什么等另行安排。 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){try{var s=localStorage.getItem('sz_theme');var d=s?s===('dark'):!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+  <title>那些实用工具们 — 升级方案</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v=build_tag) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css', v=build_tag) }}">
+</head>
+<body id="page-prompt-pricing">
+  <header class="site-header">
+    <a class="back-home" href="{{ url_for('prompt_optimizer') }}">← 返回提示词优化器</a>
+    <h1>升级方案</h1>
+    <p>提示词优化器的付费与额度说明</p>
+  </header>
+
+  <main class="portal-main">
+    <div class="portal-empty">
+      <svg width="56" height="40" viewBox="0 0 56 40" fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" role="img" aria-label="空状态：一个空白的价格卡轮廓">
+        <title>内容待补充</title>
+        <rect x="1" y="1" width="54" height="38" rx="8" stroke-dasharray="5 5"/>
+        <path d="M14 14h28M14 21h18M14 28h22"/>
+      </svg>
+      <h3>这一页还是空的</h3>
+      <p>升级方案、价格与额度规则尚未确定，暂未上架。当前提示词优化器按每日额度免费使用。</p>
+      <div class="acts">
+        <a class="btn btn-primary" href="{{ url_for('prompt_optimizer') }}">返回提示词优化器</a>
+        <a class="btn" href="{{ url_for('portal') }}">回主页</a>
+      </div>
+    </div>
+  </main>
+  <script src="{{ url_for('static', filename='js/theme.js', v=build_tag) }}"></script>
+</body>
+</html>

@@ -656,6 +656,13 @@ def prompt_optimizer():
     return render_template("prompt_optimizer.html", ai_model=_ai_settings()["model"])
 
 
+@app.route("/prompt-optimizer/pricing")
+@login_required
+def prompt_pricing():
+    """提示词优化器付费页（占位空页，刻意不实现任何内容）"""
+    return render_template("prompt_pricing.html", user=session.get("user"))
+
+
 @app.route("/text-tools")
 @login_required
 def text_tools():

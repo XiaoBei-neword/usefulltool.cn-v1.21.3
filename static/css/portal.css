@@ -205,11 +205,13 @@ a.portal-card:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 #page-index .site-header,
 #page-prompt-optimizer .site-header,
 #page-text-tools .site-header,
-#page-date-tools .site-header { padding-bottom: 44px; }
+#page-date-tools .site-header,
+#page-prompt-pricing .site-header { padding-bottom: 44px; }
 #page-index .back-home,
 #page-prompt-optimizer .back-home,
 #page-text-tools .back-home,
-#page-date-tools .back-home {
+#page-date-tools .back-home,
+#page-prompt-pricing .back-home {
   position: absolute;
   left: var(--sp-6);
   bottom: var(--sp-3);
@@ -221,11 +223,13 @@ a.portal-card:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 #page-index .back-home:hover,
 #page-prompt-optimizer .back-home:hover,
 #page-text-tools .back-home:hover,
-#page-date-tools .back-home:hover { color: var(--primary-ink); }
+#page-date-tools .back-home:hover,
+#page-prompt-pricing .back-home:hover { color: var(--primary-ink); }
 #page-index .back-home:focus-visible,
 #page-prompt-optimizer .back-home:focus-visible,
 #page-text-tools .back-home:focus-visible,
-#page-date-tools .back-home:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-sm); }
+#page-date-tools .back-home:focus-visible,
+#page-prompt-pricing .back-home:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-sm); }
 
 /* ---------- 响应式：与 main.css 共用同一对断点（900 / 560），不新增第三档 ---------- */
 @media (max-width: 900px) {
