@@ -98,6 +98,8 @@
 /* ===== 历史对话记录 ===== */
 .po-hist-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .po-hist-head h2 { margin: 0; font-size: 16px; }
+/* 保留期提示贴在标题右侧，靠 margin-right:auto 把「刷新」按钮继续顶到最右 */
+.po-hist-tip { font-size: var(--fs-xs); color: var(--faint); margin: 0 auto 0 var(--sp-3); }
 .po-history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .po-hist-item { display: flex; align-items: stretch; gap: 8px; }
 .po-hist-open {

@@ -189,7 +189,7 @@ python app.py
 - 面向 AI 编程 / Vibecoding 人群。用户贴一段要交给 AI 的原始提示词，工具分两步帮它变清晰（全程用文本模型 `AI_MODEL`）。
 - **第一步 · 提取与澄清**（`POST /api/ai/optimize_extract`）：AI 整理其中目标/关键词/已写清楚处/待明确处，并就关键缺口生成至多 5 道**选择题**，每题至少 3 个预置选项 + 强制「其他（我自己填）」兜底；原始提示词已足够清晰时问题可为空。铁律：只提问、不替用户拍板、不臆造需求（`config/ai_prompt_optimizer_extract.md`）。
 - **第二步 · 生成**（`POST /api/ai/optimize_refine`）：把原始提示词 + 用户对澄清题的回答合并、去虚词、结构化，产出可下载的 `.md`（`config/ai_prompt_optimizer_refine.md`）。前端用 Blob 本地下载「优化提示词.md」，可复制（复制需 HTTPS）。
-- **对话记录（仅优化器）**：每次「生成」成功即按用户落一条记录（原始提示词 + 澄清问答 + 优化结果 + 模型 + 时间），存 `config/optimizer_history.json`（运行时生成、已 gitignore、私有，与账号 store 同源的原子写+锁，0600）；每用户截断保留最近 50 条（`OPT_HIST_KEEP`）。页底「历史对话记录」区可 查看/重开/删除；`GET /api/optimizer/history`、`GET/DELETE /api/optimizer/history/<id>`，均 `@login_required` 且只认自己名下（越权 id → 404）。这些是文件读写、不调模型，故**不占额度、不进 AI 用量审计**；记录写失败只记日志、绝不影响本次优化返回（best-effort）。
+- **对话记录（仅优化器）**：每次「生成」成功即按用户落一条记录（原始提示词 + 澄清问答 + 优化结果 + 模型 + 时间），存 `config/optimizer_history.json`（运行时生成、已 gitignore、私有，与账号 store 同源的原子写+锁，0600）；每用户截断保留最近 50 条（`OPT_HIST_KEEP`），**且超过 10 天的自动删除**（`OPT_HIST_KEEP_DAYS`，环境变量可覆盖；设为 0 或负数则只按条数截断、不按时间删）。清理没有定时任务，落在两个时机：生成新记录时、以及打开「历史对话记录」面板（`GET /api/optimizer/history`）时顺带清一次并落盘——只在真删掉东西时才写文件，避免每次 GET 无谓刷盘。`created_at` 解析不了的脏条目**不按"过期"删**（宁可留着，仍受条数上限约束），以免外部改坏时间戳反而吞掉用户数据。页底「历史对话记录」区可 查看/重开/删除；`GET /api/optimizer/history`、`GET/DELETE /api/optimizer/history/<id>`，均 `@login_required` 且只认自己名下（越权 id → 404）。这些是文件读写、不调模型，故**不占额度、不进 AI 用量审计**；记录写失败只记日志、绝不影响本次优化返回（best-effort）。
 - 语音输入/剪贴板复制需 HTTPS；启用自签 HTTPS（见「启用 HTTPS」节 `enable_https.sh`）后即可用，纯 http 下浏览器会禁用。
 
 ### 文本处理（/text-tools）
@@ -213,7 +213,7 @@ python app.py
 
 ## API
 
-- `GET /` 认证页（未登录登录页、已登录 302 至 /portal）；`GET /portal` 面板主页；`GET /solver` 模板选择；`GET /simulator` 模拟器；`GET /prompt-optimizer` 提示词优化器；`GET /text-tools` 文本处理小工具；`GET /date-tools` 日期换算小工具。
+- `GET /` 认证页（未登录登录页、已登录 302 至 /portal）；`GET /portal` 面板主页；`GET /solver` 模板选择；`GET /simulator` 模拟器；`GET /prompt-optimizer` 提示词优化器；`GET /prompt-optimizer/pricing` 升级方案（占位空页）；`GET /text-tools` 文本处理小工具；`GET /date-tools` 日期换算小工具。
 - `GET /api/templates` 全部模板元数据 JSON。
 - `POST /api/preset`：`{"ids": [...], "params": {模板id: {参数}}, "slots": ["A", null, ...]?}` → 归一化后的运行配置，
   entries[] 每项回传规范化后的 slot；参数非法返回 400 + 中文错误信息。
@@ -309,7 +309,9 @@ python app.py
 | 47 | 登录后从主页点「文本处理」进入；输入带空行/重复行的文本，依次点「删除空行」「去重行」「全大写」「查找替换」；点「复制结果」「下载 .txt」 | 页面双栏、顶部实时统计准确；每次操作右侧即时刷新；复制/下载内容与右侧一致；深色模式下图标/按钮/输入区可读；返回主页后文本处理卡片仍在 |
 | 48 | 登录后从主页点「日期换算」进入；点日期框确认弹出**系统日历**；填 2025-01-31 → 2025-03-01、勾「算头也算尾」；再试 2026-10-19 → 2026-10-23；最后手输 `2025-02-30` | 相差 29 天（勾选后 30 天）、年月日拆为「1 个月 1 天」；周一~周五含首尾算出 5 个工作日 / 0 个周末；`2025-02-30` 判为无效并提示、结果格清成「—」（不留上一次的旧数字）；起晚于止时自动对调并在注脚说明；深色档下日历小图标反色可见 |
 | 49 | 日期换算页：基准 2024-02-29 往后 1「年」、基准 2025-01-31 往后 1「个月」、基准 2026-01-05 往前 10「天」；再看「离今天还有多久」填今天 / 未来 10 天 / 过去 10 天 | 依次得 2025-02-28（周五，实际相差 365 天）、2025-02-28、2025-12-26（月末对齐正确，不溢出成 3 月）；距今三例分别显示「就是今天 0 天」「10 天（未来）」「10 天（过去）」，且「下一次同期」按 2/29→平年 3/1 退化；数值框留空或非数字时给中文提示而非 NaN |
-| 50 | 右上角主题按钮（已升级为玻璃胶囊）：悬停、点击切换，逐页观察 | 按钮为半透明模糊胶囊 + 「夜间/日间」文字与 SVG 太阳/月亮图标；悬停上浮并轻微放大（`cubic-bezier(.34,1.56,.64,1)`），切到夜间时图标 360° 旋转一次；按下回弹；`prefers-reduced-motion` 下动画全关；不再用 emoji，深浅两档描边均跟随 `currentColor` |
+| 50 | 主题按钮（已升级为玻璃胶囊）：悬停、点击切换，逐页观察；并确认它跟页头「当前用户/退出」、模拟器工具栏不再重叠 | 按钮为半透明模糊胶囊 + 「夜间/日间」文字与 SVG 太阳/月亮图标；悬停上浮并轻微放大（`cubic-bezier(.34,1.56,.64,1)`），切到夜间时图标 360° 旋转一次；按下回弹；`prefers-reduced-motion` 下动画全关；不再用 emoji，深浅两档描边均跟随 `currentColor`。**位置**：内页（/portal /solver /prompt-optimizer /text-tools /date-tools）里 theme.js 把它注入 `.logout-form`、模拟器注入 `#toolbar`，随 flex 排在簇末尾（`position:static`），与相邻控件零交集；只有 /login 既无页头簇也无工具栏，才退回 `position:fixed` 悬浮右上角 |
+| 51 | 打开 /prompt-optimizer，滚到页底点「升级方案」链接；或直接访问 `/prompt-optimizer/pricing`；未登录访问该地址 | 进入一个**刻意空着**的占位页：只有虚线空态插画 +「这一页还是空的」+ 返回优化器/回主页两个链接，无套餐、无价格、无支付入口；未登录访问 → 302 回登录页 |
+| 52 | 优化器历史对话记录超 10 天自动删除：在副本里把 `optimizer_history.json` 某用户的 `created_at` 改成 11 天前与 9 天前各若干条，打开面板（GET /api/optimizer/history）后复查文件；再把某条 `created_at` 改成 `"not-a-date"`；最后设 `OPT_HIST_KEEP_DAYS=0` 复跑 | 11 天前的消失、9 天前的留下，且**已落盘**（不是只在响应里过滤）；时间戳解析不了的脏条目**不被当成过期删掉**；`OPT_HIST_KEEP_DAYS=0` 时不按时间删、仍按 50 条截断；无可删内容时 GET 不重写文件（mtime 不变）；坏 JSON 仍 503 且不覆盖 |
 
 ## 已知限制
 

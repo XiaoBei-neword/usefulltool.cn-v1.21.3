@@ -71,6 +71,8 @@ AI_USAGE_LOG = BASE_DIR / "logs" / "ai_usage.log"
 MAX_TEXT_LEN = 2000          # text 参数最大长度
 MAX_PROMPT_INPUT_LEN = 8000  # 提示词优化器单次输入原始提示词的最大字符数
 OPT_HIST_KEEP = 50           # 每用户保留的优化器对话记录条数上限（超出丢最旧）
+# 优化器对话记录保留天数：超期即删（老板 2026-10-21 直令）。0 或负数=不按时间删，只按条数截断。
+OPT_HIST_KEEP_DAYS = int(os.environ.get("OPT_HIST_KEEP_DAYS", "10"))
 DEFAULT_TOTAL_T = 30.0       # 存在无限时长模板时的默认总时长（秒）
 VALID_ACTIONS = {"continue", "stop", "reverse", "jump"}
 VALID_SLOTS = set(string.ascii_uppercase)   # A–Z，AI 可按需添加任意多动点
@@ -265,6 +267,34 @@ def _load_opt_history():
     return data
 
 
+def _opt_is_expired(rec, now=None):
+    """记录是否已超过 OPT_HIST_KEEP_DAYS 天。created_at 由 _opt_record 自己写入，
+    格式固定；解析不了说明数据被外部改坏，宁可留着（仍受条数上限约束）也不按"过期"删掉用户数据。"""
+    if OPT_HIST_KEEP_DAYS <= 0:
+        return False
+    ts = rec.get("created_at") if isinstance(rec, dict) else None
+    try:
+        born = time.strptime(ts, "%Y-%m-%d %H:%M:%S")
+    except (TypeError, ValueError):
+        return False
+    age = (time.time() - time.mktime(born)) / 86400.0
+    return age > OPT_HIST_KEEP_DAYS
+
+
+def _opt_prune(hist):
+    """就地按「先过期、再超量」裁剪每用户记录，返回被删条数。调用方须持 _opt_lock。
+    非 dict 的脏条目一并丢掉（读路径本来也渲染不了它们）。"""
+    removed = 0
+    for user, bucket in list(hist.items()):
+        if not isinstance(bucket, list):
+            continue
+        keep = [r for r in bucket if isinstance(r, dict) and not _opt_is_expired(r)]
+        keep = keep[:OPT_HIST_KEEP]
+        removed += len(bucket) - len(keep)
+        hist[user] = keep
+    return removed
+
+
 def _save_opt_history(hist):
     """原子写 optimizer_history.json：临时文件 + fsync + os.replace（0600）。调用方须持 _opt_lock。"""
     fd, tmp = tempfile.mkstemp(dir=OPT_HIST_PATH.parent, prefix=".ophist-", suffix=".tmp")
@@ -307,9 +337,8 @@ def _opt_record(user, original, clarifications, parsed, model):
     try:
         with _opt_lock:
             hist = _load_opt_history()
-            bucket = hist.get(user, [])
-            bucket.insert(0, rec)
-            hist[user] = bucket[:OPT_HIST_KEEP]
+            hist.setdefault(user, []).insert(0, rec)
+            _opt_prune(hist)
             _save_opt_history(hist)
     except Exception:
         app.logger.warning("优化器对话记录写入失败", exc_info=True)
@@ -1086,14 +1115,19 @@ def api_ai_optimize_refine():
 @app.route("/api/optimizer/history")
 @login_required
 def api_optimizer_history():
-    """当前用户的优化器对话记录列表（摘要，新者在前）。只读文件、不调模型，故不占额度、不进 AI 审计。"""
+    """当前用户的优化器对话记录列表（摘要，新者在前）。只读文件、不调模型，故不占额度、不进 AI 审计。
+    顺带落盘一次过期清理：没有定时任务，用户打开面板就是最自然的清理时机；
+    只在真删掉东西时才写文件，避免每次 GET 都无谓地刷盘。"""
     try:
-        hist = _load_opt_history()
+        with _opt_lock:
+            hist = _load_opt_history()
+            if _opt_prune(hist):
+                _save_opt_history(hist)
     except (ValueError, OSError) as e:
         app.logger.error("optimizer_history 读取失败：%s", e)
         return jsonify({"ok": False, "error": "记录存储暂时不可用，已记录，请联系管理员"}), 503
     items = [_opt_summarize(r) for r in hist.get(session.get("user", "-"), []) if isinstance(r, dict)]
-    return jsonify({"ok": True, "items": items})
+    return jsonify({"ok": True, "items": items, "keep_days": OPT_HIST_KEEP_DAYS})
 
 
 @app.route("/api/optimizer/history/<rid>")
