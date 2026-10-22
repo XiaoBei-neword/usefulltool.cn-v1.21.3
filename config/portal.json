@@ -33,6 +33,14 @@
       "tier": "mini"
     },
     {
+      "name": "作品交流区",
+      "desc": "上传自己的作品包（含压缩包）供站内下载，可发起 AI 联网侵权初诊",
+      "path": "/works",
+      "icon": "works",
+      "enabled": true,
+      "tier": "mini"
+    },
+    {
       "name": "AI膳食管家",
       "desc": "膳食记录与 AI 建议（独立账号体系，老项目）",
       "path": "http://47.116.140.253:8080/",

@@ -15,6 +15,9 @@ config/ai_config.json
 # 用户数据（提示词优化器对话记录，运行时生成，严禁入库）
 config/optimizer_history.json
 
+# 用户上传的作品包与其清单（运行时生成，严禁入库：内含第三方文件与个人信息）
+uploads/
+
 # 自签 HTTPS 证书与私钥（enable_https.sh 生成，严禁入库）
 ssl/
 *.key

@@ -13,10 +13,12 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import stat as stat_mod
+import zipfile
 from functools import wraps
 from pathlib import Path
 
-from flask import Flask, Response, g, jsonify, redirect, render_template, request, session, url_for
+from flask import Flask, Response, g, jsonify, redirect, render_template, request, send_from_directory, session, url_for
 from jinja2 import TemplateNotFound
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -32,12 +34,19 @@ PROMPT_OPT_REFINE_PATH = BASE_DIR / "config" / "ai_prompt_optimizer_refine.md"
 PORTAL_PATH = BASE_DIR / "config" / "portal.json"
 OPT_HIST_PATH = BASE_DIR / "config" / "optimizer_history.json"   # 提示词优化器对话记录（私有，gitignore）
 
+# 作品上传区：文件落在 uploads/（gitignore、在 static/ 与代码树之外），
+# 原始文件名只存 manifest，磁盘上一律是 <随机id>.<白名单扩展名>。
+WORKS_DIR = BASE_DIR / "uploads"
+WORKS_BLOB_DIR = WORKS_DIR / "files"
+WORKS_MANIFEST_PATH = WORKS_DIR / "manifest.json"
+
 # 面板主页卡片兜底（config/portal.json 缺失或损坏时用，内容与入库默认一致）
 PORTAL_DEFAULT_CARDS = [
     {"name": "数轴动点解题器", "desc": "数轴动点题模板建模，进入模拟器验证", "path": "/solver", "icon": "axis", "enabled": True, "tier": "hero"},
     {"name": "提示词优化器", "desc": "AI 编程提示词两步润色：提取关键词→澄清→生成 .md", "path": "/prompt-optimizer", "icon": "prompt", "enabled": True, "tier": "mini"},
     {"name": "文本处理", "desc": "字数/行数统计、去空行、去重、大小写、查找替换、反转、下载", "path": "/text-tools", "icon": "text", "enabled": True, "tier": "mini"},
     {"name": "日期换算", "desc": "两天相差多少天、年月日拆解、工作日统计、日期加减推算", "path": "/date-tools", "icon": "date", "enabled": True, "tier": "mini"},
+    {"name": "作品交流区", "desc": "上传自己的作品包（含压缩包）供站内下载，可发起 AI 联网侵权初诊", "path": "/works", "icon": "works", "enabled": True, "tier": "mini"},
     {"name": "AI膳食管家", "desc": "外部项目 · 老服务器 8080，自带登录门", "path": "http://47.116.140.253:8080/", "icon": "meal", "enabled": True, "tier": "mini"},
     {"name": "即将上线", "desc": "未来工具占位", "path": "", "icon": "soon", "enabled": False, "tier": "mini"},
 ]
@@ -73,6 +82,24 @@ MAX_PROMPT_INPUT_LEN = 8000  # 提示词优化器单次输入原始提示词的�
 OPT_HIST_KEEP = 50           # 每用户保留的优化器对话记录条数上限（超出丢最旧）
 # 优化器对话记录保留天数：超期即删（老板 2026-10-21 直令）。0 或负数=不按时间删，只按条数截断。
 OPT_HIST_KEEP_DAYS = int(os.environ.get("OPT_HIST_KEEP_DAYS", "10"))
+
+# 作品上传区限额（老板 2026-10-21 拍板：保守档；服务器与数轴动点_web 同机，磁盘有限）
+WORKS_MAX_FILE_BYTES = 5 * 1024 * 1024      # 单文件 5MB
+WORKS_QUOTA_BYTES = 50 * 1024 * 1024        # 每人累计 50MB
+# 只收文档与压缩包。不收 .html/.htm/.svg/.js/.exe/.sh 等：前三个即使强制 attachment 下载，
+# 一旦被别处二次打开仍是执行面；压缩包在服务端永不解压。
+# "tar.gz" 要单独列：_works_ext 把 .tar.gz 当一个整体扩展返回，只列 tar/gz 会漏掉它。
+WORKS_EXT_ALLOW = {"zip", "tar", "gz", "tar.gz", "tgz", "pdf", "md", "txt",
+                   "docx", "xlsx", "pptx", "epub", "png", "jpg", "jpeg"}
+WORKS_ZIP_MAX_ENTRIES = 2000                 # zip 结构体检：条目数上限
+WORKS_ZIP_MAX_UNCOMPRESSED = 200 * 1024 * 1024   # zip 结构体检：声明的解压后总体积上限
+WORKS_ZIP_MAX_RATIO = 200                    # zip 结构体检：压缩比上限（5MB 全零能压到 KB 级）
+# 侵权诊断走"最便宜 + 能联网"的文本模型，与解题用的多模态模型分开配：
+# 官方文档只保证 2025-07 之后的千问 Max/Plus/Flash 支持 enable_search，
+# 而本项目默认的 qwen3-vl-plus 是视觉模型，是否支持没有保证 → 必须可单独覆盖。
+DEFAULT_AI_SEARCH_MODEL = "qwen-flash"
+AI_DIAGNOSE_TIMEOUT = 60                     # 联网搜索比普通问答慢
+MAX_DIAGNOSE_TEXT_LEN = 6000                 # 送诊文本上限（标题+简介+用户粘贴的节选）
 DEFAULT_TOTAL_T = 30.0       # 存在无限时长模板时的默认总时长（秒）
 VALID_ACTIONS = {"continue", "stop", "reverse", "jump"}
 VALID_SLOTS = set(string.ascii_uppercase)   # A–Z，AI 可按需添加任意多动点
@@ -827,6 +854,8 @@ def _ai_settings():
         "apiKey": os.environ.get("AI_API_KEY") or cfg.get("apiKey") or "",
         "baseUrl": (os.environ.get("AI_BASE_URL") or cfg.get("baseUrl") or DEFAULT_AI_BASE).rstrip("/"),
         "model": os.environ.get("AI_MODEL") or cfg.get("model") or DEFAULT_AI_MODEL,
+        # 侵权诊断专用：能联网的廉价文本模型（可与解题模型不同）
+        "searchModel": os.environ.get("AI_SEARCH_MODEL") or cfg.get("searchModel") or DEFAULT_AI_SEARCH_MODEL,
     }
 
 
@@ -1157,6 +1186,380 @@ def api_optimizer_history_delete(rid):
         app.logger.error("optimizer_history 删除失败：%s", e)
         return jsonify({"ok": False, "error": "记录存储暂时不可用，已记录，请联系管理员"}), 503
     return jsonify({"ok": True})
+
+
+# ============================================================
+# 作品上传区（/works）：登录用户之间共享的作品包上传与下载
+# 安全前提（刻意为之，别"顺手优化"掉）：
+#   1. 落盘在 uploads/，位于 static/ 与代码树之外 → Flask 不会直接把它当静态文件吐出去，
+#      下载只能走带鉴权的路由。
+#   2. 磁盘文件名一律是 <16位hex>.<白名单扩展名>，客户端给的路径/文件名只进 manifest 存档，
+#      绝不参与拼路径 → 路径穿越无从下手。
+#   3. 服务端永不解压压缩包。zip 只做"读中央目录"的结构体检（防压缩炸弹/越界条目/符号链接）。
+#   4. 下载强制 Content-Disposition: attachment + nosniff → 就算有人传了能执行的载荷，
+#      浏览器也不会当页面渲染。扩展名白名单干脆不收 html/htm/svg/js。
+# ============================================================
+
+WORKS_PROMPT_PATH = BASE_DIR / "config" / "ai_works_infringement.md"
+_works_lock = threading.Lock()
+# 磁盘上的存储名形状：16 位 hex + 可选的「一段或两段」扩展名（.tar.gz 是两段）。
+# 清单里的 stored 每次都拿它复核一遍，被外部改坏就拒绝拼路径。
+_WORKS_STORED_RE = re.compile(r"^[0-9a-f]{16}(\.[a-z0-9]{1,5}){1,2}?$")
+
+
+class WorksStoreError(RuntimeError):
+    """manifest 读坏了。绝不静默当成"一个作品都没有"，否则下一次写就会清空清单。"""
+
+
+def _works_load():
+    if not WORKS_MANIFEST_PATH.exists():
+        return {}
+    try:
+        data = json.loads(WORKS_MANIFEST_PATH.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as e:
+        app.logger.error("uploads/manifest.json 读取/解析失败：%s", e)
+        raise WorksStoreError(str(e))
+    if not isinstance(data, dict):
+        raise WorksStoreError("manifest.json 顶层结构非法")
+    return data
+
+
+def _works_save(man):
+    """原子写 manifest（0600）。调用方须持 _works_lock。"""
+    WORKS_DIR.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=WORKS_DIR, prefix=".manifest-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(man, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, WORKS_MANIFEST_PATH)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def _works_ext(filename):
+    """取小写扩展名；.tar.gz 当一个整体。含非法字符一律返回空串（=不收）。"""
+    low = (filename or "").strip().lower()
+    if low.endswith(".tar.gz"):
+        return "tar.gz"
+    if "." not in low:
+        return ""
+    ext = low.rsplit(".", 1)[1]
+    return ext if re.fullmatch(r"[a-z0-9]{1,5}", ext) else ""
+
+
+def _works_zip_check(path):
+    """zip 结构体检：只读中央目录，不解压任何内容。返回错误文案，通过则 None。"""
+    try:
+        with zipfile.ZipFile(str(path)) as z:
+            infos = z.infolist()
+    except (zipfile.BadZipFile, OSError) as e:
+        return "zip 无法解析（可能不是合法的 zip 文件）：%s" % e
+    if len(infos) > WORKS_ZIP_MAX_ENTRIES:
+        return "zip 内条目过多（%d > %d），已拒收" % (len(infos), WORKS_ZIP_MAX_ENTRIES)
+    total = sum(i.file_size for i in infos)
+    if total > WORKS_ZIP_MAX_UNCOMPRESSED:
+        return "zip 声明的解压后体积过大（%d MB > %d MB），疑似压缩炸弹，已拒收" % (
+            total // 1048576, WORKS_ZIP_MAX_UNCOMPRESSED // 1048576)
+    comp = sum(i.compress_size for i in infos) or 1
+    if total // comp > WORKS_ZIP_MAX_RATIO:
+        return "zip 压缩比异常（%d:1 > %d:1），疑似压缩炸弹，已拒收" % (total // comp, WORKS_ZIP_MAX_RATIO)
+    for i in infos:
+        name = i.filename
+        parts = name.replace("\\", "/").split("/")
+        if name.startswith("/") or ".." in parts or re.match(r"^[a-zA-Z]:", name):
+            return "zip 内含越界路径（%s），已拒收" % name[:60]
+        # 只有 unix 造出来的 zip（create_system==3）high 16 位才是 posix mode
+        if i.create_system == 3 and stat_mod.S_ISLNK(i.external_attr >> 16):
+            return "zip 内含符号链接（%s），已拒收" % name[:60]
+    return None
+
+
+def _works_summary(rec, viewer):
+    return {
+        "id": rec["id"], "title": rec["title"], "desc": rec.get("desc", ""),
+        "orig_name": rec["orig_name"], "ext": rec["ext"], "size": rec["size"],
+        "owner": rec["owner"], "created_at": rec["created_at"],
+        "is_mine": rec["owner"] == viewer,
+        "missing": not (WORKS_BLOB_DIR / rec["stored"]).exists(),
+        "diagnosis": rec.get("diagnosis"),
+    }
+
+
+@app.route("/works")
+@login_required
+def works():
+    """作品上传区主页面"""
+    return render_template("works.html", user=session.get("user"))
+
+
+@app.route("/api/works")
+@login_required
+def api_works_list():
+    """作品列表（登录用户共享，新者在前）。文件已丢失的条目照常列出并标 missing，
+    而不是悄悄消失——用户需要知道自己那份不见了。"""
+    try:
+        man = _works_load()
+    except WorksStoreError:
+        return jsonify({"ok": False, "error": "作品清单暂时不可用，已记录，请联系管理员"}), 503
+    me = session.get("user", "-")
+    recs = sorted((r for r in man.values() if isinstance(r, dict)),
+                  key=lambda r: r.get("created_at", ""), reverse=True)
+    used = sum(r.get("size", 0) for r in man.values()
+               if isinstance(r, dict) and r.get("owner") == me)
+    return jsonify({"ok": True, "items": [_works_summary(r, me) for r in recs],
+                    "quota_bytes": WORKS_QUOTA_BYTES, "used_bytes": used,
+                    "max_file_bytes": WORKS_MAX_FILE_BYTES})
+
+
+@app.route("/api/works/upload", methods=["POST"])
+@login_required
+def api_works_upload():
+    """multipart 上传一个作品包。边写边计数，超 5MB 立即中断并删半截文件。"""
+    user = session.get("user", "-")
+    f = request.files.get("file")
+    if f is None or not (f.filename or "").strip():
+        return jsonify({"ok": False, "error": "没有收到文件"}), 400
+
+    # os.path.basename 先削掉客户端可能塞进来的任何目录成分（含 Windows 反斜杠路径）
+    orig = os.path.basename(f.filename.replace("\\", "/")).strip() or "unnamed"
+    ext = _works_ext(orig)
+    if ext not in WORKS_EXT_ALLOW:
+        return jsonify({"ok": False, "error": "不支持的文件类型 .%s。只收：%s" % (
+            ext or "?", "、".join(sorted(WORKS_EXT_ALLOW)))}), 400
+
+    title = (request.form.get("title") or "").strip()[:120] or orig[:120]
+    desc = (request.form.get("desc") or "").strip()[:2000]
+
+    try:
+        with _works_lock:
+            man = _works_load()
+            used = sum(r.get("size", 0) for r in man.values()
+                       if isinstance(r, dict) and r.get("owner") == user)
+            if used >= WORKS_QUOTA_BYTES:
+                return jsonify({"ok": False, "error": "你的 50MB 空间已用满，请先删除部分作品"}), 507
+    except WorksStoreError:
+        return jsonify({"ok": False, "error": "作品清单暂时不可用，已记录，请联系管理员"}), 503
+
+    wid = secrets.token_hex(8)
+    stored = wid + ("." + ext if ext else "")
+    if not _WORKS_STORED_RE.match(stored):      # 理论上不可能，但落盘前再确认一次文件名形状
+        return jsonify({"ok": False, "error": "内部错误：存储文件名形状非法"}), 500
+    WORKS_BLOB_DIR.mkdir(parents=True, exist_ok=True)
+    dest = WORKS_BLOB_DIR / stored
+
+    written = 0
+    ok = False
+    try:
+        with dest.open("xb") as out:
+            while True:
+                chunk = f.stream.read(64 * 1024)
+                if not chunk:
+                    break
+                written += len(chunk)
+                if written > WORKS_MAX_FILE_BYTES:
+                    raise ValueError("单个文件不能超过 %d MB" % (WORKS_MAX_FILE_BYTES // 1048576))
+                out.write(chunk)
+            out.flush()
+            os.fsync(out.fileno())
+        os.chmod(dest, 0o600)
+        ok = True
+    except FileExistsError:
+        return jsonify({"ok": False, "error": "内部错误：存储名撞车，请重试"}), 500
+    except (ValueError, OSError) as e:
+        return jsonify({"ok": False, "error": str(e) if isinstance(e, ValueError) else "写入失败：%s" % e}), 400
+    finally:
+        if not ok:
+            try:
+                dest.unlink()
+            except OSError:
+                pass
+
+    if written == 0:
+        dest.unlink(missing_ok=True)
+        return jsonify({"ok": False, "error": "文件是空的"}), 400
+    if ext == "zip":
+        bad = _works_zip_check(dest)
+        if bad:
+            dest.unlink(missing_ok=True)
+            return jsonify({"ok": False, "error": bad}), 400
+
+    try:
+        with _works_lock:
+            man = _works_load()
+            man[wid] = {
+                "id": wid, "stored": stored, "orig_name": orig[:240],
+                "title": title, "desc": desc, "ext": ext, "size": written,
+                "owner": user, "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+            }
+            _works_save(man)
+    except WorksStoreError:
+        dest.unlink(missing_ok=True)
+        return jsonify({"ok": False, "error": "作品清单暂时不可用，文件未保存"}), 503
+    except OSError as e:
+        dest.unlink(missing_ok=True)
+        app.logger.error("manifest 写入失败：%s", e)
+        return jsonify({"ok": False, "error": "作品清单写入失败，文件未保存"}), 500
+
+    return jsonify({"ok": True, "item": _works_summary(man[wid], user)})
+
+
+@app.route("/api/works/<wid>/download")
+@login_required
+def api_works_download(wid):
+    """下载走 send_from_directory + attachment：路径由服务端拼、文件名由 Flask 转义，
+    浏览器拿到的是附件而不是可渲染内容。登录用户共享，故不比对 owner。"""
+    try:
+        man = _works_load()
+    except WorksStoreError:
+        return jsonify({"ok": False, "error": "作品清单暂时不可用，已记录，请联系管理员"}), 503
+    rec = man.get(wid)
+    if not isinstance(rec, dict) or not _WORKS_STORED_RE.match(rec.get("stored") or ""):
+        return jsonify({"ok": False, "error": "作品不存在"}), 404
+    if not (WORKS_BLOB_DIR / rec["stored"]).exists():
+        return jsonify({"ok": False, "error": "作品文件已丢失，请联系管理员"}), 404
+    resp = send_from_directory(WORKS_BLOB_DIR, rec["stored"], as_attachment=True,
+                               download_name=rec.get("orig_name") or rec["stored"])
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    return resp
+
+
+@app.route("/api/works/<wid>", methods=["DELETE"])
+@login_required
+def api_works_delete(wid):
+    """只有上传者本人能删。
+
+    顺序刻意是「先删文件、再改清单」：反过来做的话，一旦 unlink 失败（文件被占用等），
+    清单里已经没有这条了，那个 blob 就成了永远没人引用的孤儿——而配额按清单统计，
+    磁盘会被这类孤儿悄悄吃满。现在 unlink 失败就整体报错，清单原样保留，用户可重试。
+    代价是另一种失败形态（清单在、文件没了 = missing），那种界面已经能标出来也不会漏账。"""
+    user = session.get("user", "-")
+    try:
+        with _works_lock:
+            man = _works_load()
+            rec = man.get(wid)
+            if not isinstance(rec, dict):
+                return jsonify({"ok": False, "error": "作品不存在"}), 404
+            if rec.get("owner") != user:
+                return jsonify({"ok": False, "error": "只能删除自己上传的作品"}), 403
+            blob = WORKS_BLOB_DIR / rec["stored"]
+            try:
+                blob.unlink(missing_ok=True)
+            except OSError as e:
+                app.logger.error("作品文件删除失败，已中止：%s", e)
+                return jsonify({"ok": False,
+                                "error": "文件暂时无法删除（可能正被下载），请稍后重试"}), 500
+            man.pop(wid)
+            _works_save(man)
+    except WorksStoreError:
+        return jsonify({"ok": False, "error": "作品清单暂时不可用，已记录，请联系管理员"}), 503
+    except OSError as e:
+        app.logger.error("manifest 删除写入失败：%s", e)
+        return jsonify({"ok": False, "error": "作品清单写入失败，已记录"}), 500
+    return jsonify({"ok": True})
+
+
+@app.route("/api/ai/diagnose", methods=["POST"])
+@login_required
+def api_ai_diagnose():
+    """作品侵权诊断：让模型联网检索后给出「疑似侵权线索 + 依据来源」。
+    挂 /api/ai/ 前缀以继承限流与用量审计（联网搜索会额外吃 token，必须计入额度）。
+
+    能力边界要说清楚：服务端**永不解压**上传的压缩包，所以模型看不到包内文件，
+    只能基于「标题 + 简介 + 用户自己粘贴的节选」判断。这不是漏做，是安全设计的前提，
+    因此结论定位成"线索"而不是"判定"，界面上也这么写。"""
+    data = request.get_json(silent=True) or {}
+    wid = data.get("id")
+    excerpt = data.get("text")
+    if not isinstance(excerpt, str):
+        excerpt = ""
+    excerpt = excerpt.strip()[:MAX_DIAGNOSE_TEXT_LEN]
+
+    try:
+        man = _works_load()
+    except WorksStoreError:
+        return jsonify({"ok": False, "error": "作品清单暂时不可用，已记录，请联系管理员"}), 503
+    rec = man.get(wid) if isinstance(wid, str) else None
+    if not isinstance(rec, dict):
+        return jsonify({"ok": False, "error": "作品不存在"}), 404
+    if not excerpt and not (rec.get("desc") or "").strip():
+        return jsonify({"ok": False, "error": "这件作品还没有简介，也没有粘贴节选文本，无从判断。"
+                                              "请粘贴一段作品的正文/代码片段再试。"}), 400
+
+    settings = _ai_settings()
+    if not settings["apiKey"]:
+        return jsonify({"ok": False, "error": "服务器未配置 AI API Key（config/ai_config.json 或环境变量 AI_API_KEY）"}), 500
+    try:
+        prompt_tpl = WORKS_PROMPT_PATH.read_text(encoding="utf-8")
+    except OSError as e:
+        return jsonify({"ok": False, "error": f"读取诊断 System Prompt 失败：{e}"}), 500
+
+    limited = _ai_rate_check(session.get("user", "-"))   # 校验全通过才计数（Q-0 硬红线）
+    if limited:
+        return limited
+    g.ai_model = settings["searchModel"]
+
+    user_payload = "\n".join([
+        "作品标题：" + rec["title"],
+        "文件类型：" + rec["ext"] + "（注意：包内文件未提供，也无法提供）",
+        "上传者填写的简介：" + (rec.get("desc") or "（无）"),
+        "上传者粘贴的作品节选：" + (excerpt or "（无）"),
+    ])
+    payload = {
+        "model": settings["searchModel"],
+        "temperature": 0,
+        "messages": [
+            {"role": "system", "content": prompt_tpl},
+            {"role": "user", "content": user_payload},
+        ],
+        # DashScope 扩展参数（非 OpenAI 标准）：本项目手搓 JSON 请求体，直接顶层加字段
+        "enable_search": True,
+        "search_options": {"forced_search": True, "search_strategy": "turbo"},
+    }
+    content, err = _chat_completion(settings["baseUrl"], settings["apiKey"], payload, AI_DIAGNOSE_TIMEOUT)
+    if err:
+        return err
+    parsed = extract_json(content)
+    if not isinstance(parsed, dict):
+        payload["messages"] = payload["messages"] + [
+            {"role": "assistant", "content": (content or "")[:1500]},
+            {"role": "user", "content": "上面的输出不是合法 JSON。请只重新输出一个完整、合法的 JSON 对象，除代码块标记外不要任何解释文字。"},
+        ]
+        content, err = _chat_completion(settings["baseUrl"], settings["apiKey"], payload, AI_DIAGNOSE_TIMEOUT)
+        if err:
+            return err
+        parsed = extract_json(content)
+    if not isinstance(parsed, dict):
+        # 联网搜索的返回常常带前后说明文字，退化成纯文本也比直接报错有用
+        parsed = {"risk": "unknown", "summary": (content or "").strip()[:1200], "evidence": [], "sources": []}
+
+    diag = {
+        "risk": parsed.get("risk") if parsed.get("risk") in ("low", "medium", "high", "unknown") else "unknown",
+        "summary": str(parsed.get("summary") or "")[:1200],
+        "evidence": [str(x)[:400] for x in (parsed.get("evidence") or [])][:8]
+                    if isinstance(parsed.get("evidence"), list) else [],
+        "sources": [str(x)[:300] for x in (parsed.get("sources") or [])][:8]
+                   if isinstance(parsed.get("sources"), list) else [],
+        "model": settings["searchModel"],
+        "at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "by": session.get("user", "-"),
+    }
+    try:   # 诊断结果落清单，别人不用再跑一次；写失败不影响本次返回
+        with _works_lock:
+            man = _works_load()
+            if isinstance(man.get(wid), dict):
+                man[wid]["diagnosis"] = diag
+                _works_save(man)
+    except (WorksStoreError, OSError):
+        app.logger.warning("作品诊断结果写入失败", exc_info=True)
+    return jsonify({"ok": True, "diagnosis": diag})
 
 
 def _ssl_context():

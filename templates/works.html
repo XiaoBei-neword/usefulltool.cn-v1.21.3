@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<!-- templates/works.html — 作品交流区：上传自己的作品包（含压缩包），站内登录用户互相下载，
+     并可发起 AI 联网侵权初诊。服务端永不解压上传内容。 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){try{var s=localStorage.getItem('sz_theme');var d=s?s===('dark'):!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+  <title>那些实用工具们 — 作品交流区</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v=build_tag) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css', v=build_tag) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/works.css', v=build_tag) }}">
+</head>
+<body id="page-works">
+  <header class="site-header">
+    <a class="back-home" href="{{ url_for('portal') }}">← 主页</a>
+    <h1>作品交流区</h1>
+    <p>上传自己的作品包，站内互相下载；可发起 AI 联网侵权初诊</p>
+    <form class="logout-form" method="post" action="{{ url_for('logout') }}">
+      <span class="who">当前用户：{{ user }}</span>
+      <button class="btn" type="submit">退出登录</button>
+    </form>
+  </header>
+
+  <main class="wk-main">
+    <!-- 上传 -->
+    <section class="wk-card glass-card">
+      <h2 class="wk-h">上传作品</h2>
+      <div class="wk-drop" id="wk-drop" tabindex="0" role="button" aria-label="选择或拖入作品文件">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 16V4M8 8l4-4 4 4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>
+        </svg>
+        <span class="wk-drop-text">点击选择文件，或把文件拖到这里</span>
+        <span class="wk-drop-file" id="wk-file">未选择文件</span>
+        <input type="file" id="wk-input" hidden>
+      </div>
+
+      <div class="wk-form">
+        <label class="wk-field">
+          <span class="wk-label">作品标题</span>
+          <input type="text" id="wk-title" maxlength="120" placeholder="留空则用文件名">
+        </label>
+        <label class="wk-field wk-field-wide">
+          <span class="wk-label">简介（会用于侵权诊断，写清题材与原创点更好判）</span>
+          <textarea id="wk-desc" rows="3" maxlength="2000" placeholder="这件作品是什么、包含哪些内容、参考了哪些资料"></textarea>
+        </label>
+      </div>
+
+      <p class="wk-err" id="wk-upload-err" role="alert" hidden></p>
+      <div class="wk-progress" id="wk-progress" hidden><div class="wk-progress-bar" id="wk-progress-bar"></div></div>
+
+      <div class="wk-row">
+        <button class="btn btn-primary" type="button" id="wk-submit">上传</button>
+        <span class="wk-quota" id="wk-quota">—</span>
+      </div>
+      <p class="wk-note">
+        单文件上限 <b id="wk-max-mb">5</b> MB，每人累计 <b id="wk-quota-mb">50</b> MB。
+        接受格式：<code id="wk-exts">zip、tar、gz、pdf、md、txt、docx、xlsx、pptx、epub、png、jpg</code>。
+        压缩包在服务器上<b>永不解压</b>，只做结构体检（压缩炸弹、越界路径、符号链接会拒收）。
+      </p>
+    </section>
+
+    <!-- 列表 -->
+    <section class="wk-card glass-card">
+      <div class="wk-head">
+        <h2 class="wk-h">站内作品</h2>
+        <button class="btn" type="button" id="wk-refresh">刷新</button>
+      </div>
+      <p class="wk-err" id="wk-list-err" role="alert" hidden></p>
+      <ul class="wk-list" id="wk-list"><li class="wk-empty">加载中…</li></ul>
+      <p class="wk-note">下载需要登录；只有上传者本人能删除自己的作品。</p>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/theme.js', v=build_tag) }}"></script>
+  <script src="{{ url_for('static', filename='js/works.js', v=build_tag) }}"></script>
+</body>
+</html>
