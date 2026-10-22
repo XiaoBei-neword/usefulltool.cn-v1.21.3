@@ -43,6 +43,7 @@
 .wk-note { margin: 0; font-size: var(--fs-xs); color: var(--muted); line-height: 1.8; }
 .wk-note code { background: var(--code-bg); padding: 1px 5px; border-radius: var(--radius-sm); font-size: 11px; }
 .wk-note b { color: var(--text); }
+.wk-note-sub { color: var(--faint); }
 
 .wk-err {
   margin: 0; padding: 8px 12px; font-size: var(--fs-sm);

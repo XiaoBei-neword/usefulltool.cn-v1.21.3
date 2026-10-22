@@ -86,11 +86,41 @@ OPT_HIST_KEEP_DAYS = int(os.environ.get("OPT_HIST_KEEP_DAYS", "10"))
 # 作品上传区限额（老板 2026-10-21 拍板：保守档；服务器与数轴动点_web 同机，磁盘有限）
 WORKS_MAX_FILE_BYTES = 5 * 1024 * 1024      # 单文件 5MB
 WORKS_QUOTA_BYTES = 50 * 1024 * 1024        # 每人累计 50MB
-# 只收文档与压缩包。不收 .html/.htm/.svg/.js/.exe/.sh 等：前三个即使强制 attachment 下载，
-# 一旦被别处二次打开仍是执行面；压缩包在服务端永不解压。
+# 作品交流区收什么格式（老板 2026-10-22 直令：加程序/源码文件）。
+# 威胁模型只有一条成立：本机**从不执行、也从不解压**任何东西，下载一律强制 attachment。
+# 所以真正要挡的是两类，而不是"所有代码文件"：
+#   1) 浏览器会当成文档渲染的 → html/htm/xhtml/svg：存下来双击打开就在本地源里执行，是存储型 XSS 正脸；
+#   2) 纯恶意载荷载体、对本站毫无交流价值的 → exe/dll/msi/com/bat 之类 Windows PE。
+# .py/.jar/.sh/.php 这些在服务器上同样是惰性字节，用户从任何地方下载脚本都有同等风险，
+# 挡它们只会削弱功能，换不来实质安全，故全部放行。
 # "tar.gz" 要单独列：_works_ext 把 .tar.gz 当一个整体扩展返回，只列 tar/gz 会漏掉它。
-WORKS_EXT_ALLOW = {"zip", "tar", "gz", "tar.gz", "tgz", "pdf", "md", "txt",
-                   "docx", "xlsx", "pptx", "epub", "png", "jpg", "jpeg"}
+WORKS_EXT_ALLOW = {
+    # 压缩包
+    "zip", "tar", "gz", "tar.gz", "tgz", "bz2", "xz", "7z", "rar",
+    # 文档
+    "pdf", "md", "txt", "rtf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
+    "epub", "mobi", "csv", "tsv", "odt", "ods",
+    # 图片
+    "png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "tif", "tiff",
+    # 源码
+    "py", "pyw", "ipynb", "js", "mjs", "cjs", "ts", "tsx", "jsx", "java", "kt", "kts",
+    "go", "rs", "c", "h", "cpp", "hpp", "cc", "cs", "rb", "php", "swift", "m",
+    "scala", "lua", "pl", "r", "jl", "dart", "vue", "svelte", "sql", "groovy",
+    # 配置与标记
+    "json", "jsonl", "yaml", "yml", "toml", "ini", "cfg", "conf", "env",
+    "xml", "css", "scss", "less", "properties", "editorconfig",
+    "sh", "bash", "zsh", "fish", "ps1", "psm1", "awk", "sed", "service", "dockerfile",
+    # 程序包／二进制（只作为文件收发，本站绝不运行；jar/war/apk/whl 本质是 zip，见下）
+    "jar", "war", "ear", "apk", "aab", "whl", "gem", "nupkg", "deb", "rpm",
+}
+# 明确挡掉的（不靠"不在白名单里"这种隐式表达，好让拒绝原因可读、也不会哪天扩充白名单时误放）
+WORKS_EXT_BLOCK = {"html", "htm", "xhtml", "shtml", "svg", "svgz",
+                   "exe", "dll", "msi", "com", "scr", "vbs", "vbe", "hta",
+                   "bat", "cmd", "reg", "lnk", "pif", "cpl", "gadget", "application"}
+# ZIP 家族：这些扩展名本质就是 zip 容器，必须跑和 .zip 一样的结构体检。
+# 之前只查 ext == "zip" 是真实漏口——docx/xlsx/pptx/epub 早就在白名单里却从未被查。
+WORKS_ZIP_LIKE = {"zip", "jar", "war", "ear", "apk", "aab", "whl", "nupkg",
+                  "epub", "docx", "xlsx", "pptx", "odt", "ods", "gem"}
 WORKS_ZIP_MAX_ENTRIES = 2000                 # zip 结构体检：条目数上限
 WORKS_ZIP_MAX_UNCOMPRESSED = 200 * 1024 * 1024   # zip 结构体检：声明的解压后总体积上限
 WORKS_ZIP_MAX_RATIO = 200                    # zip 结构体检：压缩比上限（5MB 全零能压到 KB 级）
@@ -1204,7 +1234,7 @@ WORKS_PROMPT_PATH = BASE_DIR / "config" / "ai_works_infringement.md"
 _works_lock = threading.Lock()
 # 磁盘上的存储名形状：16 位 hex + 可选的「一段或两段」扩展名（.tar.gz 是两段）。
 # 清单里的 stored 每次都拿它复核一遍，被外部改坏就拒绝拼路径。
-_WORKS_STORED_RE = re.compile(r"^[0-9a-f]{16}(\.[a-z0-9]{1,5}){1,2}?$")
+_WORKS_STORED_RE = re.compile(r"^[0-9a-f]{16}(\.[a-z0-9]{1,12}){1,2}?$")
 
 
 class WorksStoreError(RuntimeError):
@@ -1251,33 +1281,37 @@ def _works_ext(filename):
     if "." not in low:
         return ""
     ext = low.rsplit(".", 1)[1]
-    return ext if re.fullmatch(r"[a-z0-9]{1,5}", ext) else ""
+    # 上限取 12：properties/editorconfig/dockerfile/application 这些真实扩展都超过 5 字符，
+    # 卡在 5 会让它们写进白名单却永远匹配不上（静默收不了）。
+    return ext if re.fullmatch(r"[a-z0-9]{1,12}", ext) else ""
 
 
 def _works_zip_check(path):
-    """zip 结构体检：只读中央目录，不解压任何内容。返回错误文案，通过则 None。"""
+    """压缩包结构体检：只读中央目录，不解压任何内容。返回错误文案，通过则 None。
+    措辞用「压缩包」而非「zip」，因为 jar/docx/xlsx/pptx/epub/apk 等本质都是 zip 容器，
+    一样会走这里。压缩炸弹 / 越界路径 / 符号链接这几个词别改，测试按它们断言。"""
     try:
         with zipfile.ZipFile(str(path)) as z:
             infos = z.infolist()
     except (zipfile.BadZipFile, OSError) as e:
-        return "zip 无法解析（可能不是合法的 zip 文件）：%s" % e
+        return "压缩包无法解析（不是合法的 zip 容器）：%s" % e
     if len(infos) > WORKS_ZIP_MAX_ENTRIES:
-        return "zip 内条目过多（%d > %d），已拒收" % (len(infos), WORKS_ZIP_MAX_ENTRIES)
+        return "压缩包内条目过多（%d > %d），已拒收" % (len(infos), WORKS_ZIP_MAX_ENTRIES)
     total = sum(i.file_size for i in infos)
     if total > WORKS_ZIP_MAX_UNCOMPRESSED:
-        return "zip 声明的解压后体积过大（%d MB > %d MB），疑似压缩炸弹，已拒收" % (
+        return "压缩包声明的解压后体积过大（%d MB > %d MB），疑似压缩炸弹，已拒收" % (
             total // 1048576, WORKS_ZIP_MAX_UNCOMPRESSED // 1048576)
     comp = sum(i.compress_size for i in infos) or 1
     if total // comp > WORKS_ZIP_MAX_RATIO:
-        return "zip 压缩比异常（%d:1 > %d:1），疑似压缩炸弹，已拒收" % (total // comp, WORKS_ZIP_MAX_RATIO)
+        return "压缩包压缩比异常（%d:1 > %d:1），疑似压缩炸弹，已拒收" % (total // comp, WORKS_ZIP_MAX_RATIO)
     for i in infos:
         name = i.filename
         parts = name.replace("\\", "/").split("/")
         if name.startswith("/") or ".." in parts or re.match(r"^[a-zA-Z]:", name):
-            return "zip 内含越界路径（%s），已拒收" % name[:60]
-        # 只有 unix 造出来的 zip（create_system==3）high 16 位才是 posix mode
+            return "压缩包内含越界路径（%s），已拒收" % name[:60]
+        # 只有 unix 造出来的包（create_system==3）high 16 位才是 posix mode
         if i.create_system == 3 and stat_mod.S_ISLNK(i.external_attr >> 16):
-            return "zip 内含符号链接（%s），已拒收" % name[:60]
+            return "压缩包内含符号链接（%s），已拒收" % name[:60]
     return None
 
 
@@ -1315,7 +1349,10 @@ def api_works_list():
                if isinstance(r, dict) and r.get("owner") == me)
     return jsonify({"ok": True, "items": [_works_summary(r, me) for r in recs],
                     "quota_bytes": WORKS_QUOTA_BYTES, "used_bytes": used,
-                    "max_file_bytes": WORKS_MAX_FILE_BYTES})
+                    "max_file_bytes": WORKS_MAX_FILE_BYTES,
+                    # 清单由服务端单一真源给出：页面里再硬编一份必然漂移
+                    # （旧 works.html 就已经漏过 tar.gz/tgz/jpeg）
+                    "ext_allow": sorted(WORKS_EXT_ALLOW)})
 
 
 @app.route("/api/works/upload", methods=["POST"])
@@ -1330,9 +1367,17 @@ def api_works_upload():
     # os.path.basename 先削掉客户端可能塞进来的任何目录成分（含 Windows 反斜杠路径）
     orig = os.path.basename(f.filename.replace("\\", "/")).strip() or "unnamed"
     ext = _works_ext(orig)
+    # 挡掉的类型单独给一句原因，不靠"不在白名单里"的隐式表达：
+    # 一是让上传者知道该改什么，二是将来扩充白名单时不会把 html/exe 误放出去。
+    if ext in WORKS_EXT_BLOCK:
+        why = ("浏览器会当成文档渲染，是存储型 XSS 载体"
+               if ext in ("html", "htm", "xhtml", "shtml", "svg", "svgz")
+               else "属于可直接执行的载荷格式")
+        return jsonify({"ok": False, "error": "不支持的文件类型 .%s：%s，本站不收。"
+                                                    "完整可收清单见上方说明。" % (ext, why)}), 400
     if ext not in WORKS_EXT_ALLOW:
-        return jsonify({"ok": False, "error": "不支持的文件类型 .%s。只收：%s" % (
-            ext or "?", "、".join(sorted(WORKS_EXT_ALLOW)))}), 400
+        return jsonify({"ok": False, "error": "不支持的文件类型 .%s。可收格式见页面上方说明；"
+                                              "若需要新增格式，请联系管理员。" % (ext or "?")}), 400
 
     title = (request.form.get("title") or "").strip()[:120] or orig[:120]
     desc = (request.form.get("desc") or "").strip()[:2000]
@@ -1384,7 +1429,9 @@ def api_works_upload():
     if written == 0:
         dest.unlink(missing_ok=True)
         return jsonify({"ok": False, "error": "文件是空的"}), 400
-    if ext == "zip":
+    # 凡是 zip 容器都做结构体检（压缩炸弹 / 越界路径 / 符号链接），不只 .zip：
+    # jar/war/apk/whl 与 docx/xlsx/pptx/epub 本质都是 zip，之前只查 .zip 是真实漏口。
+    if ext in WORKS_ZIP_LIKE:
         bad = _works_zip_check(dest)
         if bad:
             dest.unlink(missing_ok=True)

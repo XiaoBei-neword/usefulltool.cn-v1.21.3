@@ -56,8 +56,11 @@
       </div>
       <p class="wk-note">
         单文件上限 <b id="wk-max-mb">5</b> MB，每人累计 <b id="wk-quota-mb">50</b> MB。
-        接受格式：<code id="wk-exts">zip、tar、gz、pdf、md、txt、docx、xlsx、pptx、epub、png、jpg</code>。
-        压缩包在服务器上<b>永不解压</b>，只做结构体检（压缩炸弹、越界路径、符号链接会拒收）。
+        接受格式：<code id="wk-exts">加载中…</code>
+        <span class="wk-note-sub">（清单由服务端下发，此处只是展示）</span>。
+        不收 <code>html htm svg exe dll msi bat</code> 等——前三种浏览器会当文档渲染，是存储型 XSS 载体。
+        zip 容器类（<code>zip jar docx xlsx pptx epub apk</code> 等）在服务器上<b>永不解压</b>，
+        只做结构体检（压缩炸弹、越界路径、符号链接会拒收）。
       </p>
     </section>
 

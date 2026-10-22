@@ -7,8 +7,15 @@
   var $ = function (id) { return document.getElementById(id); };
   var list = $('wk-list'), fileInput = $('wk-input'), drop = $('wk-drop');
   var busy = false;
-  // 由 /api/works 的响应带回来，供上传前拦截用
-  var maxFile = 0, quotaLeft = null;
+  // 由 /api/works 的响应带回来，供上传前拦截与页面展示用
+  var maxFile = 0, quotaLeft = null, extAllow = [];
+
+  function extOf(name) {
+    var low = String(name || '').toLowerCase();
+    if (low.endsWith('.tar.gz')) return 'tar.gz';
+    var i = low.lastIndexOf('.');
+    return i < 0 ? '' : low.slice(i + 1);
+  }
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -52,9 +59,15 @@
     if (busy) return;
     var f = fileInput.files[0];
     if (!f) { showErr($('wk-upload-err'), '请先选择文件。'); return; }
-    // 前置拦截：超体积的文件根本没必要往外发。
+    // 前置拦截：格式与体积都在本地判掉，不发无用请求。
     // 服务端 Flask 有 12MB 的全局 MAX_CONTENT_LENGTH，会在 WSGI 层就把大请求掐断，
     // 浏览器只表现为"网络错误"、拿不到我们那句 5MB 提示——所以必须在客户端先说清楚。
+    var ext = extOf(f.name);
+    if (extAllow.length && extAllow.indexOf(ext) < 0) {
+      showErr($('wk-upload-err'), '不支持的文件类型 .' + (ext || '(无扩展名)')
+        + '，本站不收 html/htm/svg 与 exe/dll/msi 等可执行或可渲染格式。');
+      return;
+    }
     if (maxFile && f.size > maxFile) {
       showErr($('wk-upload-err'), '文件 ' + fmtSize(f.size) + ' 超过单文件上限 '
         + fmtSize(maxFile) + '，请压缩或拆分后再传。');
@@ -258,6 +271,8 @@
         var used = o.j.used_bytes || 0, quota = o.j.quota_bytes || 1;
         maxFile = o.j.max_file_bytes || 0;
         quotaLeft = Math.max(0, quota - used);
+        extAllow = Array.isArray(o.j.ext_allow) ? o.j.ext_allow : [];
+        if (extAllow.length) $('wk-exts').textContent = extAllow.join('、');
         $('wk-quota').textContent = '已用 ' + fmtSize(used) + ' / ' + fmtSize(quota);
         $('wk-max-mb').textContent = String(Math.round(maxFile / 1048576)) || '5';
         $('wk-quota-mb').textContent = String(Math.round(quota / 1048576)) || '50';

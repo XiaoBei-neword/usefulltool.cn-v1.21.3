@@ -215,9 +215,17 @@ python app.py
 
 登录用户之间互相上传/下载作品的区域（老板 2026-10-21 拍板：站内共享、单文件 5MB、每人 50MB）。
 
-- **上传**：`POST /api/works/upload`（multipart）。扩展名白名单
-  `zip tar gz tar.gz tgz pdf md txt docx xlsx pptx epub png jpg jpeg`；
-  **不收** `html/htm/svg/js/exe/sh/php`——前三种即使强制附件下载，被别处二次打开仍是执行面。
+- **上传格式**：`POST /api/works/upload`（multipart）。清单单一真源是 `app.py` 的 `WORKS_EXT_ALLOW`
+  （约 100 项：压缩包 / 文档 / 图片 / 源码 / 配置 / 程序包），随 `GET /api/works` 的 `ext_allow` 下发，
+  **页面与接口都不再各自硬编一份**（旧 `works.html` 就漏过 `tar.gz/tgz/jpeg`）。
+  需要新增格式时只改 `WORKS_EXT_ALLOW` 一处。
+  明确挡掉的只有两类，且各自给拒绝原因（`WORKS_EXT_BLOCK`）：
+  ① `html htm xhtml svg` —— 浏览器会当文档渲染，是存储型 XSS 正脸载体，即使强制附件下载、
+  用户存到本地双击仍在本地源里执行；② `exe dll msi com bat cmd hta` 等 —— 纯可执行载荷，对本站无交流价值。
+  其余源码/脚本（`py js ts sh php …`）在服务器上都是惰性字节（从不执行、从不解压、强制附件），
+  故 2026-10-22 起全部放行——挡它们换不来实质安全，只会削弱功能。
+  ⚠️ 扩展名长度上限是 12 字符：卡在 5 会让 `.properties`/`.editorconfig`/`.dockerfile`
+  写进白名单却永远匹配不上（静默收不了），`_works_ext` 与 `_WORKS_STORED_RE` 两处要一起改。
 - **存储**：文件落在 `uploads/`（已 gitignore、在 `static/` 与代码树**之外**，Flask 不会当静态文件直接吐出去）。
   磁盘名一律是 `<16位hex>.<ext>`，客户端给的文件名只进 `uploads/manifest.json` 存档、**绝不参与拼路径**；
   清单用与账号 store 同源的原子写 + 锁（0600），读坏了一律 503 而不静默清空。
@@ -226,7 +234,8 @@ python app.py
 - **删除**：`DELETE /api/works/<id>`，仅上传者本人。顺序刻意是「先删文件、再改清单」——
   反过来做时一旦 `unlink` 失败（文件被占用），清单已不含该条，blob 就变成永远没人引用的孤儿，
   而配额按清单统计，磁盘会被悄悄吃满；现在删不掉就整体报 500 让用户重试。
-- **压缩包在服务端永不解压**。`.zip` 只做「读中央目录」式结构体检并拒收：条目数 > 2000、
+- **压缩包在服务端永不解压**。凡是 zip 容器（`WORKS_ZIP_LIKE`：`zip jar war apk whl epub docx
+  xlsx pptx odt ods gem` 等）都做「读中央目录」式结构体检并拒收：条目数 > 2000、
   声明解压后 > 200MB、压缩比 > 200:1（压缩炸弹）、含 `../` 或绝对路径条目、含符号链接条目。
 - **AI 侵权初诊**：`POST /api/ai/diagnose`（挂 `/api/ai/` 前缀以继承限流与用量审计，联网搜索会额外吃
   token 故必须计入额度）。走 `AI_SEARCH_MODEL`（默认 `qwen-flash`，与解题用的多模态模型分开配），
@@ -337,7 +346,8 @@ python app.py
 | 51 | 打开 /prompt-optimizer，滚到页底点「升级方案」链接；或直接访问 `/prompt-optimizer/pricing`；未登录访问该地址 | 进入一个**刻意空着**的占位页：只有虚线空态插画 +「这一页还是空的」+ 返回优化器/回主页两个链接，无套餐、无价格、无支付入口；未登录访问 → 302 回登录页 |
 | 52 | 优化器历史对话记录超 10 天自动删除：在副本里把 `optimizer_history.json` 某用户的 `created_at` 改成 11 天前与 9 天前各若干条，打开面板（GET /api/optimizer/history）后复查文件；再把某条 `created_at` 改成 `"not-a-date"`；最后设 `OPT_HIST_KEEP_DAYS=0` 复跑 | 11 天前的消失、9 天前的留下，且**已落盘**（不是只在响应里过滤）；时间戳解析不了的脏条目**不被当成过期删掉**；`OPT_HIST_KEEP_DAYS=0` 时不按时间删、仍按 50 条截断；无可删内容时 GET 不重写文件（mtime 不变）；坏 JSON 仍 503 且不覆盖 |
 | 53 | 作品交流区：登录两个账号 A/B，A 传 `note.txt`（内容写成 `<!DOCTYPE html><script>…`）、标题填 `<img src=x onerror=…>`、简介填带引号尖括号的串；B 登录后查看列表并点下载 | 标题/简介**按纯文本显示**，页面上不出现 img/script 元素、`onerror` 不执行；B 能下载（站内共享）；响应头带 `Content-Disposition: attachment` 与 `X-Content-Type-Options: nosniff`，浏览器不会把 txt 当页面渲染；磁盘上是 `<16位hex>.txt`，看不到原始文件名 |
-| 54 | 作品交流区拒收面：分别试 `.html/.svg/.js/.exe/.php`、无扩展名、空文件、5MB+1 字节；上传含 `../escape.txt`、`/etc/passwd`、符号链接条目、60MB 全零的「压缩炸弹」的 zip；B 试图删 A 的作品；未登录直接访问 `/works` 与四个 `/api/works*`；把 `uploads/manifest.json` 改成坏 JSON | 上述扩展名/空文件/超限一律 400 且给出中文原因；四种畸形 zip 全部拒收（越界路径、符号链接、压缩炸弹分别点名）且**磁盘上找不到任何被解压出来的条目**；跨用户删除 403；未登录访问 401/302；坏清单 503 且**原始字节不被覆盖**；配额用满返回 507，且不影响其他用户 |
+| 54 | 作品交流区拒收面：分别试 `.html/.htm/.svg/.exe/.dll/.msi/.bat/.hta`、无扩展名、空文件、5MB+1 字节；上传含 `../escape.txt`、`/etc/passwd`、符号链接条目、60MB 全零的「压缩炸弹」包；B 试图删 A 的作品；未登录直接访问 `/works` 与四个 `/api/works*`；把 `uploads/manifest.json` 改成坏 JSON | 上述扩展名/空文件/超限一律 400 且给出中文原因（html 类点名"存储型 XSS"、exe 类点名"可执行载荷"）；四种畸形包全部拒收（越界路径、符号链接、压缩炸弹分别点名）且**磁盘上找不到任何被解压出来的条目**；跨用户删除 403；未登录访问 401/302；坏清单 503 且**原始字节不被覆盖**；配额用满返回 507，且不影响其他用户 |
+| 56 | 程序文件与 zip 家族覆盖面：上传 `.py .json .yaml .ipynb .java .ts .sql .sh .php .csv .properties .editorconfig .dockerfile` 与正常 `.jar/.docx`；再分别把 60MB 全零炸弹和 `../escape.txt` 塞进 `.jar/.docx/.xlsx/.pptx/.epub/.apk/.whl` 上传 | 前者全部 200（`.js/.sh/.php` 自 2026-10-22 起也收，服务端从不执行）；长扩展名（`properties/editorconfig/dockerfile`）必须**真能命中**而非静默拒收；每种 zip 家族后缀的炸弹与越界条目都被 400 拒掉并点名原因（此前只查 `.zip`，而 docx/xlsx/pptx/epub 早已在白名单里 = 真实漏口）；`GET /api/works` 的 `ext_allow` 与服务端集合完全一致且不含 `html` |
 | 55 | 作品删除的孤儿防护：A 上传后让 B 发起下载并**保持该响应不关闭**，A 立刻删除 | 删除返回 500「文件暂时无法删除（可能正被下载），请稍后重试」，清单条目**仍在**（不出现「清单已删、文件还在」的孤儿）；释放后重试删除成功且 blob 真从磁盘消失 |
 
 ## 已知限制
