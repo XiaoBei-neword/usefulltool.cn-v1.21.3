@@ -7,6 +7,8 @@
   var $ = function (id) { return document.getElementById(id); };
   var list = $('wk-list'), fileInput = $('wk-input'), drop = $('wk-drop');
   var busy = false;
+  // 由 /api/works 的响应带回来，供上传前拦截用
+  var maxFile = 0, quotaLeft = null;
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -50,6 +52,19 @@
     if (busy) return;
     var f = fileInput.files[0];
     if (!f) { showErr($('wk-upload-err'), '请先选择文件。'); return; }
+    // 前置拦截：超体积的文件根本没必要往外发。
+    // 服务端 Flask 有 12MB 的全局 MAX_CONTENT_LENGTH，会在 WSGI 层就把大请求掐断，
+    // 浏览器只表现为"网络错误"、拿不到我们那句 5MB 提示——所以必须在客户端先说清楚。
+    if (maxFile && f.size > maxFile) {
+      showErr($('wk-upload-err'), '文件 ' + fmtSize(f.size) + ' 超过单文件上限 '
+        + fmtSize(maxFile) + '，请压缩或拆分后再传。');
+      return;
+    }
+    if (quotaLeft != null && f.size > quotaLeft) {
+      showErr($('wk-upload-err'), '剩余空间只有 ' + fmtSize(quotaLeft)
+        + '，这个文件要 ' + fmtSize(f.size) + '。请先删除部分作品。');
+      return;
+    }
     busy = true;
     showErr($('wk-upload-err'), '');
     var bar = $('wk-progress-bar');
@@ -63,6 +78,7 @@
 
     var xhr = new XMLHttpRequest();
     xhr.open('POST', '/api/works/upload');
+    xhr.timeout = 300000;   // 5 分钟；轻量服务器上行带宽小，5MB 慢链路可能要走几分钟
     xhr.upload.onprogress = function (e) {
       if (e.lengthComputable) bar.style.width = Math.round(e.loaded / e.total * 100) + '%';
     };
@@ -80,9 +96,20 @@
         load();
       }
     };
+    // onerror 只在拿不到任何 HTTP 响应时触发，光说"网络中断"会把真实原因藏起来，
+    // 所以这里把已上传字节数和体积一起报出来，便于区分"链路断"和"被服务端掐掉"。
     xhr.onerror = function () {
       busy = false; $('wk-submit').disabled = false; $('wk-progress').hidden = true;
-      showErr($('wk-upload-err'), '网络中断，上传未完成。');
+      showErr($('wk-upload-err'), '上传中断：连接被切断，服务器没有返回任何响应'
+        + '（文件 ' + fmtSize(f.size) + '）。常见原因是体积超过服务端单次请求上限，'
+        + '或网络不稳定。请重试；若一直如此，把这个文件大小告诉我。');
+      load();
+    };
+    xhr.ontimeout = function () {
+      busy = false; $('wk-submit').disabled = false; $('wk-progress').hidden = true;
+      showErr($('wk-upload-err'), '上传超时（超过 5 分钟未完成）。'
+        + '服务器上行带宽有限，建议压缩后再传或换个网络重试。');
+      load();
     };
     xhr.send(fd);
   }
@@ -229,8 +256,10 @@
           return;
         }
         var used = o.j.used_bytes || 0, quota = o.j.quota_bytes || 1;
+        maxFile = o.j.max_file_bytes || 0;
+        quotaLeft = Math.max(0, quota - used);
         $('wk-quota').textContent = '已用 ' + fmtSize(used) + ' / ' + fmtSize(quota);
-        $('wk-max-mb').textContent = String(Math.round((o.j.max_file_bytes || 0) / 1048576)) || '5';
+        $('wk-max-mb').textContent = String(Math.round(maxFile / 1048576)) || '5';
         $('wk-quota-mb').textContent = String(Math.round(quota / 1048576)) || '50';
         if (!o.j.items.length) { list.appendChild(el('li', 'wk-empty', '还没有人上传作品，成为第一个吧')); return; }
         o.j.items.forEach(function (it) { list.appendChild(renderItem(it)); });
