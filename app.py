@@ -31,6 +31,7 @@ AI_CONFIG_PATH = BASE_DIR / "config" / "ai_config.json"
 AI_TUTOR_PROMPT_PATH = BASE_DIR / "config" / "ai_tutor_prompt.md"
 PROMPT_OPT_EXTRACT_PATH = BASE_DIR / "config" / "ai_prompt_optimizer_extract.md"
 PROMPT_OPT_REFINE_PATH = BASE_DIR / "config" / "ai_prompt_optimizer_refine.md"
+AI_MODELS_PATH = BASE_DIR / "config" / "ai_models.json"     # 模型清单（入库公开配置）
 PORTAL_PATH = BASE_DIR / "config" / "portal.json"
 OPT_HIST_PATH = BASE_DIR / "config" / "optimizer_history.json"   # 提示词优化器对话记录（私有，gitignore）
 
@@ -205,37 +206,77 @@ def _payload_too_large(_e):
 # ---------------------------------------------------------------------------
 
 _ai_calls = {}                 # username -> [时间戳]（窗口内）
-_ai_daily_users = {}           # username -> {"date","count"}（每用户当日）
+_ai_daily_users = {}           # username -> {"date","tiers":{tier:count}}（每用户当日，按模型档位分桶）
 _ai_daily_global = {"date": "", "count": 0}   # 全站当日兜底
 _ai_rate_lock = threading.Lock()
 
 
-def _ai_rate_check(username):
-    """滑动窗口限流 + 每用户日额度（AI_USER_DAILY_QUOTA，默认 20 次/用户/日）
-    + 全站兜底（AI_GLOBAL_DAILY_CAP，默认 400 次/日）；放行返回 None，拦截返回 (响应, 429)"""
+def _tier_bucket(rec, today, tiers):
+    """取/建该用户今日的按档计数；顺手把旧结构 {"date","count"} 迁移过来。
+
+    旧结构必须兼容读：否则刚部署完，所有人今天的已用量会被当成 0，
+    或者更糟——被当成某一档的用量而串档。"""
+    if not rec or rec.get("date") != today:
+        return {"date": today, "tiers": {t: 0 for t in tiers}}
+    if "tiers" not in rec:
+        # 旧结构：一个总数。归到 standard 档，宁可让老用户当日标准档少几次，
+        # 也不要把他们已用掉的量凭空抹掉。
+        old = int(rec.get("count", 0) or 0)
+        return {"date": today, "tiers": {**{t: 0 for t in tiers}, "standard": old}}
+    return rec
+
+
+def _ai_rate_check(username, tier="standard"):
+    """滑动窗口限流 + 每用户**按模型档位**的日额度 + 全站兜底；放行返回 None，拦截返回 (响应, 429)。
+
+    为什么要分档：Max 系列单价是现在的几十倍，而额度是按「调用次数」算的，
+    不分档的话切到 Max 就等于把共享 Key 的烧钱速度也乘几十倍。"""
     now = time.time()
     today = time.strftime("%Y-%m-%d")
+    _, tiers = _model_index()
+    tier = tier if tier in tiers else "standard"
+    limit = _tier_daily(tiers, tier)
+    label = _tier_label(tiers, tier)
     with _ai_rate_lock:
         ts = [t for t in _ai_calls.get(username, []) if now - t < AI_RATE_WINDOW]
         _ai_calls[username] = ts
         if len(ts) >= AI_RATE_LIMIT:
             wait = int(AI_RATE_WINDOW - (now - ts[0])) + 1
             return jsonify({"ok": False, "error": f"调用过于频繁，请 {wait} 秒后再试"}), 429
-        user = _ai_daily_users.get(username)
-        if not user or user["date"] != today:
-            user = {"date": today, "count": 0}
-            _ai_daily_users[username] = user
-        if user["count"] >= AI_USER_DAILY_QUOTA:
-            return jsonify({"ok": False, "error": "你今天的使用次数已用完，明天恢复"}), 429
+        rec = _tier_bucket(_ai_daily_users.get(username), today, tiers)
+        used = int(rec["tiers"].get(tier, 0))
+        _ai_daily_users[username] = rec
+        if used >= limit:
+            return jsonify({"ok": False,
+                            "error": f"你的「{label}」档今日 {limit} 次已用完，明天恢复；"
+                                     f"可在账户中心改用标准/经济档模型"}), 429
         if _ai_daily_global["date"] != today:
             _ai_daily_global["date"] = today
             _ai_daily_global["count"] = 0
         if _ai_daily_global["count"] >= AI_GLOBAL_DAILY_CAP:
             return jsonify({"ok": False, "error": "今日全站额度已用完"}), 429
         ts.append(now)
-        user["count"] += 1
+        rec["tiers"][tier] = used + 1
         _ai_daily_global["count"] += 1
     return None
+
+
+def _ai_usage_snapshot(username):
+    """该用户今日各档已用量 + 各档上限，给账户面板用（与拦截读同一份计数器，口径不漂移）。
+
+    返回**数组**而不是按档名索引的对象：Flask 序列化 JSON 时会按 key 排序，
+    对象形态到了前端就变成"经济、Max 系列、标准"这种查字典顺序，
+    而清单里 premium→standard→economy 是管理员刻意排的（贵的在前）。"""
+    today = time.strftime("%Y-%m-%d")
+    _, tiers = _model_index()
+    with _ai_rate_lock:
+        rec = _tier_bucket(_ai_daily_users.get(username), today, tiers)
+        used = dict(rec.get("tiers", {}))
+        global_used = _ai_daily_global["count"] if _ai_daily_global.get("date") == today else 0
+    return {"tiers": [{"key": t, "label": _tier_label(tiers, t),
+                       "daily": _tier_daily(tiers, t), "used": int(used.get(t, 0))}
+                      for t in tiers],
+            "global_used": global_used, "global_cap": AI_GLOBAL_DAILY_CAP}
 
 
 @app.before_request
@@ -889,6 +930,146 @@ def _ai_settings():
     }
 
 
+# 兜底清单：config/ai_models.json 缺失或损坏时用它，保证服务不会起不来。
+# vision=false 的模型绝不能进「拍照/视觉解题」槽——那会让头号功能静默失效。
+AI_MODEL_FALLBACK = [
+    {"id": "qwen3-vl-plus", "name": "千问3 VL Plus", "vision": True, "tier": "standard", "note": ""},
+    {"id": "qwen3.8-max", "name": "千问3.8 Max", "vision": True, "tier": "premium", "note": ""},
+    {"id": "qwen3.7-max", "name": "千问3.7 Max", "vision": False, "tier": "premium", "note": ""},
+    {"id": "qwen-flash", "name": "千问 Flash", "vision": False, "tier": "economy", "note": ""},
+]
+AI_TIER_DEFAULTS = {"premium": 5, "standard": 20, "economy": 40}
+AI_TIER_LABELS = {"premium": "Max 系列", "standard": "标准", "economy": "经济"}
+
+
+def _fallback_tiers():
+    return {t: {"label": AI_TIER_LABELS.get(t, t), "daily": d} for t, d in AI_TIER_DEFAULTS.items()}
+
+
+def _model_catalog():
+    """读模型清单；文件缺失/损坏/结构非法时退回内置兜底，绝不抛异常打断请求。
+
+    tiers 统一成 {档: {"label", "daily"}}，标签跟着清单走：前端不必硬编码中文档名，
+    管理员改叫法也不用改 JS。"""
+    try:
+        data = json.loads(AI_MODELS_PATH.read_text(encoding="utf-8"))
+        models = [m for m in data.get("models", [])
+                  if isinstance(m, dict) and isinstance(m.get("id"), str) and m["id"]]
+        if not models:
+            raise ValueError("models 为空")
+        tiers = {}
+        for key, ent in (data.get("tiers") or {}).items():
+            if not isinstance(ent, dict):
+                continue
+            try:
+                daily = int(ent.get("daily"))
+            except (TypeError, ValueError):
+                continue
+            if daily < 0:
+                continue
+            tiers[str(key)] = {"label": str(ent.get("label") or key), "daily": daily}
+        for tier, ent in _fallback_tiers().items():
+            tiers.setdefault(tier, ent)
+        return models, tiers
+    except (OSError, ValueError, AttributeError, TypeError):
+        app.logger.warning("ai_models.json 读取失败，退回内置兜底清单", exc_info=True)
+        return AI_MODEL_FALLBACK, _fallback_tiers()
+
+
+def _model_index():
+    """ID 索引 + 档位额度。AI_USER_DAILY_QUOTA 环境变量压过清单里的 standard 档，
+    部署时临时调额度不用重新打包。"""
+    models, tiers = _model_catalog()
+    env_daily = os.environ.get("AI_USER_DAILY_QUOTA")
+    if env_daily:
+        try:
+            tiers.setdefault("standard", {"label": AI_TIER_LABELS["standard"]})["daily"] = max(0, int(env_daily))
+        except ValueError:
+            app.logger.warning("AI_USER_DAILY_QUOTA 不是整数，忽略（%r）", env_daily)
+    return {m["id"]: m for m in models}, tiers
+
+
+def _catalog_entry(model_id):
+    """按 ID 取清单条目；不在清单内也返回一个可用的最小条目（按标准档计，不让配置笔误变成 500）。"""
+    index, _ = _model_index()
+    return index.get(model_id) or {"id": model_id, "name": model_id,
+                                   "vision": False, "tier": "standard", "note": ""}
+
+
+def _user_ai_prefs(username):
+    """该用户的模型选择 {"vision": id|None, "text": id|None}；没设过就是全 None（跟随服务器默认）。"""
+    try:
+        users = _load_users()
+    except UserStoreError:
+        return {"vision": None, "text": None}
+    for u in users:
+        if isinstance(u, dict) and u.get("username") == username:
+            pref = u.get("ai") or {}
+            return {"vision": pref.get("vision"), "text": pref.get("text")}
+    return {"vision": None, "text": None}
+
+
+def _set_user_ai_prefs(username, vision, text):
+    """写回模型选择。None 表示该槽跟随服务器默认；空字符串表示清除选择。"""
+    with _users_lock:
+        users = _load_users()
+        for u in users:
+            if isinstance(u, dict) and u.get("username") == username:
+                u["ai"] = {"vision": vision or None, "text": text or None}
+                _save_users(users)
+                return True
+        raise UserStoreError("账号不存在")
+
+
+def _resolve_model(username, kind, settings):
+    """按槽位取本次该用的模型。kind: "vision"（解题/带图）或 "text"（讲解/优化/诊断）。
+
+    优先级：用户选择 → 服务器默认（AI_MODEL / AI_SEARCH_MODEL）→ 代码兜底。
+    关键约束：用户选了一个不具备视觉能力的模型放到 vision 槽，这里**不接受**，
+    直接退回服务器默认——否则拍照解题会静默退化成读图失败，比报错更难查。"""
+    index, tiers = _model_index()
+    pref = _user_ai_prefs(username).get(kind)
+    if pref and pref in index:
+        cand = index[pref]
+        if kind != "vision" or cand.get("vision"):
+            return cand
+    default = settings["model"] if kind == "vision" else settings["searchModel"]
+    if default and default in index:
+        cand = index[default]
+        if kind != "vision" or cand.get("vision"):
+            return cand
+    # 服务器默认也不合用（比如被下线了）：从清单里挑一个满足槽位要求的
+    for m in index.values():
+        if kind != "vision" or m.get("vision"):
+            return m
+    return {"id": default, "name": default, "vision": kind != "text",
+            "tier": "standard", "note": "不在清单内，按标准档计"}
+
+
+def _tier_daily(tiers, tier):
+    ent = tiers.get(tier) or tiers.get("standard")
+    return int(ent["daily"]) if ent else AI_TIER_DEFAULTS["standard"]
+
+
+def _tier_label(tiers, tier):
+    ent = tiers.get(tier)
+    return str((ent or {}).get("label") or tier)
+
+
+def _model_options(username):
+    """给前端用的清单：标注每个模型可进哪个槽、属哪档、该档日额度多少。"""
+    index, tiers = _model_index()
+    pref = _user_ai_prefs(username)
+    return {
+        "models": [{"id": m["id"], "name": m.get("name") or m["id"],
+                    "vision": bool(m.get("vision")), "tier": m.get("tier", "standard"),
+                    "note": m.get("note", ""), "daily": _tier_daily(tiers, m.get("tier", "standard"))}
+                   for m in index.values()],
+        "tiers": tiers,
+        "selected": {"vision": pref.get("vision"), "text": pref.get("text")},
+    }
+
+
 def _chat_completion(base, api_key, payload, timeout):
     """调用 OpenAI 兼容 /chat/completions；成功返回 (content, None)，失败返回 (None, 响应元组)"""
     req = urllib.request.Request(
@@ -929,8 +1110,12 @@ def api_ai_solve():
             "error": "服务器未配置 AI API Key（config/ai_config.json 或环境变量 AI_API_KEY）",
         }), 500
     base = settings["baseUrl"]
-    model = settings["model"]
+    # 解题固定走「视觉槽」：即使这次只发了文字也用同一个模型，行为可预期，
+    # 不会出现"同一道题因为有没有贴图而换了个脑子"这种没法解释的差异。
+    picked = _resolve_model(session.get("user", "-"), "vision", settings)
+    model = picked["id"]
     g.ai_model = model
+    g.ai_tier = picked.get("tier", "standard")
 
     image = data.get("image") or ""
     text = (data.get("text") or "").strip()
@@ -945,7 +1130,7 @@ def api_ai_solve():
         return jsonify({"ok": False, "error": f"读取 System Prompt 失败：{e}"}), 500
 
     # 校验全通过后才计数：零模型调用的请求（空 body/无 Key/读 prompt 失败）不消耗配额
-    limited = _ai_rate_check(session.get("user", "-"))
+    limited = _ai_rate_check(session.get("user", "-"), g.ai_tier)
     if limited:
         return limited
 
@@ -1027,11 +1212,18 @@ def api_ai_tutor():
             "error": "服务器未配置 AI API Key（config/ai_config.json 或环境变量 AI_API_KEY）",
         }), 500
 
+    # 小讲堂带图提问时是多模态，必须走视觉槽；纯文字追问才走文本槽。
+    # 若把带图的请求发给无视觉能力的模型，DashScope 会直接报错或"看不见图"瞎答，
+    # 后者更糟——用户以为模型能力差，实际是路由错了。
+    kind = "vision" if image else "text"
+    picked = _resolve_model(session.get("user", "-"), kind, settings)
+
     # 校验全通过后才计数：零模型调用的请求（空 messages/无 Key/读 prompt 失败）不消耗配额
-    limited = _ai_rate_check(session.get("user", "-"))
+    limited = _ai_rate_check(session.get("user", "-"), picked.get("tier", "standard"))
     if limited:
         return limited
-    g.ai_model = settings["model"]
+    g.ai_model = picked["id"]
+    g.ai_tier = picked.get("tier", "standard")
 
     # 首条 user 消息若带图片，则按多模态格式构造（与 solve 路由一致的 dataURL 归一化）
     if image and not image.startswith("data:"):
@@ -1049,7 +1241,7 @@ def api_ai_tutor():
             api_messages.append(m)
 
     payload = {
-        "model": settings["model"],
+        "model": picked["id"],
         "temperature": 0.7,  # 对话教学比解题（0）更活泼
         "messages": api_messages,
     }
@@ -1082,13 +1274,15 @@ def api_ai_optimize_extract():
         prompt_tpl = PROMPT_OPT_EXTRACT_PATH.read_text(encoding="utf-8")
     except OSError as e:
         return jsonify({"ok": False, "error": f"读取 Step 1 System Prompt 失败：{e}"}), 500
+    picked = _resolve_model(session.get("user", "-"), "text", settings)
     # 校验全通过后才计数（Q-0 硬红线，与 solve/tutor 一致）
-    limited = _ai_rate_check(session.get("user", "-"))
+    limited = _ai_rate_check(session.get("user", "-"), picked.get("tier", "standard"))
     if limited:
         return limited
-    g.ai_model = settings["model"]
+    g.ai_model = picked["id"]
+    g.ai_tier = picked.get("tier", "standard")
     payload = {
-        "model": settings["model"],
+        "model": picked["id"],
         "temperature": 0,
         "messages": [
             {"role": "system", "content": prompt_tpl},
@@ -1144,13 +1338,15 @@ def api_ai_optimize_refine():
         prompt_tpl = PROMPT_OPT_REFINE_PATH.read_text(encoding="utf-8")
     except OSError as e:
         return jsonify({"ok": False, "error": f"读取 Step 2 System Prompt 失败：{e}"}), 500
-    limited = _ai_rate_check(session.get("user", "-"))
+    picked = _resolve_model(session.get("user", "-"), "text", settings)
+    limited = _ai_rate_check(session.get("user", "-"), picked.get("tier", "standard"))
     if limited:
         return limited
-    g.ai_model = settings["model"]
+    g.ai_model = picked["id"]
+    g.ai_tier = picked.get("tier", "standard")
     user_blob = "原始提示词：\n```\n" + prompt + "\n```\n\n用户澄清回答：\n" + json.dumps(cleaned, ensure_ascii=False, indent=2)
     payload = {
-        "model": settings["model"],
+        "model": picked["id"],
         "temperature": 0,
         "messages": [
             {"role": "system", "content": prompt_tpl},
@@ -1167,7 +1363,7 @@ def api_ai_optimize_refine():
             parsed = {"optimized_markdown": content.strip(), "notes": []}
         else:
             return jsonify({"ok": False, "error": "模型返回不是合法 JSON", "raw": (content or "")[:800]}), 502
-    hist_id = _opt_record(session.get("user", "-"), prompt, cleaned, parsed, settings["model"])
+    hist_id = _opt_record(session.get("user", "-"), prompt, cleaned, parsed, picked["id"])
     return jsonify({"ok": True, "data": parsed, "history_id": hist_id})
 
 
@@ -1548,10 +1744,17 @@ def api_ai_diagnose():
     except OSError as e:
         return jsonify({"ok": False, "error": f"读取诊断 System Prompt 失败：{e}"}), 500
 
-    limited = _ai_rate_check(session.get("user", "-"))   # 校验全通过才计数（Q-0 硬红线）
+    # 诊断带 enable_search，而并非所有模型都支持联网搜索：用户选了不支持的模型时，
+    # DashScope 会静默忽略该参数，模型就凭记忆编出一句「未检索到相似作品」——
+    # 这比报错更糟。所以这一路不参与用户自选，始终用服务器配置的 searchModel
+    # （由管理员保证它支持联网）。
+    picked = _catalog_entry(settings["searchModel"])
+
+    limited = _ai_rate_check(session.get("user", "-"), picked.get("tier", "standard"))   # 校验全通过才计数（Q-0 硬红线）
     if limited:
         return limited
-    g.ai_model = settings["searchModel"]
+    g.ai_model = picked["id"]
+    g.ai_tier = picked.get("tier", "standard")
 
     user_payload = "\n".join([
         "作品标题：" + rec["title"],
@@ -1560,7 +1763,7 @@ def api_ai_diagnose():
         "上传者粘贴的作品节选：" + (excerpt or "（无）"),
     ])
     payload = {
-        "model": settings["searchModel"],
+        "model": picked["id"],
         "temperature": 0,
         "messages": [
             {"role": "system", "content": prompt_tpl},
@@ -1665,17 +1868,14 @@ def _account_snapshot(username):
     「显示还剩 3 次、点下去说已用完」的自相矛盾。代价是服务重启后计数重新累计，
     这一点在界面上如实标注，不假装精确。"""
     now = time.time()
-    today = time.strftime("%Y-%m-%d")
     with _ai_rate_lock:
-        rec = _ai_daily_users.get(username)
-        used = rec["count"] if (rec and rec.get("date") == today) else 0
-        global_used = _ai_daily_global["count"] if _ai_daily_global.get("date") == today else 0
         ts = [t for t in _ai_calls.get(username, []) if now - t < AI_RATE_WINDOW]
     # 窗口内已打满时，给出还要等多久才能再发（与 _ai_rate_check 同一套算法，保证口径一致）
     cooldown = 0
     if len(ts) >= AI_RATE_LIMIT and ts:
         cooldown = max(0, int(AI_RATE_WINDOW - (now - ts[0])) + 1)
 
+    usage = _ai_usage_snapshot(username)
     reset_epoch, reset_in = _next_midnight_reset()
     settings = _ai_settings()
 
@@ -1702,9 +1902,7 @@ def _account_snapshot(username):
         "ok": True,
         "user": username,
         "quota": {
-            "used": used,
-            "total": AI_USER_DAILY_QUOTA,
-            "remaining": max(0, AI_USER_DAILY_QUOTA - used),
+            "tiers": usage["tiers"],
             "reset_in": reset_in,
             "reset_at": time.strftime("%Y-%m-%d %H:%M", time.localtime(reset_epoch)),
             "cooldown": cooldown,
@@ -1713,11 +1911,12 @@ def _account_snapshot(username):
             # 计数器是进程内的，重启即清零：界面上必须说明，否则用户以为数字是账本
             "volatile": True,
         },
-        "global": {"used": global_used, "cap": AI_GLOBAL_DAILY_CAP},
+        "global": {"used": usage["global_used"], "cap": usage["global_cap"]},
         "works": works,
         "history": hist,
         "model": {"chat": settings["model"], "search": settings["searchModel"],
                   "has_key": bool(settings["apiKey"])},
+        "model_options": _model_options(username),
         "tools": tools,
         "recent": _ai_usage_recent(username),
     }
@@ -1735,6 +1934,59 @@ def account():
 def api_account():
     """账户概览 JSON：悬停预览卡与 /account 页共用一份，避免两处算法漂移"""
     return jsonify(_account_snapshot(session.get("user", "-")))
+
+
+@app.route("/api/account/model", methods=["POST"])
+@login_required
+def api_account_model():
+    """保存该用户的模型选择（两个槽各选一个）。传空字符串＝该槽回到跟随服务器默认。
+
+    服务端逐条复核，不信前端：前端已经把不具备视觉能力的模型挡在「解题」槽外，
+    但直接 POST 就能绕过——而误选非视觉模型让解题静默失效，比报错难查得多。"""
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"ok": False, "error": "请求体需是 JSON 对象"}), 400
+    unknown = set(body) - {"vision", "text"}
+    if unknown:
+        return jsonify({"ok": False, "error": "不支持的字段：" + "、".join(sorted(unknown))}), 400
+    if not {"vision", "text"} & set(body):
+        return jsonify({"ok": False, "error": "请至少指定一个槽位（vision 或 text）"}), 400
+
+    username = session.get("user", "-")
+    pref = _user_ai_prefs(username)
+    index, _ = _model_index()
+    picked = {}
+    for kind in ("vision", "text"):
+        if kind not in body:
+            # 没提到的槽原样保留，且不复核旧值：管理员改过清单后旧 ID 可能已下线，
+            # 为用户没碰的槽报「模型不在清单内」既莫名其妙，也让人以为保存失败。
+            picked[kind] = pref.get(kind) or ""
+            continue
+        val = body.get(kind)
+        if val is None:
+            val = ""
+        if not isinstance(val, str):
+            return jsonify({"ok": False, "error": f"{kind} 需是模型 ID 字符串或空串"}), 400
+        val = val.strip()
+        if not val:
+            picked[kind] = ""
+            continue
+        mdl = index.get(val)
+        if mdl is None:
+            return jsonify({"ok": False, "error": f"模型「{val}」不在清单内，请重新选择"}), 400
+        if kind == "vision" and not mdl.get("vision"):
+            return jsonify({"ok": False,
+                            "error": f"「{mdl.get('name') or val}」不支持视觉理解，不能用于拍照/解题"}), 400
+        picked[kind] = val
+
+    try:
+        _set_user_ai_prefs(username, picked["vision"], picked["text"])
+    except (UserStoreError, OSError):
+        app.logger.warning("模型选择保存失败", exc_info=True)
+        return jsonify({"ok": False, "error": "保存失败，请稍后再试"}), 500
+    return jsonify({"ok": True, "selected": {"vision": picked["vision"] or None,
+                                             "text": picked["text"] or None},
+                    "model_options": _model_options(username)})
 
 
 def _ssl_context():

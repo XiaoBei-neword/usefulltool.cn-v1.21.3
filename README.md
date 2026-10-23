@@ -163,12 +163,33 @@ python app.py
   前端无需也不可填写 Key。后端 `/api/ai/solve`、`/api/ai/tutor` 用 Python 标准库 urllib
   代理调用，**零新增依赖**。模型偶发输出非法 JSON 时后端会自动追加纠正消息重试一次，
   并容忍代码块/尾逗号/前后杂散文字。
+- **模型清单与用户自选**：候选模型放在 `config/ai_models.json`（**入库公开配置**，随包发布），
+  每条 `id / name / vision / tier / note`。阿里云批量下线模型时（2026-10-10 一次下了 179 个）
+  **改这个文件就行，不用动代码**；文件缺失或写成坏 JSON 时退回代码里的 `AI_MODEL_FALLBACK`，
+  请求不会 500。清单每次调用都重读，所以改完即生效、不需要重启服务。
+  模型分**两个槽**：`vision`（拍照/视觉解题，固定走这个槽，即使本次只发文字）与
+  `text`（小讲堂纯文字追问、提示词优化两步）。每个用户在 `/account`「模型设置」里各选一个，
+  存进 `config/users.json` 的 `ai` 字段；不选就是「跟随服务器默认」（`AI_MODEL` / `AI_SEARCH_MODEL`）。
+  解析优先级：**用户选择 → 服务器默认 → 清单里第一个满足槽位要求的**
+  （`_resolve_model`）。硬约束：`vision=false` 的模型**永远进不了视觉槽**，即使用户手上有这个选项
+  （前端置灰、后端再复核一次并回 400）——否则拍照解题会静默退化成"看不见图瞎答"，比报错难查得多。
+  **侵权初诊不参与自选**：它依赖 `enable_search` 联网检索，而并非所有模型支持联网；换成不能联网的
+  模型不会报错，只会凭记忆编出一句「未检索到相似作品」，所以这一路固定用服务器配的 `AI_SEARCH_MODEL`。
+  探活工具：`deploy/probe_ai_models.py`（只发一句 ping、不打印 Key、只读不改配置），逐个确认清单里的
+  id 在当前 Key 上是否还存在。它只做纯文本探活，`vision=true` 能否真读图仍要用一次真实拍照解题确认。
 - **调用保护**：每用户滑动窗口限流（默认 60 秒 10 次，`AI_RATE_LIMIT` / `AI_RATE_WINDOW`
-  可调，超限返回 429 并提示剩余秒数）+ 每用户日额度（`AI_USER_DAILY_QUOTA`，默认 20 次/用户/日）
+  可调，超限返回 429 并提示剩余秒数）+ 每用户日额度**按模型档位分别计**
+  （档位与次数写在 `config/ai_models.json` 的 `tiers`：premium 5 / standard 20 / economy 40 次每人每日；
+  `AI_USER_DAILY_QUOTA` 环境变量仍可覆盖 standard 档，部署时临时调额度不用重新打包）
   + 全站当日兜底配额（`AI_GLOBAL_DAILY_CAP`，默认 400 次/日，旧名 `AI_DAILY_QUOTA` 兼容）；
   请求体上限 12MB（超限返回 413 JSON）；模型超时 `AI_SOLVE_TIMEOUT`（默认 90s）/
   `AI_TUTOR_TIMEOUT`（默认 60s）；每次调用追加一行用量审计到 `logs/ai_usage.log`
   （时间/用户/路由/模型/耗时/状态码，该目录已 gitignore，且绝不出现在接口响应里）。
+  为什么必须分档：Max 系列单价是现用模型的几十倍，而额度按「调用次数」算——不分档的话
+  切到 Max 等于把共享 Key 的烧钱速度也乘上几十倍。拦截与面板读同一份按档计数器
+  （`_ai_usage_snapshot`），不会出现「显示还剩 3 次、点下去说已用完」。
+  旧结构 `{date, count}` 的进程内计数**兼容读**：整份旧总数归到 standard 档，
+  宁可让老用户当日标准档少几次，也不把他们已用掉的量凭空抹掉或串到别的档。
 - **System Prompt**：`config/ai_system_prompt.md`（可直接编辑）。其中参数 schema 与
   `config/templates.json` 完全一致；槽位列表（A–Z）以占位符动态注入。AI 返回的 entries
   会先经 `/api/preset` 归一化校验再灌入融合栈，非法参数会显示后端中文错误而不会污染画布。
@@ -257,19 +278,30 @@ python app.py
   这三个**进程内**计数器，而不是去统计持久日志。因为真正拦请求的就是它们，面板若按日志算会出现
   「显示还剩 3 次、点下去说已用完」的自相矛盾。代价是服务重启后计数重新累计——
   接口带 `quota.volatile: true`，界面明写"额度按本地服务当日计数，重启后重新累计"，不假装是账本。
+  `quota.tiers` 是**按档一组、按清单顺序排好的数组**（每项 `key / label / daily / used`；刻意不用对象，
+  因为 Flask 序列化会按 key 排序，贵的档会被排到中间去）：页面渲染成一档一行、各条自己的进度条，
+  不再是一根混算的总条；悬停卡只给"各档余额合计 + 括号里列各档余额"，细账留在详情页。
 - **重置倒计时**：`_next_midnight_reset()` 锚点取「今天正午 + 86400 秒」再归到该日 0 点；
   直接给 0 点加 86400 在跨夏令时那天（23/25 小时）会跳错一天。
 - **最近使用记录**：从 `logs/ai_usage.log` **只读尾部 256KB**（`AI_USAGE_TAIL_BYTES`）——日志会一直长，
   开一次面板就全量扫盘迟早把自己扫死；seek 落点用 `readline()` 丢掉残行。逐行按当前用户名过滤，
-  别人的行在离开函数前就被丢弃，响应里也不带 `user` 字段。
+  别人的行在离开函数前就被丢弃，响应里也不带 `user` 字段。记录的是**本次真正调用的那个模型 id**，
+  所以换了模型后这里能直接看到走的到底是谁。
 - **数据单一真源**：`GET /api/account` 一份快照同时喂悬停卡与 `/account` 页，两处不各算一遍。
-- **模型设置只读**：模型与密钥由服务器 `config/ai_config.json` / 环境变量统一控制，
-  不对单用户开放修改，页面只展示当前生效值（对话模型、侵权诊断模型、密钥是否已配置）。
+  模型清单与档位额度也走同一份（`model_options`：清单 + `tiers` + 我的 `selected`），前端不硬编码中文档名。
+- **模型设置可改（本人）**：两个下拉——视觉槽与文本槽，各自可选清单里的模型或「跟随服务器默认」。
+  `POST /api/account/model` 服务端逐条复核（前端置灰挡不住直接 POST）：未知 id → 400；
+  `vision=false` 的模型放进视觉槽 → 400 并说明原因；只传一个槽时另一个槽原样保留、且不复核旧值
+  （管理员改过清单后旧 id 可能已下线，为用户没碰的槽报错莫名其妙）。清单里已消失的旧选择，
+  前端退回「跟随默认」并明说一句「已不在模型清单内」，不让它看起来还在生效。
+- **密钥仍不对用户开放**：Key、base、服务器默认模型只在 `config/ai_config.json` / 环境变量里，
+  页面只读展示（服务器默认解题模型、侵权诊断模型、密钥是否已配置）。
 - **与付款页的关系**：额度卡下方就是「升级方案」入口，指向当前的占位空页。
+  付费要卖的正是**档位**（Max 档 5 次/日这类），所以额度按档显示是付费页的前置。
 
 ## API
 
-- `GET /` 认证页（未登录登录页、已登录 302 至 /portal）；`GET /portal` 面板主页；`GET /solver` 模板选择；`GET /simulator` 模拟器；`GET /prompt-optimizer` 提示词优化器；`GET /prompt-optimizer/pricing` 升级方案（占位空页）；`GET /text-tools` 文本处理小工具；`GET /date-tools` 日期换算小工具；`GET /works` 作品交流区；`GET /account` 账户中心，`GET /api/account` 账户概览 JSON（悬停卡与账户页共用一份快照）。`POST /api/works/upload` 上传、`GET /api/works` 列表、`GET /api/works/<id>/download` 下载（附件）、`DELETE /api/works/<id>` 仅本人删、`POST /api/ai/diagnose` AI 联网侵权初诊。
+- `GET /` 认证页（未登录登录页、已登录 302 至 /portal）；`GET /portal` 面板主页；`GET /solver` 模板选择；`GET /simulator` 模拟器；`GET /prompt-optimizer` 提示词优化器；`GET /prompt-optimizer/pricing` 升级方案（占位空页）；`GET /text-tools` 文本处理小工具；`GET /date-tools` 日期换算小工具；`GET /works` 作品交流区；`GET /account` 账户中心，`GET /api/account` 账户概览 JSON（悬停卡与账户页共用一份快照，含按档额度 `quota.tiers` 与模型清单 `model_options`）、`POST /api/account/model` 保存本人两个槽的模型选择（`{"vision": id|"", "text": id|""}`，可只传一个槽；`""`＝回到跟随服务器默认）。`POST /api/works/upload` 上传、`GET /api/works` 列表、`GET /api/works/<id>/download` 下载（附件）、`DELETE /api/works/<id>` 仅本人删、`POST /api/ai/diagnose` AI 联网侵权初诊。
 - `GET /api/templates` 全部模板元数据 JSON。
 - `POST /api/preset`：`{"ids": [...], "params": {模板id: {参数}}, "slots": ["A", null, ...]?}` → 归一化后的运行配置，
   entries[] 每项回传规范化后的 slot；参数非法返回 400 + 中文错误信息。
@@ -350,7 +382,7 @@ python app.py
 | 32 | 查看真源目录与 `git status` | 目录仅 app.py / requirements.txt / README.md / config/ / static/ / templates/ / deploy/（+ .git/.gitignore），无 *.png 与 _task* 产物；工作区干净 |
 | 33 | 融合栈把动点名改为 `<img src=x onerror=alert(1)>` | 数据面板与两点关系行只显示该串文本，不创建 img 元素、不执行脚本（画布标签走 fillText 天然安全） |
 | 34 | 查看页面源码中静态资源 URL | 全部带 `?v=<build_tag>`（git 短 sha；无 git 的部署目录退化为 static 最新 mtime），代码更新后强刷不再命中旧缓存 |
-| 35 | 同一账号 60 秒内连续点 11 次「AI 解题」 | 前 10 次正常，第 11 次提示「调用过于频繁，请 N 秒后再试」；换账号立即可用（除非该用户本人日额度已用尽；本人日额度耗尽提示「你今天的使用次数已用完，明天恢复」，全站兜底耗尽提示「今日全站额度已用完」） |
+| 35 | 同一账号 60 秒内连续点 11 次「AI 解题」 | 前 10 次正常，第 11 次提示「调用过于频繁，请 N 秒后再试」；换账号立即可用（除非该用户本人该档日额度已用尽——额度**按模型档位分别计**，耗尽提示「你的「XX」档今日 N 次已用完，明天恢复；可在账户中心改用标准/经济档模型」，全站兜底耗尽提示「今日全站额度已用完」） |
 | 36 | 上传超过 12MB 的题目图（或抓包放大请求体） | 返回 413 JSON「请求体过大」而非 HTML 错误页；logs/ai_usage.log 逐次记录调用 |
 | 37 | 抓包 POST /api/preset：slots 传 ["S1"]；或 ids 传 60 个模板 | "S1" 被规范化为合法空槽（响应不含 S1）；60 个 id 返回 400「条目过多，最多支持 26 个动点槽位」；导出 4 条同槽 A 返回 400「槽位冲突」 |
 | 38 | 把 config/users.json 改成坏 JSON 后访问 /register 与 /login（在副本目录操作） | /register 返回 500「账号存储暂时不可用」且不新增账号；/login 跳回 /?error=store 并显示同样提示；20 线程并发注册 20 个不同账号后 users.json 完整可解析、config/ 下无 .tmp 残留（%TEMP% 副本验证，真源文件不受影响） |
@@ -371,8 +403,12 @@ python app.py
 | 53 | 作品交流区：登录两个账号 A/B，A 传 `note.txt`（内容写成 `<!DOCTYPE html><script>…`）、标题填 `<img src=x onerror=…>`、简介填带引号尖括号的串；B 登录后查看列表并点下载 | 标题/简介**按纯文本显示**，页面上不出现 img/script 元素、`onerror` 不执行；B 能下载（站内共享）；响应头带 `Content-Disposition: attachment` 与 `X-Content-Type-Options: nosniff`，浏览器不会把 txt 当页面渲染；磁盘上是 `<16位hex>.txt`，看不到原始文件名 |
 | 54 | 作品交流区拒收面：分别试 `.html/.htm/.svg/.exe/.dll/.msi/.bat/.hta`、无扩展名、空文件、5MB+1 字节；上传含 `../escape.txt`、`/etc/passwd`、符号链接条目、60MB 全零的「压缩炸弹」包；B 试图删 A 的作品；未登录直接访问 `/works` 与四个 `/api/works*`；把 `uploads/manifest.json` 改成坏 JSON | 上述扩展名/空文件/超限一律 400 且给出中文原因（html 类点名"存储型 XSS"、exe 类点名"可执行载荷"）；四种畸形包全部拒收（越界路径、符号链接、压缩炸弹分别点名）且**磁盘上找不到任何被解压出来的条目**；跨用户删除 403；未登录访问 401/302；坏清单 503 且**原始字节不被覆盖**；配额用满返回 507，且不影响其他用户 |
 | 56 | 程序文件与 zip 家族覆盖面：上传 `.py .json .yaml .ipynb .java .ts .sql .sh .php .csv .properties .editorconfig .dockerfile` 与正常 `.jar/.docx`；再分别把 60MB 全零炸弹和 `../escape.txt` 塞进 `.jar/.docx/.xlsx/.pptx/.epub/.apk/.whl` 上传 | 前者全部 200（`.js/.sh/.php` 自 2026-10-22 起也收，服务端从不执行）；长扩展名（`properties/editorconfig/dockerfile`）必须**真能命中**而非静默拒收；每种 zip 家族后缀的炸弹与越界条目都被 400 拒掉并点名原因（此前只查 `.zip`，而 docx/xlsx/pptx/epub 早已在白名单里 = 真实漏口）；`GET /api/works` 的 `ext_allow` 与服务端集合完全一致且不含 `html` |
-| 57 | 顶栏悬停预览：鼠标移到用户胶囊上；再用 Tab 键聚焦同一位置；触屏设备直接点它。把鼠标从胶囊移进卡片本身；最后把鼠标移到昼夜切换键上 | 悬停与键盘聚焦都出卡，卡内显示用户名、「剩余 / 总额度」、重置倒计时、作品数 / 优化记录数 / 可用工具数，以及「详细设置 →」链接（指向 `/account`）；鼠标移进卡片「不会闪关」；**移到昼夜键上不该弹卡**（锚点是胶囊 / `.who`，不是整个 `.logout-form`）；Esc 可关；卡片不压胶囊也不压昼夜键（实测留 8px / 10px 间隙）；卡内无任何注入元素（`img` / `script` / `iframe` 计数为 0） |
+| 57 | 顶栏悬停预览：鼠标移到用户胶囊上；再用 Tab 键聚焦同一位置；触屏设备直接点它。把鼠标从胶囊移进卡片本身；最后把鼠标移到昼夜切换键上 | 悬停与键盘聚焦都出卡，卡内显示用户名、「今日剩余 AI 调用」的**各档余额合计**（说明行按档列出各档剩余，如「Max 系列 4 · 标准 17 · 经济 40」）、重置倒计时、作品数 / 优化记录数 / 可用工具数，以及「详细设置 →」链接（指向 `/account`）；鼠标移进卡片「不会闪关」；**移到昼夜键上不该弹卡**（锚点是胶囊 / `.who`，不是整个 `.logout-form`）；Esc 可关；卡片不压胶囊也不压昼夜键（实测留 8px / 10px 间隙）；卡内无任何注入元素（`img` / `script` / `iframe` 计数为 0） |
 | 58 | 打开 `/account` 核对额度条、全站兜底、我的作品、最近使用记录、可用工具、模型设置六块；用 A/B 两个账号各调用几次 AI 后分别查看；把 `logs/ai_usage.log` 撑到超过 256KB 再看；再把 `uploads/manifest.json` 与 `config/optimizer_history.json` 分别改成坏 JSON | A 的使用记录里「只出现 A 的行」（B 与他人的路径 / 模型 / 状态码一律不带出，响应里也没有 `user` 字段）；面板的「已用 / 剩余」必须与真实拦截一致——连点超过 `AI_RATE_LIMIT` 次后卡片要给出冷却秒数，且 `/api/account` 的 `used` 与 `_ai_daily_users` 完全相同（不是从日志数出来的）；重置时间显示为下一个本地 0 点；日志超预算时仍能读到自己的近期条目且无残行乱码；两个存储各自损坏时接口仍 200，只在对应块标「暂不可读」，不整体 500；模型设置区只读、无输入框；「升级方案」跳到占位付款页 |
+| 59 | 模型自选：在 `/account`「模型设置」把「拍照/视觉解题」槽选成 `qwen3.8-max`、「讲解/优化」槽选成「千问3.7 Max」，保存后各调一次解题、纯文字追问、带图追问、提示词优化 | 保存回 200 并回显 `selected`；`logs/ai_usage.log` 里 solve 行是 `qwen3.8-max`、tutor 纯文字行是 `qwen3.7-max`、**tutor 带图那一行必须回到视觉槽的模型**（不能因为对话历史里没图就把带图请求发给无视觉模型）；优化器两步都走文本槽 |
+| 60 | 越权与串档：A 选好的模型不影响 B；抓包 POST `/api/account/model` 把 `vision=false` 的模型塞进 `vision` 槽；再试未知 id、空 body、非 JSON、多带一个字段 | B 仍走服务器默认；四种非法请求都 400 且中文说明原因（视觉槽那条要点名「不支持视觉理解」），且**拒绝写入不污染旧选择**（A 的 vision 槽仍是原值）；只传一个槽时另一个槽保持不动 |
+| 61 | 分档额度：把某账号的 Max 档打满（连续 6 次解题）后再调标准档/经济档工具；再看 `/account` 额度块 | 第 6 次 Max 返回 429 且提示点名「Max 系列」档与「明天恢复」，同时标准档、经济档仍可正常调用（三档各记各的）；额度块是**一档一行、各自的条**，`/api/account` 的 `quota.tiers[*].used` 与拦截器内部计数完全一致；悬停卡合计随之下降 |
+| 62 | 清单容错：在副本里把 `config/ai_models.json` 删掉 / 写成坏 JSON / 只留一个 `vision=false` 的模型，然后调解题 | 三种情况服务都不 500：前两种退回代码内 `AI_MODEL_FALLBACK`，最后一种视觉槽拿不到合格模型时也要给出一个 id 并让上游报错原样回传（不静默换成无视觉模型瞎答）；改回正常文件后**无需重启**即恢复（清单每次调用重读）；`deploy/probe_ai_models.py` 能把不可用的 id 标成 FAIL 并提示从清单删除 |
 | 55 | 作品删除的孤儿防护：A 上传后让 B 发起下载并**保持该响应不关闭**，A 立刻删除 | 删除返回 500「文件暂时无法删除（可能正被下载），请稍后重试」，清单条目**仍在**（不出现「清单已删、文件还在」的孤儿）；释放后重试删除成功且 blob 真从磁盘消失 |
 
 ## 已知限制

@@ -31,16 +31,15 @@
         <h2 class="acm-h">今日额度</h2>
         <button class="btn acm-refresh" type="button" id="acm-refresh">刷新</button>
       </div>
-      <div class="acm-bar"><div class="acm-bar-fill" id="acm-bar"></div></div>
+      <div class="acm-tiers" id="acm-tiers"><div class="acm-empty">加载中…</div></div>
       <div class="acm-kv">
-        <span>已用 <b id="acm-used">—</b> / <b id="acm-total">—</b> 次</span>
-        <span>剩余 <b id="acm-left">—</b> 次</span>
         <span>重置 <b id="acm-reset">—</b></span>
         <span>频控 <b id="acm-window">—</b></span>
       </div>
       <p class="acm-note" id="acm-global"></p>
       <p class="acm-note">
-        额度按<b>本地服务当日计数</b>，服务重启后重新累计，因此这个数字是"当前进程看到的"，不是历史账本。
+        额度<b>按模型档位分别计</b>：档位越贵，当日次数越少，用哪个档就扣哪个档。
+        计数在<b>本地服务当日</b>累加，服务重启后重新累计，所以这个数字是"当前进程看到的"，不是历史账本。
         需要更长的历史可看下方「使用记录」。
       </p>
       <div class="acm-head">
@@ -82,15 +81,32 @@
     <!-- 模型设置 -->
     <section class="acm-card glass-card">
       <div class="acm-head"><h2 class="acm-h">模型设置</h2></div>
+      <div class="acm-pick">
+        <label class="acm-field" for="acm-pick-vision">
+          <span class="acm-field-cap">拍照 / 视觉解题</span>
+          <select id="acm-pick-vision"></select>
+        </label>
+        <label class="acm-field" for="acm-pick-text">
+          <span class="acm-field-cap">讲解 / 提示词优化</span>
+          <select id="acm-pick-text"></select>
+        </label>
+        <button class="btn btn-primary" type="button" id="acm-save-model">保存</button>
+        <span class="acm-note" id="acm-pick-state"></span>
+      </div>
+      <p class="acm-note">
+        两个槽各管一摊：<b>解题槽只会用具备视觉理解的模型</b>，不支持图片的模型在这个下拉里是灰的。
+        选了更贵的档，当日次数也就更少（见上方额度）。「跟随服务器默认」表示不单独设，跟着管理员配的那个走。
+      </p>
       <div class="acm-kv">
-        <span>对话/解题模型 <b id="acm-model">—</b></span>
+        <span>服务器默认（解题） <b id="acm-model">—</b></span>
         <span>侵权诊断模型 <b id="acm-search-model">—</b></span>
         <span>服务端密钥 <b id="acm-key">—</b></span>
       </div>
       <p class="acm-note">
-        模型与密钥由服务器统一配置（<code>config/ai_config.json</code> 或环境变量
-        <code>AI_MODEL</code> / <code>AI_SEARCH_MODEL</code>），<b>不对单个用户开放修改</b>，
-        所以这里只读展示。要换模型请改服务器配置后重启服务。
+        侵权初诊<b>固定用服务器配的联网模型</b>，不参与上面的选择——它靠联网检索判断相似作品，
+        换成不能联网的模型会凭记忆编结论，那比报错更坑。模型清单真源是
+        <code>config/ai_models.json</code>，密钥在 <code>config/ai_config.json</code> 或环境变量
+        <code>AI_MODEL</code> / <code>AI_SEARCH_MODEL</code>，都只有改服务器配置才能动。
       </p>
     </section>
   </main>

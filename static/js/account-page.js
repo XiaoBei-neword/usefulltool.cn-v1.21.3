@@ -37,19 +37,99 @@
     '/api/ai/diagnose': '作品侵权初诊',
   };
 
+  function renderTiers(q) {
+    var box = $('acm-tiers');
+    box.textContent = '';
+    var tiers = q.tiers || [];
+    if (!tiers.length) {
+      box.appendChild(el('div', 'acm-empty', '暂无额度档位信息'));
+      return;
+    }
+    tiers.forEach(function (t) {
+      var daily = Number(t.daily) || 0, used = Number(t.used) || 0;
+      var full = daily > 0 && used >= daily;
+      var row = el('div', 'acm-tier' + (full ? ' is-full' : ''));
+      row.appendChild(el('span', 'acm-tier-name', (t.label || t.key) + ' 档'));
+      var bar = el('div', 'acm-bar');
+      var fill = el('div', 'acm-bar-fill' + (full ? ' is-full' : ''));
+      fill.style.width = (daily ? Math.min(100, used / daily * 100) : 0) + '%';
+      bar.appendChild(fill);
+      row.appendChild(bar);
+      row.appendChild(el('span', 'acm-tier-num', '已用 ' + used + ' / ' + daily + '，剩 ' + Math.max(0, daily - used)));
+      box.appendChild(row);
+    });
+  }
+
+  function tierLabel(opts, key) {
+    var t = (opts.tiers || {})[key];
+    return (t && t.label) || key || '标准';
+  }
+
+  function renderPickers(data) {
+    var opts = data.model_options || {};
+    var models = opts.models || [];
+    var sel = opts.selected || {};
+    // 选过但清单里已经找不到＝管理员把那个模型下线了。后端此时按服务器默认走，
+    // 前端也照实退回"跟随默认"，并把这件事说一句，不要让旧选择看起来还在生效。
+    var dropped = [];
+    ['vision', 'text'].forEach(function (kind) {
+      var id = sel[kind];
+      if (id && !models.some(function (m) { return m.id === id; })) {
+        dropped.push(id);
+        sel[kind] = '';
+      }
+    });
+
+    [['acm-pick-vision', 'vision'], ['acm-pick-text', 'text']].forEach(function (pair) {
+      var node = $(pair[0]);
+      node.textContent = '';
+      var dft = el('option', '', '跟随服务器默认');
+      dft.value = '';
+      node.appendChild(dft);
+      models.forEach(function (m) {
+        var o = el('option', '', m.name + '（' + tierLabel(opts, m.tier) + ' ' + m.daily + ' 次/日）'
+          + (pair[1] === 'vision' && !m.vision ? '　不支持图片' : ''));
+        o.value = m.id;
+        if (pair[1] === 'vision' && !m.vision) o.disabled = true;
+        if (sel[pair[1]] === m.id) o.selected = true;
+        node.appendChild(o);
+      });
+      if (sel[pair[1]] === '') dft.selected = true;
+    });
+
+    var state = $('acm-pick-state');
+    if (dropped.length) {
+      state.textContent = '上次选的「' + dropped.join('、') + '」已不在模型清单内，现已回到跟随服务器默认。';
+    }
+  }
+
+  function savePickers() {
+    var btn = $('acm-save-model'), state = $('acm-pick-state');
+    var body = { vision: $('acm-pick-vision').value, text: $('acm-pick-text').value };
+    btn.disabled = true;
+    state.textContent = '保存中…';
+    fetch('/api/account/model', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    })
+      .then(function (r) { return r.json().then(function (j) { return { code: r.status, j: j }; }); })
+      .then(function (o) {
+        btn.disabled = false;
+        if (o.j && o.j.ok) {
+          renderPickers({ model_options: o.j.model_options });
+          state.textContent = '已保存，下次调用就按新选择走。';
+        } else {
+          state.textContent = (o.j && o.j.error) || ('保存失败（HTTP ' + o.code + '）');
+        }
+      })
+      .catch(function () { btn.disabled = false; state.textContent = '保存失败：请求没发出去，请重试'; });
+  }
+
   function render(data) {
     var q = data.quota || {};
-    var total = q.total || 0;
-    var used = q.used || 0;
-    var pct = total ? Math.min(100, Math.round(used / total * 100)) : 0;
+    renderTiers(q);
 
-    var bar = $('acm-bar');
-    bar.style.width = pct + '%';
-    bar.classList.toggle('is-full', total > 0 && used >= total);
-
-    $('acm-used').textContent = used;
-    $('acm-total').textContent = total;
-    $('acm-left').textContent = (q.remaining != null ? q.remaining : '—');
     $('acm-reset').textContent = q.reset_at ? (fmtCountdown(q.reset_in || 0) + '（' + q.reset_at + '）') : '—';
     $('acm-window').textContent = q.window_limit
       ? (q.window_limit + ' 次 / ' + q.window + ' 秒' + (q.cooldown ? '，还需等 ' + q.cooldown + ' 秒' : ''))
@@ -113,6 +193,7 @@
     $('acm-model').textContent = m.chat || '—';
     $('acm-search-model').textContent = m.search || '—';
     $('acm-key').textContent = m.has_key ? '已配置' : '未配置（AI 功能不可用）';
+    renderPickers(data);
   }
 
   function load() {
@@ -131,5 +212,6 @@
   }
 
   $('acm-refresh').addEventListener('click', load);
+  $('acm-save-model').addEventListener('click', savePickers);
   load();
 })();

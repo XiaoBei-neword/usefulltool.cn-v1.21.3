@@ -50,10 +50,20 @@
     head.appendChild(el('span', 'ac-tag', '已登录'));
     card.appendChild(head);
 
+    // 额度是分档的，悬停卡不铺三行表：给一个"还能打几次"的合计，
+    // 再把各档余额写在说明行里。要看细账点详情页。
+    var tiers = q.tiers || [];
+    var left = 0, parts = [];
+    tiers.forEach(function (t) {
+      var rem = Math.max(0, (Number(t.daily) || 0) - (Number(t.used) || 0));
+      left += rem;
+      parts.push((t.label || t.key) + ' ' + rem);
+    });
+
     var row = el('div', 'ac-metric');
-    row.appendChild(el('b', 'ac-metric-num', (q.remaining != null ? q.remaining : '—')
-      + ' / ' + (q.total != null ? q.total : '—')));
-    row.appendChild(el('span', 'ac-metric-cap', '今日剩余 AI 调用'));
+    row.appendChild(el('b', 'ac-metric-num', tiers.length ? left : '—'));
+    row.appendChild(el('span', 'ac-metric-cap', '今日剩余 AI 调用'
+      + (parts.length ? '（' + parts.join(' · ') + '）' : '')));
     card.appendChild(row);
 
     card.appendChild(el('div', 'ac-sub', fmtCountdown(q.reset_in || 0)
