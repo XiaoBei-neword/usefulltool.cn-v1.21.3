@@ -244,9 +244,32 @@ python app.py
   **能力边界**：因为不解压，模型只能看到「标题 + 简介 + 上传者粘贴的节选」，看不到包内文件；
   所以结论定位成**线索**而非侵权认定，界面也这么标注。诊断结果落进清单，别人不必重复跑。
 
+### 账户中心（/account）与顶栏悬停预览
+
+老板 2026-10-23 直令：昼夜键与用户标识分开，并加"悬停看概要、点开看详情"。
+
+- **悬停预览卡**（`account.js`，7 个内页共用）：锚点是**用户胶囊本身**
+  （portal 页 `.user-chip`、其余内页 `.logout-form .who`）。刻意**不锚 `.logout-form` 整簇**——
+  主题切换按钮现在也在那一簇里，锚整簇会变成"鼠标碰一下昼夜键就弹账户卡"。
+  悬停与键盘 focus 都出卡，触屏点锚点直接进 `/account`（触屏没有可靠 hover），Esc 关闭；
+  卡片自身参与 hover 区域，鼠标从锚点移进卡片不会闪关。
+- **额度口径刻意读"拦截器自己看到的数"**：读 `_ai_daily_users` / `_ai_daily_global` / `_ai_calls`
+  这三个**进程内**计数器，而不是去统计持久日志。因为真正拦请求的就是它们，面板若按日志算会出现
+  「显示还剩 3 次、点下去说已用完」的自相矛盾。代价是服务重启后计数重新累计——
+  接口带 `quota.volatile: true`，界面明写"额度按本地服务当日计数，重启后重新累计"，不假装是账本。
+- **重置倒计时**：`_next_midnight_reset()` 锚点取「今天正午 + 86400 秒」再归到该日 0 点；
+  直接给 0 点加 86400 在跨夏令时那天（23/25 小时）会跳错一天。
+- **最近使用记录**：从 `logs/ai_usage.log` **只读尾部 256KB**（`AI_USAGE_TAIL_BYTES`）——日志会一直长，
+  开一次面板就全量扫盘迟早把自己扫死；seek 落点用 `readline()` 丢掉残行。逐行按当前用户名过滤，
+  别人的行在离开函数前就被丢弃，响应里也不带 `user` 字段。
+- **数据单一真源**：`GET /api/account` 一份快照同时喂悬停卡与 `/account` 页，两处不各算一遍。
+- **模型设置只读**：模型与密钥由服务器 `config/ai_config.json` / 环境变量统一控制，
+  不对单用户开放修改，页面只展示当前生效值（对话模型、侵权诊断模型、密钥是否已配置）。
+- **与付款页的关系**：额度卡下方就是「升级方案」入口，指向当前的占位空页。
+
 ## API
 
-- `GET /` 认证页（未登录登录页、已登录 302 至 /portal）；`GET /portal` 面板主页；`GET /solver` 模板选择；`GET /simulator` 模拟器；`GET /prompt-optimizer` 提示词优化器；`GET /prompt-optimizer/pricing` 升级方案（占位空页）；`GET /text-tools` 文本处理小工具；`GET /date-tools` 日期换算小工具；`GET /works` 作品交流区。`POST /api/works/upload` 上传、`GET /api/works` 列表、`GET /api/works/<id>/download` 下载（附件）、`DELETE /api/works/<id>` 仅本人删、`POST /api/ai/diagnose` AI 联网侵权初诊。
+- `GET /` 认证页（未登录登录页、已登录 302 至 /portal）；`GET /portal` 面板主页；`GET /solver` 模板选择；`GET /simulator` 模拟器；`GET /prompt-optimizer` 提示词优化器；`GET /prompt-optimizer/pricing` 升级方案（占位空页）；`GET /text-tools` 文本处理小工具；`GET /date-tools` 日期换算小工具；`GET /works` 作品交流区；`GET /account` 账户中心，`GET /api/account` 账户概览 JSON（悬停卡与账户页共用一份快照）。`POST /api/works/upload` 上传、`GET /api/works` 列表、`GET /api/works/<id>/download` 下载（附件）、`DELETE /api/works/<id>` 仅本人删、`POST /api/ai/diagnose` AI 联网侵权初诊。
 - `GET /api/templates` 全部模板元数据 JSON。
 - `POST /api/preset`：`{"ids": [...], "params": {模板id: {参数}}, "slots": ["A", null, ...]?}` → 归一化后的运行配置，
   entries[] 每项回传规范化后的 slot；参数非法返回 400 + 中文错误信息。
@@ -348,6 +371,8 @@ python app.py
 | 53 | 作品交流区：登录两个账号 A/B，A 传 `note.txt`（内容写成 `<!DOCTYPE html><script>…`）、标题填 `<img src=x onerror=…>`、简介填带引号尖括号的串；B 登录后查看列表并点下载 | 标题/简介**按纯文本显示**，页面上不出现 img/script 元素、`onerror` 不执行；B 能下载（站内共享）；响应头带 `Content-Disposition: attachment` 与 `X-Content-Type-Options: nosniff`，浏览器不会把 txt 当页面渲染；磁盘上是 `<16位hex>.txt`，看不到原始文件名 |
 | 54 | 作品交流区拒收面：分别试 `.html/.htm/.svg/.exe/.dll/.msi/.bat/.hta`、无扩展名、空文件、5MB+1 字节；上传含 `../escape.txt`、`/etc/passwd`、符号链接条目、60MB 全零的「压缩炸弹」包；B 试图删 A 的作品；未登录直接访问 `/works` 与四个 `/api/works*`；把 `uploads/manifest.json` 改成坏 JSON | 上述扩展名/空文件/超限一律 400 且给出中文原因（html 类点名"存储型 XSS"、exe 类点名"可执行载荷"）；四种畸形包全部拒收（越界路径、符号链接、压缩炸弹分别点名）且**磁盘上找不到任何被解压出来的条目**；跨用户删除 403；未登录访问 401/302；坏清单 503 且**原始字节不被覆盖**；配额用满返回 507，且不影响其他用户 |
 | 56 | 程序文件与 zip 家族覆盖面：上传 `.py .json .yaml .ipynb .java .ts .sql .sh .php .csv .properties .editorconfig .dockerfile` 与正常 `.jar/.docx`；再分别把 60MB 全零炸弹和 `../escape.txt` 塞进 `.jar/.docx/.xlsx/.pptx/.epub/.apk/.whl` 上传 | 前者全部 200（`.js/.sh/.php` 自 2026-10-22 起也收，服务端从不执行）；长扩展名（`properties/editorconfig/dockerfile`）必须**真能命中**而非静默拒收；每种 zip 家族后缀的炸弹与越界条目都被 400 拒掉并点名原因（此前只查 `.zip`，而 docx/xlsx/pptx/epub 早已在白名单里 = 真实漏口）；`GET /api/works` 的 `ext_allow` 与服务端集合完全一致且不含 `html` |
+| 57 | 顶栏悬停预览：鼠标移到用户胶囊上；再用 Tab 键聚焦同一位置；触屏设备直接点它。把鼠标从胶囊移进卡片本身；最后把鼠标移到昼夜切换键上 | 悬停与键盘聚焦都出卡，卡内显示用户名、「剩余 / 总额度」、重置倒计时、作品数 / 优化记录数 / 可用工具数，以及「详细设置 →」链接（指向 `/account`）；鼠标移进卡片「不会闪关」；**移到昼夜键上不该弹卡**（锚点是胶囊 / `.who`，不是整个 `.logout-form`）；Esc 可关；卡片不压胶囊也不压昼夜键（实测留 8px / 10px 间隙）；卡内无任何注入元素（`img` / `script` / `iframe` 计数为 0） |
+| 58 | 打开 `/account` 核对额度条、全站兜底、我的作品、最近使用记录、可用工具、模型设置六块；用 A/B 两个账号各调用几次 AI 后分别查看；把 `logs/ai_usage.log` 撑到超过 256KB 再看；再把 `uploads/manifest.json` 与 `config/optimizer_history.json` 分别改成坏 JSON | A 的使用记录里「只出现 A 的行」（B 与他人的路径 / 模型 / 状态码一律不带出，响应里也没有 `user` 字段）；面板的「已用 / 剩余」必须与真实拦截一致——连点超过 `AI_RATE_LIMIT` 次后卡片要给出冷却秒数，且 `/api/account` 的 `used` 与 `_ai_daily_users` 完全相同（不是从日志数出来的）；重置时间显示为下一个本地 0 点；日志超预算时仍能读到自己的近期条目且无残行乱码；两个存储各自损坏时接口仍 200，只在对应块标「暂不可读」，不整体 500；模型设置区只读、无输入框；「升级方案」跳到占位付款页 |
 | 55 | 作品删除的孤儿防护：A 上传后让 B 发起下载并**保持该响应不关闭**，A 立刻删除 | 删除返回 500「文件暂时无法删除（可能正被下载），请稍后重试」，清单条目**仍在**（不出现「清单已删、文件还在」的孤儿）；释放后重试删除成功且 blob 真从磁盘消失 |
 
 ## 已知限制

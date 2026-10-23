@@ -1,0 +1,112 @@
+/* static/css/account.css — 顶栏账户悬停卡 + /account 账户中心页 */
+
+/* ---------- 悬停预览卡 ---------- */
+.ac-anchor { cursor: pointer; }
+/* 让它看起来真能点：光有 cursor 不够，文字加下划线提示 */
+.ac-anchor:hover { text-decoration: underline; text-underline-offset: 3px; }
+#page-portal .user-chip.ac-anchor:hover,
+.ac-anchor:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-pill); }
+#page-portal .user-chip.ac-anchor:hover { text-decoration: none; }
+
+.ac-pop {
+  z-index: 1001;
+  width: 268px;
+  padding: var(--sp-4);
+  background: var(--panel); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+  display: flex; flex-direction: column; gap: var(--sp-2);
+  animation: ac-in .18s ease-out;
+}
+@keyframes ac-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+.ac-card-head { display: flex; align-items: center; gap: var(--sp-2); }
+.ac-name { font-size: var(--fs-md); font-weight: 600; word-break: break-all; }
+.ac-tag {
+  margin-left: auto; flex: none; font-size: var(--fs-xs);
+  padding: 1px 8px; border-radius: var(--radius-sm);
+  background: var(--success-wash); color: var(--success-ink); border: 1px solid var(--success);
+}
+
+.ac-metric { display: flex; flex-direction: column; gap: 2px; margin-top: var(--sp-1); }
+.ac-metric-num { font-size: var(--fs-2xl); font-weight: 600; color: var(--primary-ink); font-variant-numeric: tabular-nums; }
+.ac-metric-cap { font-size: var(--fs-xs); color: var(--muted); }
+.ac-sub { font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.ac-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); margin-top: var(--sp-1); }
+.ac-cell {
+  display: flex; flex-direction: column; gap: 2px; padding: var(--sp-2);
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-md);
+}
+.ac-cell b { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+.ac-cell span { font-size: 11px; color: var(--muted); }
+
+.ac-note { font-size: 11px; color: var(--faint); line-height: 1.6; }
+.ac-foot { display: flex; gap: var(--sp-2); margin-top: var(--sp-1); }
+.ac-deep { flex: 1; text-align: center; }
+.ac-empty { font-size: var(--fs-sm); color: var(--muted); }
+
+/* ---------- 账户中心页 ---------- */
+#page-account { min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
+.acm-main {
+  flex: 1; max-width: 1040px; width: 100%; margin: 0 auto;
+  padding: var(--sp-5) var(--sp-6);
+  display: flex; flex-direction: column; gap: var(--sp-4);
+}
+.acm-card { padding: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-3); }
+.acm-h { margin: 0; font-size: var(--fs-lg); font-weight: 600; letter-spacing: -.01em; }
+.acm-head { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+.acm-refresh { margin-left: auto; }
+.acm-err {
+  margin: 0; padding: 8px 12px; font-size: var(--fs-sm);
+  background: var(--err-bg); border: 1px solid var(--err); color: var(--err-ink);
+  border-radius: var(--radius-md);
+}
+
+/* 额度条 */
+.acm-bar { height: 8px; background: var(--skeleton-bg); border-radius: var(--radius-pill); overflow: hidden; }
+.acm-bar-fill { height: 100%; width: 0; background: var(--primary); border-radius: var(--radius-pill); transition: width .25s ease; }
+.acm-bar-fill.is-full { background: var(--err); }
+.acm-kv { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); font-size: var(--fs-sm); color: var(--muted); }
+.acm-kv b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* 通用列表 */
+.acm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.acm-row {
+  display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap;
+  padding: var(--sp-3); background: var(--surface-2);
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+  font-size: var(--fs-sm);
+}
+.acm-row-title { font-weight: 600; color: var(--text); word-break: break-word; }
+.acm-row-meta { margin-left: auto; font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.acm-empty { font-size: var(--fs-sm); color: var(--muted); text-align: center; padding: var(--sp-4) 0; }
+.acm-badge {
+  font-size: 11px; padding: 1px 8px; border-radius: var(--radius-sm);
+  background: var(--panel); border: 1px solid var(--border); color: var(--muted);
+}
+.acm-badge.is-off { background: var(--warn-bg); color: var(--warn-ink); border-color: var(--warn-border); }
+.acm-badge.is-ext { background: var(--primary-wash); color: var(--primary-ink); border-color: var(--primary-line); }
+
+/* 状态码着色：2xx 正常、429 被限、其余异常 */
+.acm-status { font-variant-numeric: tabular-nums; font-weight: 600; }
+.acm-status.is-ok { color: var(--success-ink); }
+.acm-status.is-limited { color: var(--warn-ink); }
+.acm-status.is-bad { color: var(--err-ink); }
+
+.acm-note { margin: 0; font-size: var(--fs-xs); color: var(--muted); line-height: 1.7; }
+.acm-note b { color: var(--text); }
+
+@media (max-width: 900px) {
+  .acm-main { padding: var(--sp-4); }
+  .acm-card { padding: var(--sp-4); }
+}
+@media (max-width: 560px) {
+  .acm-card { padding: var(--sp-3); }
+  .acm-row-meta { margin-left: 0; flex-basis: 100%; }
+  .ac-pop { width: min(268px, calc(100vw - 16px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-pop { animation: none; }
+  .acm-bar-fill { transition: none; }
+}

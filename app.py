@@ -1609,6 +1609,134 @@ def api_ai_diagnose():
     return jsonify({"ok": True, "diagnosis": diag})
 
 
+# ============================================================
+# 账户中心（/account）：额度 · 我的作品 · 使用记录 · 工具 · 模型设置
+# ============================================================
+
+# 只读用量日志尾部这么多字节：日志会一直长，开一次面板就全量扫盘迟早把自己扫死。
+AI_USAGE_TAIL_BYTES = 256 * 1024
+
+
+def _next_midnight_reset():
+    """下一个本地 0 点（额度重置点）的 epoch 与剩余秒数。
+    锚点取「今天正午」再加一天：直接给 0 点加 86400，在跨夏令时那天（23 或 25 小时）
+    会正好跳错一天。tm_isdst=-1 交给 mktime 自行判断该日的夏令时标志。"""
+    now = time.localtime()
+    anchor = time.mktime((now.tm_year, now.tm_mon, now.tm_mday, 12, 0, 0, 0, 0, -1))
+    nxt = time.localtime(anchor + 86400)
+    epoch = int(time.mktime((nxt.tm_year, nxt.tm_mon, nxt.tm_mday, 0, 0, 0, 0, 0, -1)))
+    return epoch, max(0, epoch - int(time.time()))
+
+
+def _ai_usage_recent(username, limit=12):
+    """用量日志尾部中「属于该用户」的最近若干条。
+    别人的行在离开函数前就被过滤掉，绝不带进接口响应。"""
+    try:
+        if not AI_USAGE_LOG.exists():
+            return []
+        size = AI_USAGE_LOG.stat().st_size
+        with AI_USAGE_LOG.open("rb") as f:
+            if size > AI_USAGE_TAIL_BYTES:
+                f.seek(size - AI_USAGE_TAIL_BYTES)
+                f.readline()          # 丢掉可能被 seek 切开的半行
+            raw = f.read().decode("utf-8", "replace")
+    except OSError:
+        app.logger.warning("AI 用量日志读取失败", exc_info=True)
+        return []
+    out = []
+    for line in reversed(raw.splitlines()):
+        parts = line.split("\t")
+        if len(parts) < 6 or parts[1] != username:
+            continue
+        out.append({
+            "at": parts[0], "endpoint": parts[2], "model": parts[3],
+            "elapsed": parts[4], "status": parts[5],
+        })
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _account_snapshot(username):
+    """当前用户的账户概览。
+
+    额度刻意读**进程内的实时计数器**（_ai_daily_users / _ai_daily_global / _ai_calls），
+    不去统计持久日志：真正拦请求的就是这几个数，面板若按日志算就会出现
+    「显示还剩 3 次、点下去说已用完」的自相矛盾。代价是服务重启后计数重新累计，
+    这一点在界面上如实标注，不假装精确。"""
+    now = time.time()
+    today = time.strftime("%Y-%m-%d")
+    with _ai_rate_lock:
+        rec = _ai_daily_users.get(username)
+        used = rec["count"] if (rec and rec.get("date") == today) else 0
+        global_used = _ai_daily_global["count"] if _ai_daily_global.get("date") == today else 0
+        ts = [t for t in _ai_calls.get(username, []) if now - t < AI_RATE_WINDOW]
+    # 窗口内已打满时，给出还要等多久才能再发（与 _ai_rate_check 同一套算法，保证口径一致）
+    cooldown = 0
+    if len(ts) >= AI_RATE_LIMIT and ts:
+        cooldown = max(0, int(AI_RATE_WINDOW - (now - ts[0])) + 1)
+
+    reset_epoch, reset_in = _next_midnight_reset()
+    settings = _ai_settings()
+
+    works = {"count": 0, "bytes": 0, "quota_bytes": WORKS_QUOTA_BYTES, "store_ok": True}
+    try:
+        man = _works_load()
+        mine = [r for r in man.values() if isinstance(r, dict) and r.get("owner") == username]
+        works.update({"count": len(mine), "bytes": sum(r.get("size", 0) for r in mine)})
+    except WorksStoreError:
+        works["store_ok"] = False
+
+    hist = {"count": 0, "keep_days": OPT_HIST_KEEP_DAYS, "keep_max": OPT_HIST_KEEP, "store_ok": True}
+    try:
+        hist["count"] = len(_load_opt_history().get(username, []))
+    except (ValueError, OSError):
+        hist["store_ok"] = False
+
+    cards = load_portal_cards()
+    tools = [{"name": c.get("name", ""), "path": c.get("path", ""),
+              "enabled": bool(c.get("enabled")), "external": str(c.get("path", "")).startswith("http")}
+             for c in cards if isinstance(c, dict)]
+
+    return {
+        "ok": True,
+        "user": username,
+        "quota": {
+            "used": used,
+            "total": AI_USER_DAILY_QUOTA,
+            "remaining": max(0, AI_USER_DAILY_QUOTA - used),
+            "reset_in": reset_in,
+            "reset_at": time.strftime("%Y-%m-%d %H:%M", time.localtime(reset_epoch)),
+            "cooldown": cooldown,
+            "window": AI_RATE_WINDOW,
+            "window_limit": AI_RATE_LIMIT,
+            # 计数器是进程内的，重启即清零：界面上必须说明，否则用户以为数字是账本
+            "volatile": True,
+        },
+        "global": {"used": global_used, "cap": AI_GLOBAL_DAILY_CAP},
+        "works": works,
+        "history": hist,
+        "model": {"chat": settings["model"], "search": settings["searchModel"],
+                  "has_key": bool(settings["apiKey"])},
+        "tools": tools,
+        "recent": _ai_usage_recent(username),
+    }
+
+
+@app.route("/account")
+@login_required
+def account():
+    """账户中心主页（额度 / 作品 / 使用记录 / 工具 / 模型设置）"""
+    return render_template("account.html", user=session.get("user"))
+
+
+@app.route("/api/account")
+@login_required
+def api_account():
+    """账户概览 JSON：悬停预览卡与 /account 页共用一份，避免两处算法漂移"""
+    return jsonify(_account_snapshot(session.get("user", "-")))
+
+
 def _ssl_context():
     """自签 HTTPS 开关：环境变量 SSL_CERT + SSL_KEY 均指向存在的文件时返回 (cert, key)，
     否则 None（继续纯 HTTP）。用 Flask 自带 ssl_context，零新增依赖。缺文件只记日志不崩，

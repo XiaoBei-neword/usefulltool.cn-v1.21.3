@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<!-- templates/account.html — 账户中心：额度 · 我的作品 · 使用记录 · 工具 · 模型设置。
+     数据全部来自 /api/account（与顶栏悬停卡同一份快照，避免两处口径漂移）。 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){try{var s=localStorage.getItem('sz_theme');var d=s?s===('dark'):!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+  <title>那些实用工具们 — 账户中心</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v=build_tag) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css', v=build_tag) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/account.css', v=build_tag) }}">
+</head>
+<body id="page-account">
+  <header class="site-header">
+    <a class="back-home" href="{{ url_for('portal') }}">← 主页</a>
+    <h1>账户中心</h1>
+    <p>额度、作品、使用记录、可用工具与模型设置</p>
+    <form class="logout-form" method="post" action="{{ url_for('logout') }}">
+      <span class="who">当前用户：{{ user }}</span>
+      <button class="btn" type="submit">退出登录</button>
+    </form>
+  </header>
+
+  <main class="acm-main">
+    <p class="acm-err" id="acm-err" role="alert" hidden></p>
+
+    <!-- 额度 -->
+    <section class="acm-card glass-card">
+      <div class="acm-head">
+        <h2 class="acm-h">今日额度</h2>
+        <button class="btn acm-refresh" type="button" id="acm-refresh">刷新</button>
+      </div>
+      <div class="acm-bar"><div class="acm-bar-fill" id="acm-bar"></div></div>
+      <div class="acm-kv">
+        <span>已用 <b id="acm-used">—</b> / <b id="acm-total">—</b> 次</span>
+        <span>剩余 <b id="acm-left">—</b> 次</span>
+        <span>重置 <b id="acm-reset">—</b></span>
+        <span>频控 <b id="acm-window">—</b></span>
+      </div>
+      <p class="acm-note" id="acm-global"></p>
+      <p class="acm-note">
+        额度按<b>本地服务当日计数</b>，服务重启后重新累计，因此这个数字是"当前进程看到的"，不是历史账本。
+        需要更长的历史可看下方「使用记录」。
+      </p>
+      <div class="acm-head">
+        <a class="btn btn-primary" href="{{ url_for('prompt_pricing') }}">升级方案</a>
+        <span class="acm-note">付费与更高额度目前尚未上架，页面是占位。</span>
+      </div>
+    </section>
+
+    <!-- 我的作品 -->
+    <section class="acm-card glass-card">
+      <div class="acm-head">
+        <h2 class="acm-h">我的作品</h2>
+        <a class="btn acm-refresh" href="{{ url_for('works') }}">去作品交流区</a>
+      </div>
+      <div class="acm-kv">
+        <span>共 <b id="acm-works-n">—</b> 件</span>
+        <span>占用 <b id="acm-works-bytes">—</b></span>
+        <span>个人空间上限 <b id="acm-works-quota">—</b></span>
+      </div>
+      <p class="acm-note">上传的文件在服务器上永不解压；单文件与个人空间上限见作品页说明。</p>
+    </section>
+
+    <!-- 使用记录 -->
+    <section class="acm-card glass-card">
+      <div class="acm-head">
+        <h2 class="acm-h">最近使用记录</h2>
+        <span class="acm-note" id="acm-hist-n"></span>
+      </div>
+      <ul class="acm-list" id="acm-recent"><li class="acm-empty">加载中…</li></ul>
+      <p class="acm-note">只列出<b>你自己</b>的调用；含接口、模型、耗时与状态码。被频控拦下的会标成 429。</p>
+    </section>
+
+    <!-- 工具 -->
+    <section class="acm-card glass-card">
+      <div class="acm-head"><h2 class="acm-h">可用工具</h2></div>
+      <ul class="acm-list" id="acm-tools"><li class="acm-empty">加载中…</li></ul>
+    </section>
+
+    <!-- 模型设置 -->
+    <section class="acm-card glass-card">
+      <div class="acm-head"><h2 class="acm-h">模型设置</h2></div>
+      <div class="acm-kv">
+        <span>对话/解题模型 <b id="acm-model">—</b></span>
+        <span>侵权诊断模型 <b id="acm-search-model">—</b></span>
+        <span>服务端密钥 <b id="acm-key">—</b></span>
+      </div>
+      <p class="acm-note">
+        模型与密钥由服务器统一配置（<code>config/ai_config.json</code> 或环境变量
+        <code>AI_MODEL</code> / <code>AI_SEARCH_MODEL</code>），<b>不对单个用户开放修改</b>，
+        所以这里只读展示。要换模型请改服务器配置后重启服务。
+      </p>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/theme.js', v=build_tag) }}"></script>
+  <script src="{{ url_for('static', filename='js/account.js', v=build_tag) }}"></script>
+  <script src="{{ url_for('static', filename='js/account-page.js', v=build_tag) }}"></script>
+</body>
+</html>
