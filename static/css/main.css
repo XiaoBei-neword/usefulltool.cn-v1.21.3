@@ -544,10 +544,20 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
 .sz-theme-icon-wrap.is-dark .sz-theme-icon { transform: rotate(360deg); }
 .sz-theme-label { min-width: 26px; text-align: center; }
 
-/* 并进页头右侧那一簇时不再 fixed 悬浮，改由 flex 排间距（theme.js 决定加不加这个类） */
+/* 并进页头右侧那一簇时不再 fixed 悬浮，改由 flex 排间距（theme.js 决定加不加这个类）。
+   光靠簇的 gap:10px 会和「退出登录」粘成一颗控件，所以再让出 10px 并画一条发丝分隔线：
+   昼夜键和用户标识是两件事，视觉上也得是两件。 */
 .sz-theme-toggle.is-inline {
-  position: static; flex: none;
+  position: relative; flex: none;
   align-self: center;
+  margin-left: 10px;
+  /* 基规则的 top/right 是给 fixed 悬浮档用的：改成 relative 后它们不会自动失效，
+     right:14px 会把按钮往左推 14px，间距就被吃掉（实测过），这里显式归零。 */
+  top: auto; right: auto; left: auto; z-index: auto;
+}
+.sz-theme-toggle.is-inline::before {
+  content: ''; position: absolute; left: -11px; top: 50%; transform: translateY(-50%);
+  width: 1px; height: 20px; background: var(--border-strong); opacity: .55;
 }
 /* 退到簇内后不再需要盖住页面，去掉悬浮层的 z-index 依赖 */
 .sz-theme-toggle.is-inline:hover { transform: translateY(-1px) scale(1.04); }
