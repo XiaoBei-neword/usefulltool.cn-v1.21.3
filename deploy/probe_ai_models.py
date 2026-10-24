@@ -52,7 +52,10 @@ def read_catalog():
 
 
 def probe(base, key, model_id):
-    """发一次最小请求；返回 (可用?, 一行说明)。"""
+    """发一次最小请求；返回 (可用?, 一行说明, 失败类别)。
+
+    失败类别只用于最后一句总结：不同原因的处置完全相反——
+    额度挡住的不该删（删了就等于永久放弃这两个模型），ID 下线的才必须删。"""
     payload = {
         "model": model_id,
         "max_tokens": 1,
@@ -70,7 +73,7 @@ def probe(base, key, model_id):
         with urllib.request.urlopen(req, timeout=60) as resp:
             body = json.loads(resp.read().decode("utf-8", "replace"))
         got = body.get("model") or model_id
-        return True, "HTTP 200  回包 model=%s" % got
+        return True, "HTTP 200  回包 model=%s" % got, "ok"
     except urllib.error.HTTPError as e:
         full = e.read().decode("utf-8", "replace")
         # code 要从**未截断**的原文里解析：错误体常带 request id，300 字正好切断 JSON，
@@ -80,19 +83,25 @@ def probe(base, key, model_id):
             code = (err.get("error") or {}).get("code") or err.get("code") or ""
         except ValueError:
             code = ""
-        note = ""
         if "FreeTierOnly" in full or "AllocationQuota" in full:
+            kind = "quota"
             note = ("  ← 模型 ID 是在的：账号开着「仅使用免费额度」且这个模型的免费额度已用尽。"
                     "控制台关掉该模式或充值后即可用，不是 Key 的问题，不用从清单里删")
         elif code == "model_not_found" or e.code == 404:
+            kind = "gone"
             note = "  ← 这个 ID 在当前 Key 上不存在，建议从清单里删掉或改名"
         elif e.code in (401, 403):
+            kind = "auth"
             note = "  ← 鉴权失败或该模型不在这把 Key 的开通范围，检查 Key"
         elif "vision" in full.lower() or "image" in full.lower():
+            kind = "other"
             note = "  ← 像是能力不匹配（vision 标错？）"
-        return False, "HTTP %s  code=%s  %s%s" % (e.code, code or "-", full[:300].replace("\n", " "), note)
+        else:
+            kind = "other"
+            note = ""
+        return False, "HTTP %s  code=%s  %s%s" % (e.code, code or "-", full[:300].replace("\n", " "), note), kind
     except Exception as e:  # 网络/超时/DNS，不让一个模型把整个探测打断
-        return False, "探测异常：%s: %s" % (type(e).__name__, e)
+        return False, "探测异常：%s: %s" % (type(e).__name__, e), "net"
 
 
 def main():
@@ -131,18 +140,25 @@ def main():
     print("探测 %d 个模型  base=%s" % (len(models), base))
     print("-" * 78)
     ok, bad = 0, 0
+    kinds = {}
     for m in models:
         mid = m.get("id") or ""
         if not mid:
             continue
-        usable, line = probe(base, key, mid)
+        usable, line, kind = probe(base, key, mid)
         tag = "视觉" if m.get("vision") else "文本"
         ok, bad = ok + (1 if usable else 0), bad + (0 if usable else 1)
+        if not usable:
+            kinds[kind] = kinds.get(kind, 0) + 1
         print("%-4s [%s/%s档] %-28s %s" % ("OK" if usable else "FAIL", tag, m.get("tier", "?"), mid, line))
     print("-" * 78)
     print("可用 %d，不可用 %d" % (ok, bad))
-    if bad:
-        print("提示：把不可用的那条从 config/ai_models.json 删掉即可（改完不用重启，清单每次请求都重读）。")
+    if kinds.get("gone") or kinds.get("auth") or kinds.get("other") or kinds.get("net"):
+        print("提示：ID 不存在/鉴权/异常那几类才需要从 config/ai_models.json 删掉或改名"
+              "（改完不用重启，清单每次请求都重读；要永久生效请改仓库里那份重新出包）。")
+    if kinds.get("quota"):
+        print("其中 %d 条只是被「仅使用免费额度」挡住：模型没下线、清单不用动，"
+              "开通付费或充值后再跑一遍就该全绿。" % kinds["quota"])
     print("注意：本脚本只做纯文本探活，不验证多模态。vision=true 是否真能读图，仍要用一次真实拍照解题确认。")
     return 0
 
