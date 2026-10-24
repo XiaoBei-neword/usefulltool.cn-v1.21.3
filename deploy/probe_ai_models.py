@@ -72,19 +72,25 @@ def probe(base, key, model_id):
         got = body.get("model") or model_id
         return True, "HTTP 200  回包 model=%s" % got
     except urllib.error.HTTPError as e:
-        raw = e.read().decode("utf-8", "replace")[:300]
+        full = e.read().decode("utf-8", "replace")
+        # code 要从**未截断**的原文里解析：错误体常带 request id，300 字正好切断 JSON，
+        # 之前因此把 code 报成 "-"，还顺着 403 误判成"鉴权失败"（实测踩过）。
         try:
-            code = json.loads(raw).get("error", {}).get("code") or json.loads(raw).get("code", "")
+            err = json.loads(full)
+            code = (err.get("error") or {}).get("code") or err.get("code") or ""
         except ValueError:
             code = ""
         note = ""
-        if code == "model_not_found" or e.code == 404:
+        if "FreeTierOnly" in full or "AllocationQuota" in full:
+            note = ("  ← 模型 ID 是在的：账号开着「仅使用免费额度」且这个模型的免费额度已用尽。"
+                    "控制台关掉该模式或充值后即可用，不是 Key 的问题，不用从清单里删")
+        elif code == "model_not_found" or e.code == 404:
             note = "  ← 这个 ID 在当前 Key 上不存在，建议从清单里删掉或改名"
         elif e.code in (401, 403):
-            note = "  ← 鉴权失败，检查 Key"
-        elif "vision" in raw.lower() or "image" in raw.lower():
+            note = "  ← 鉴权失败或该模型不在这把 Key 的开通范围，检查 Key"
+        elif "vision" in full.lower() or "image" in full.lower():
             note = "  ← 像是能力不匹配（vision 标错？）"
-        return False, "HTTP %s  code=%s  %s%s" % (e.code, code or "-", raw.replace("\n", " "), note)
+        return False, "HTTP %s  code=%s  %s%s" % (e.code, code or "-", full[:300].replace("\n", " "), note)
     except Exception as e:  # 网络/超时/DNS，不让一个模型把整个探测打断
         return False, "探测异常：%s: %s" % (type(e).__name__, e)
 
