@@ -1,0 +1,47 @@
+{
+  "_说明": "点数套餐定义（入库公开配置，随包发布）。1 点 ≈ 标准档一次调用 ≈ 0.0142 元，各模型扣几点写在 config/ai_models.json 的 points 字段里。改价格、改点数、上下架都改这份文件，不用动代码；接口每次请求重读。",
+  "_口径": "monthly_points=每月发放；daily_points=每日最多扣这么多点（防一人一天梭光）；rollover_cap=余额封顶（未用完的可滚存到上限）；price_yuan=售价（元/月）。免费档也走同一套，只是价格为 0、不可手动开通。",
+  "point_value_yuan": 0.0142,
+  "global_daily_points": 3000,
+  "default_plan": "free",
+  "plans": {
+    "free": {
+      "label": "免费",
+      "monthly_points": 120,
+      "daily_points": 60,
+      "rollover_cap": 240,
+      "price_yuan": 0,
+      "blurb": "注册即有，每月自动发放"
+    },
+    "pro": {
+      "label": "Pro",
+      "monthly_points": 1000,
+      "daily_points": 300,
+      "rollover_cap": 2000,
+      "price_yuan": 20,
+      "blurb": "约 1000 次标准档解题，或 160 次 Max 档"
+    },
+    "plus": {
+      "label": "进阶",
+      "monthly_points": 1500,
+      "daily_points": 450,
+      "rollover_cap": 3000,
+      "price_yuan": 30,
+      "blurb": "约 1500 次标准档解题，或 240 次 Max 档"
+    },
+    "ultra": {
+      "label": "旗舰",
+      "monthly_points": 2500,
+      "daily_points": 750,
+      "rollover_cap": 5000,
+      "price_yuan": 50,
+      "blurb": "约 2500 次标准档解题，或 410 次 Max 档"
+    }
+  },
+  "payment": {
+    "qr": "/static/img/pay_wechat.png",
+    "title": "微信扫码付款开通",
+    "note": "付款时请在备注里写上你的站内用户名（开通要靠它对上号），通常当天完成。",
+    "contact": ""
+  }
+}

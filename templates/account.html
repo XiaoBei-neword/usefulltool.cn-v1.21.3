@@ -25,26 +25,38 @@
   <main class="acm-main">
     <p class="acm-err" id="acm-err" role="alert" hidden></p>
 
-    <!-- 额度 -->
+    <!-- 我的点数 -->
     <section class="acm-card glass-card">
       <div class="acm-head">
-        <h2 class="acm-h">今日额度</h2>
+        <h2 class="acm-h">我的点数</h2>
         <button class="btn acm-refresh" type="button" id="acm-refresh">刷新</button>
       </div>
-      <div class="acm-tiers" id="acm-tiers"><div class="acm-empty">加载中…</div></div>
+      <div class="acm-points">
+        <b id="acm-points">—</b>
+        <span class="acm-points-cap">点可用 · <b id="acm-plan">—</b></span>
+      </div>
+      <div class="acm-day">
+        <div class="acm-day-head">
+          <span>今日已扣 <b id="acm-day-spent">—</b></span>
+          <span id="acm-day-cap">—</span>
+        </div>
+        <div class="acm-bar"><div class="acm-bar-fill" id="acm-bar"></div></div>
+      </div>
       <div class="acm-kv">
-        <span>重置 <b id="acm-reset">—</b></span>
+        <span>每月发放 <b id="acm-monthly">—</b></span>
+        <span>下次发点 <b id="acm-grant">—</b></span>
+        <span>滚存封顶 <b id="acm-cap">—</b></span>
         <span>频控 <b id="acm-window">—</b></span>
       </div>
       <p class="acm-note" id="acm-global"></p>
       <p class="acm-note">
-        额度<b>按模型档位分别计</b>：档位越贵，当日次数越少，用哪个档就扣哪个档。
-        计数在<b>本地服务当日</b>累加，服务重启后重新累计，所以这个数字是"当前进程看到的"，不是历史账本。
-        需要更长的历史可看下方「使用记录」。
+        点数<b>按模型扣</b>：Max 档一次贵、经济档一次便宜，具体每个模型扣几点写在「升级方案」的扣点表里。
+        余额存在你的账号里、重启不丢；<b>今日已扣</b>与频控是本地服务当日计数，重启后重新累计，
+        所以这两个数是"当前进程看到的"，不是历史账本。要看长一点的历史可看下方「使用记录」。
       </p>
       <div class="acm-head">
         <a class="btn btn-primary" href="{{ url_for('prompt_pricing') }}">升级方案</a>
-        <span class="acm-note">付费与更高额度目前尚未上架，页面是占位。</span>
+        <span class="acm-note">人工开通：付款备注写上用户名，通常当天到账。</span>
       </div>
     </section>
 

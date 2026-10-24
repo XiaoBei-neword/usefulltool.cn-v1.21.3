@@ -1,0 +1,70 @@
+/* static/css/pricing.css — 升级方案页（点数套餐 + 收款码人工开通） */
+
+#page-pricing { min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
+.prc-main {
+  flex: 1; max-width: 1040px; width: 100%; margin: 0 auto;
+  padding: var(--sp-5) var(--sp-6);
+  display: flex; flex-direction: column; gap: var(--sp-4);
+}
+.prc-h { margin: 0 0 var(--sp-2); font-size: var(--fs-lg); font-weight: 600; }
+.prc-note { margin: var(--sp-2) 0 0; font-size: var(--fs-xs); color: var(--muted); line-height: 1.7; }
+.prc-note b { color: var(--text); }
+.prc-foot { margin: 0; font-size: var(--fs-xs); color: var(--faint); line-height: 1.7; }
+
+/* 我的点数条 */
+.prc-mine { padding: var(--sp-4) var(--sp-5); display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-6); }
+.prc-mine-item { display: flex; flex-direction: column; gap: 2px; min-width: 92px; }
+.prc-mine-item b { font-size: var(--fs-2xl); font-weight: 600; color: var(--primary-ink); font-variant-numeric: tabular-nums; }
+.prc-mine-item span { font-size: var(--fs-xs); color: var(--muted); }
+.prc-mine .prc-note { flex-basis: 100%; }
+
+/* 套餐卡 */
+.prc-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-3); }
+.prc-card { padding: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-2); position: relative; }
+.prc-card.is-current { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-wash); }
+.prc-name { margin: 0; font-size: var(--fs-lg); letter-spacing: .01em; }
+/* 档名配色按老板 2026-10-24 指定：Pro 橙黄 / 进阶 橙加粗 / 旗舰 红加粗斜体 */
+.prc-name--pro { color: #d99100; font-weight: 500; }
+.prc-name--plus { color: #ea7317; font-weight: 700; }
+.prc-name--ultra { color: #d13c3c; font-weight: 700; font-style: italic; }
+[data-theme="dark"] .prc-name--pro { color: #f0b429; }
+[data-theme="dark"] .prc-name--plus { color: #ff9142; }
+[data-theme="dark"] .prc-name--ultra { color: #ff6b6b; }
+.prc-price { margin: 0; }
+.prc-price b { font-size: 30px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.prc-price span { font-size: var(--fs-sm); color: var(--muted); }
+.prc-points { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--primary-ink); }
+.prc-blurb { margin: 0; font-size: var(--fs-sm); color: var(--muted); line-height: 1.6; min-height: 2.4em; }
+.prc-facts { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.prc-facts li { font-size: var(--fs-xs); color: var(--muted); padding-left: 16px; position: relative; }
+.prc-facts li::before { content: ''; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; border-radius: 50%; background: var(--primary); opacity: .55; }
+.prc-current-tag {
+  margin: var(--sp-2) 0 0; font-size: var(--fs-xs); text-align: center;
+  padding: 3px 8px; border-radius: var(--radius-sm);
+  background: var(--primary-wash); color: var(--primary-ink); border: 1px solid var(--primary-line);
+}
+
+/* 购买方式 */
+.prc-buy { padding: var(--sp-5); }
+.prc-buy-body { display: flex; flex-wrap: wrap; gap: var(--sp-5); align-items: flex-start; }
+.prc-qr {
+  flex: none; width: 200px; height: auto; border-radius: var(--radius-md);
+  border: 1px solid var(--border); background: #fff; padding: 6px;
+}
+.prc-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: var(--sp-2); flex: 1 1 320px; }
+.prc-steps li { font-size: var(--fs-sm); line-height: 1.7; color: var(--text); }
+.prc-steps code { padding: 1px 6px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); font-size: var(--fs-xs); }
+
+/* 扣点表 */
+.prc-table { padding: var(--sp-5); }
+.prc-tbl { width: 100%; border-collapse: collapse; margin-top: var(--sp-3); font-size: var(--fs-sm); }
+.prc-tbl th, .prc-tbl td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); }
+.prc-tbl th { font-size: var(--fs-xs); color: var(--muted); font-weight: 600; }
+.prc-tbl td:last-child, .prc-tbl th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.prc-tbl tbody tr:last-child td { border-bottom: none; }
+
+@media (max-width: 560px) {
+  .prc-main { padding: var(--sp-4); }
+  .prc-mine, .prc-buy, .prc-table { padding: var(--sp-4); }
+  .prc-qr { width: 168px; margin: 0 auto; }
+}

@@ -1,18 +1,19 @@
 {
-  "_说明": "AI 模型清单（入库公开配置，随包发布）。模型 ID 会被阿里云批量下线/改名，改这个文件即可，不用动代码。vision=true 表示支持视觉理解，只能用在「拍照/视觉解题」槽；false 的只能用在文本槽。tier 决定日额度档位。",
+  "_说明": "AI 模型清单（入库公开配置，随包发布）。模型 ID 会被阿里云批量下线/改名，改这个文件即可，不用动代码。vision=true 表示支持视觉理解，只能用在「拍照/视觉解题」槽；false 的只能用在文本槽。points=每次调用扣多少点数（1 点≈qwen3-vl-plus 解题一次≈0.0142 元），按阿里云百炼中国内地常规单价×本站实测 token 画像算出来的；单价变了或本站 prompt 变长要重算。",
+  "_成本口径": "解题画像：系统提示 3018 tok + 压缩题图约 1100 tok + 题干 ≈ 4178 输入 / 1000 输出；文本画像（讲解、优化、初诊）≈ 1568 输入 / 600 输出。点数换算保留两位小数，宁可向上取整，别把成本算少了。",
   "tiers": {
-    "premium": {"label": "Max 系列", "daily": 5},
-    "standard": {"label": "标准", "daily": 20},
-    "economy": {"label": "经济", "daily": 40}
+    "premium": {"label": "Max 系列"},
+    "standard": {"label": "标准"},
+    "economy": {"label": "经济"}
   },
   "models": [
-    {"id": "qwen3-vl-plus", "name": "千问3 VL Plus", "vision": true, "tier": "standard", "note": "本站原默认，视觉专项"},
-    {"id": "qwen3.8-max", "name": "千问3.8 Max", "vision": true, "tier": "premium", "note": "12/36 元每百万 tokens"},
-    {"id": "qwen3.8-flash", "name": "千问3.8 Flash", "vision": true, "tier": "standard", "note": "百万上下文"},
-    {"id": "qwen3.7-plus", "name": "千问3.7 Plus", "vision": true, "tier": "standard", "note": "原生多模态"},
-    {"id": "deepseek-v4.1-flash", "name": "DeepSeek V4.1 Flash", "vision": true, "tier": "standard", "note": "带视觉的那个 V4 Flash"},
-    {"id": "qwen3.7-max", "name": "千问3.7 Max", "vision": false, "tier": "premium", "note": "无视觉，仅文本槽可选"},
-    {"id": "deepseek-v4-flash-0731", "name": "DeepSeek V4 Flash", "vision": false, "tier": "economy", "note": "无视觉，仅文本槽可选"},
-    {"id": "qwen-flash", "name": "千问 Flash", "vision": false, "tier": "economy", "note": "侵权初诊原默认，支持联网搜索"}
+    {"id": "qwen3-vl-plus", "name": "千问3 VL Plus", "vision": true, "tier": "standard", "points": 1.0, "note": "本站原默认，视觉专项；1 元/百万入、10 元/百万出"},
+    {"id": "qwen3.8-max", "name": "千问3.8 Max", "vision": true, "tier": "premium", "points": 6.1, "note": "12/36 元每百万 tokens，一次解题约 8.6 分"},
+    {"id": "qwen3.8-flash", "name": "千问3.8 Flash", "vision": true, "tier": "standard", "points": 0.43, "note": "0.8/2.7 元每百万，百万上下文；性价比最高"},
+    {"id": "qwen3.7-plus", "name": "千问3.7 Plus", "vision": true, "tier": "standard", "points": 1.15, "note": "2/8 元每百万（输入≤256K 档），原生多模态"},
+    {"id": "deepseek-v4.1-flash", "name": "DeepSeek V4.1 Flash", "vision": true, "tier": "standard", "points": 1.15, "note": "2/8 元每百万，带视觉的那个 V4.1 Flash"},
+    {"id": "qwen3.7-max", "name": "千问3.7 Max", "vision": false, "tier": "premium", "points": 2.85, "note": "12/36 元每百万；无视觉，仅文本槽可选"},
+    {"id": "deepseek-v4-flash-0731", "name": "DeepSeek V4 Flash", "vision": false, "tier": "economy", "points": 0.56, "note": "官方单价未公开查到，暂按 V4.1 同级 2/8 估，看到价目表要回来改"},
+    {"id": "qwen-flash", "name": "千问 Flash", "vision": false, "tier": "economy", "points": 0.08, "note": "0.15/1.5 元每百万；侵权初诊原默认，支持联网搜索"}
   ]
 }

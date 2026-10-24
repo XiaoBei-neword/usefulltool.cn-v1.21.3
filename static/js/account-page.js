@@ -17,11 +17,6 @@
     if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
     return (b / 1048576).toFixed(1) + ' MB';
   }
-  function fmtCountdown(sec) {
-    if (sec <= 0) return '即将重置';
-    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
-    return h > 0 ? h + ' 小时 ' + m + ' 分后' : m + ' 分后';
-  }
   function statusClass(code) {
     var n = parseInt(code, 10);
     if (n === 429) return 'is-limited';
@@ -37,27 +32,25 @@
     '/api/ai/diagnose': '作品侵权初诊',
   };
 
-  function renderTiers(q) {
-    var box = $('acm-tiers');
-    box.textContent = '';
-    var tiers = q.tiers || [];
-    if (!tiers.length) {
-      box.appendChild(el('div', 'acm-empty', '暂无额度档位信息'));
-      return;
-    }
-    tiers.forEach(function (t) {
-      var daily = Number(t.daily) || 0, used = Number(t.used) || 0;
-      var full = daily > 0 && used >= daily;
-      var row = el('div', 'acm-tier' + (full ? ' is-full' : ''));
-      row.appendChild(el('span', 'acm-tier-name', (t.label || t.key) + ' 档'));
-      var bar = el('div', 'acm-bar');
-      var fill = el('div', 'acm-bar-fill' + (full ? ' is-full' : ''));
-      fill.style.width = (daily ? Math.min(100, used / daily * 100) : 0) + '%';
-      bar.appendChild(fill);
-      row.appendChild(bar);
-      row.appendChild(el('span', 'acm-tier-num', '已用 ' + used + ' / ' + daily + '，剩 ' + Math.max(0, daily - used)));
-      box.appendChild(row);
-    });
+  function num(v, suffix) {
+    var n = Number(v);
+    if (!isFinite(n)) return '—';
+    return (n % 1 ? n.toFixed(1) : String(n)) + (suffix || '');
+  }
+
+  function renderPoints(q) {
+    $('acm-points').textContent = num(q.points);
+    $('acm-plan').textContent = (q.plan_label || '—') + '档';
+    $('acm-day-spent').textContent = num(q.day_spent, ' 点');
+    var cap = Number(q.daily_points) || 0;
+    $('acm-day-cap').textContent = cap ? ('每日上限 ' + num(cap) + ' 点') : '每日不设上限';
+    var bar = $('acm-bar');
+    var pct = cap > 0 ? Math.min(100, (Number(q.day_spent) || 0) / cap * 100) : 0;
+    bar.style.width = pct + '%';
+    bar.classList.toggle('is-full', cap > 0 && (Number(q.day_spent) || 0) >= cap);
+    $('acm-monthly').textContent = num(q.monthly_points, ' 点');
+    $('acm-grant').textContent = q.grant_at || '—';
+    $('acm-cap').textContent = num(q.rollover_cap, ' 点');
   }
 
   function tierLabel(opts, key) {
@@ -87,7 +80,8 @@
       dft.value = '';
       node.appendChild(dft);
       models.forEach(function (m) {
-        var o = el('option', '', m.name + '（' + tierLabel(opts, m.tier) + ' ' + m.daily + ' 次/日）'
+        var o = el('option', '', m.name + '（' + tierLabel(opts, m.tier) + ' · 每次 '
+          + num(m.points, ' 点') + '）'
           + (pair[1] === 'vision' && !m.vision ? '　不支持图片' : ''));
         o.value = m.id;
         if (pair[1] === 'vision' && !m.vision) o.disabled = true;
@@ -128,16 +122,15 @@
 
   function render(data) {
     var q = data.quota || {};
-    renderTiers(q);
+    renderPoints(q);
 
-    $('acm-reset').textContent = q.reset_at ? (fmtCountdown(q.reset_in || 0) + '（' + q.reset_at + '）') : '—';
     $('acm-window').textContent = q.window_limit
       ? (q.window_limit + ' 次 / ' + q.window + ' 秒' + (q.cooldown ? '，还需等 ' + q.cooldown + ' 秒' : ''))
       : '—';
 
     var g = data.global || {};
     $('acm-global').textContent = g.cap
-      ? '全站今日兜底：已用 ' + g.used + ' / ' + g.cap + ' 次（全站共享，用尽时即使你还有余额也会被拦）'
+      ? ('全站今日兜底：已扣 ' + num(g.used) + ' / ' + num(g.cap) + ' 点（全站共享，用尽时即使你还有余额也会被拦）')
       : '';
 
     var w = data.works || {};

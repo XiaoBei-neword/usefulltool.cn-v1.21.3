@@ -7,15 +7,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var CACHE_MS = 15000;   // 悬停就发请求，但 15 秒内的反复进出不要反复打接口
   var cache = { at: 0, data: null };
-  var card = null, anchor = null, timer = null;
-
-  function fmtCountdown(sec) {
-    if (sec <= 0) return '即将重置';
-    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
-    if (h > 0) return h + ' 小时 ' + m + ' 分后重置';
-    if (m > 0) return m + ' 分后重置';
-    return '不足 1 分钟后重置';
-  }
+  var card = null, anchor = null;
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -50,23 +42,15 @@
     head.appendChild(el('span', 'ac-tag', '已登录'));
     card.appendChild(head);
 
-    // 额度是分档的，悬停卡不铺三行表：给一个"还能打几次"的合计，
-    // 再把各档余额写在说明行里。要看细账点详情页。
-    var tiers = q.tiers || [];
-    var left = 0, parts = [];
-    tiers.forEach(function (t) {
-      var rem = Math.max(0, (Number(t.daily) || 0) - (Number(t.used) || 0));
-      left += rem;
-      parts.push((t.label || t.key) + ' ' + rem);
-    });
-
+    // 悬停卡只给一个数：还能扣多少点。"够做多少次"要按模型换算，留给详情页。
+    function num(v) { var n = Number(v); return isFinite(n) ? (n % 1 ? n.toFixed(1) : String(n)) : '—'; }
     var row = el('div', 'ac-metric');
-    row.appendChild(el('b', 'ac-metric-num', tiers.length ? left : '—'));
-    row.appendChild(el('span', 'ac-metric-cap', '今日剩余 AI 调用'
-      + (parts.length ? '（' + parts.join(' · ') + '）' : '')));
+    row.appendChild(el('b', 'ac-metric-num', num(q.points)));
+    row.appendChild(el('span', 'ac-metric-cap', '点数余额 · ' + (q.plan_label || '—') + '档'
+      + (q.daily_points ? '（今日已扣 ' + num(q.day_spent) + ' / ' + num(q.daily_points) + '）' : '')));
     card.appendChild(row);
 
-    card.appendChild(el('div', 'ac-sub', fmtCountdown(q.reset_in || 0)
+    card.appendChild(el('div', 'ac-sub', (q.grant_at ? ('下次发点 ' + q.grant_at) : '')
       + (q.cooldown ? '　·　窗口内已打满，还需等 ' + q.cooldown + ' 秒' : '')));
 
     var grid = el('div', 'ac-grid');
@@ -81,8 +65,8 @@
     });
     card.appendChild(grid);
 
-    // 计数器是进程内的，服务重启即清零——这点必须写在界面上，不然用户会把它当账本
-    card.appendChild(el('div', 'ac-note', '额度按本地服务当日计数，重启后重新累计。'));
+    // 余额是持久的，但"今日已扣"和频控窗口是进程内的——不写清楚，用户会把它当账本
+    card.appendChild(el('div', 'ac-note', '余额存在账号里、重启不丢；今日已扣与频控按本地当日计数。'));
 
     var foot = el('div', 'ac-foot');
     var link = el('a', 'btn btn-primary ac-deep', '详细设置 →');
@@ -91,33 +75,18 @@
     card.appendChild(foot);
   }
 
-  function tick() {
-    if (!card || card.hidden) return;
-    var d = cache.data;
-    if (!d || !d.quota) return;
-    var left = Math.max(0, d.quota.reset_in - Math.floor((Date.now() - cache.at) / 1000));
-    var sub = card.querySelector('.ac-sub');
-    if (sub) {
-      sub.textContent = fmtCountdown(left)
-        + (d.quota.cooldown ? '　·　窗口内已打满，还需等 ' + d.quota.cooldown + ' 秒' : '');
-    }
-  }
-
   function show() {
     if (!card) return;
     card.hidden = false;
     if (anchor) anchor.setAttribute('aria-expanded', 'true');
     render(cache.data);
     fetchAccount(false).then(function (d) { if (d && !card.hidden) render(d); });
-    window.clearInterval(timer);
-    timer = window.setInterval(tick, 20000);
   }
 
   function hide() {
     if (!card) return;
     card.hidden = true;
     if (anchor) anchor.setAttribute('aria-expanded', 'false');
-    window.clearInterval(timer);
   }
 
   function position() {

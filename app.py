@@ -72,9 +72,11 @@ AI_TUTOR_TIMEOUT = int(os.environ.get("AI_TUTOR_TIMEOUT", "60"))   # tutor 路�
 AI_OPTIMIZE_TIMEOUT = int(os.environ.get("AI_OPTIMIZE_TIMEOUT", "60"))  # 提示词优化器两步路由超时（秒）
 AI_RATE_LIMIT = int(os.environ.get("AI_RATE_LIMIT", "10"))         # 每用户滑动窗口内最大调用次数
 AI_RATE_WINDOW = int(os.environ.get("AI_RATE_WINDOW", "60"))       # 滑动窗口长度（秒）
-AI_USER_DAILY_QUOTA = int(os.environ.get("AI_USER_DAILY_QUOTA", "20"))    # 每用户当日调用上限
-# 全站当日兜底上限；旧环境变量名 AI_DAILY_QUOTA 保留兼容，不再作为用户级额度
-AI_GLOBAL_DAILY_CAP = int(os.environ.get("AI_GLOBAL_DAILY_CAP", os.environ.get("AI_DAILY_QUOTA", "400")))
+# 额度改成点数池后（老板 2026-10-24 定的口径），旧的"每用户每日次数"与"全站每日次数"两个闸门作废：
+# 每人每日改为按点数限（config/pricing.json 里各 plan 的 daily_points），全站兜底改为每日扣点总闸。
+# 3000 点/日 ≈ ¥42/日 ≈ ¥1270/月 的**最坏情况**（实际按当前使用密度约 3~8%），是我替老板拍的默认值，
+# 看到第一张真实账单后应该回来调；改环境变量即可，不用改代码。
+AI_GLOBAL_DAILY_POINTS = float(os.environ.get("AI_GLOBAL_DAILY_POINTS", "3000"))
 AI_USAGE_LOG = BASE_DIR / "logs" / "ai_usage.log"
 
 # 常量集中定义，避免魔法数字
@@ -202,81 +204,209 @@ def _payload_too_large(_e):
 
 
 # ---------------------------------------------------------------------------
-# AI 调用限流与用量审计（纯标准库：进程内滑动窗口 + 当日全站总额）
+# AI 调用频控与点数账本（纯标准库：滑动窗口 + 按模型扣点的点数池）
 # ---------------------------------------------------------------------------
 
-_ai_calls = {}                 # username -> [时间戳]（窗口内）
-_ai_daily_users = {}           # username -> {"date","tiers":{tier:count}}（每用户当日，按模型档位分桶）
-_ai_daily_global = {"date": "", "count": 0}   # 全站当日兜底
+_ai_calls = {}                 # username -> [时间戳]（窗口内，防连点）
+_ai_daily_points = {"date": "", "points": 0.0}   # 全站今日已扣点数（软闸，进程内）
 _ai_rate_lock = threading.Lock()
 
+PRICING_PATH = BASE_DIR / "config" / "pricing.json"
 
-def _tier_bucket(rec, today, tiers):
-    """取/建该用户今日的按档计数；顺手把旧结构 {"date","count"} 迁移过来。
-
-    旧结构必须兼容读：否则刚部署完，所有人今天的已用量会被当成 0，
-    或者更糟——被当成某一档的用量而串档。"""
-    if not rec or rec.get("date") != today:
-        return {"date": today, "tiers": {t: 0 for t in tiers}}
-    if "tiers" not in rec:
-        # 旧结构：一个总数。归到 standard 档，宁可让老用户当日标准档少几次，
-        # 也不要把他们已用掉的量凭空抹掉。
-        old = int(rec.get("count", 0) or 0)
-        return {"date": today, "tiers": {**{t: 0 for t in tiers}, "standard": old}}
-    return rec
+# pricing.json 缺失/损坏时的兜底：只留免费档。配置笔误不该让 AI 路由起不来，
+# 也不该让付费用户突然"没有档"——没档就按 free 结算，余额本身还在 users.json 里。
+PLAN_FALLBACK = {
+    "free": {"id": "free", "label": "免费", "monthly_points": 120.0, "daily_points": 60.0,
+             "rollover_cap": 240.0, "price_yuan": 0.0, "blurb": "注册即有，每月自动发放"},
+}
+PAYMENT_FALLBACK = {"qr": "", "title": "升级方案", "note": "", "contact": ""}
 
 
-def _ai_rate_check(username, tier="standard"):
-    """滑动窗口限流 + 每用户**按模型档位**的日额度 + 全站兜底；放行返回 None，拦截返回 (响应, 429)。
+def _fnum(val, default=0.0):
+    """配置里的数字字段：写坏了就用默认值，不让一个坏字段拖垮整条记录。"""
+    try:
+        return float(val)
+    except (TypeError, ValueError):
+        return default
 
-    为什么要分档：Max 系列单价是现在的几十倍，而额度是按「调用次数」算的，
-    不分档的话切到 Max 就等于把共享 Key 的烧钱速度也乘几十倍。"""
-    now = time.time()
+
+def _pricing():
+    """读套餐定义 → (plans 按配置顺序, payment, 原始 data)。坏条目跳过，不牵连同档。"""
+    try:
+        data = json.loads(PRICING_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        app.logger.warning("pricing.json 读取失败，退回兜底免费档", exc_info=True)
+        return dict(PLAN_FALLBACK), dict(PAYMENT_FALLBACK), {}
+    plans = {}
+    for key, ent in (data.get("plans") or {}).items():
+        if not isinstance(ent, dict):
+            continue
+        try:
+            monthly = max(0.0, float(ent.get("monthly_points")))
+        except (TypeError, ValueError):
+            app.logger.warning("套餐 %s 的 monthly_points 不可用，跳过该档", key)
+            continue
+        # 每个字段单独兜底：之前是三个字段共用一个 try，一个 "rollover_cap": "junk"
+        # 就能把 price 一起归零，套餐还在但看起来像没定价（测试抓到的）。
+        plans[str(key)] = {
+            "id": str(key), "label": str(ent.get("label") or key),
+            "monthly_points": monthly,
+            "daily_points": max(0.0, _fnum(ent.get("daily_points"))),
+            "rollover_cap": max(monthly, _fnum(ent.get("rollover_cap"), monthly * 2)),
+            "price_yuan": max(0.0, _fnum(ent.get("price_yuan"))),
+            "blurb": str(ent.get("blurb") or ""),
+        }
+    if "free" not in plans:
+        plans["free"] = dict(PLAN_FALLBACK["free"])
+    pay = dict(PAYMENT_FALLBACK)
+    for k, v in (data.get("payment") or {}).items():
+        if isinstance(v, str):
+            pay[str(k)] = v
+    try:
+        data["global_daily_points"] = float(data.get("global_daily_points", AI_GLOBAL_DAILY_POINTS))
+    except (TypeError, ValueError):
+        data["global_daily_points"] = float(AI_GLOBAL_DAILY_POINTS)
+    return plans, pay, data
+
+
+def _model_points(model_id):
+    """这个模型一次扣几点。清单里没写或写坏 → 按 1 点（标准档一次）计，宁多勿少。"""
+    index, _ = _model_index()
+    try:
+        pts = float((index.get(model_id) or {}).get("points", 1.0))
+    except (TypeError, ValueError):
+        pts = 1.0
+    return max(0.0, pts)
+
+
+def _plan_of(username, plans):
+    """该用户的套餐与其原始账本记录。没设过、设了个不存在的档，一律按 free。"""
+    try:
+        users = _load_users()
+    except UserStoreError:
+        return "free", {}
+    for u in users:
+        if isinstance(u, dict) and u.get("username") == username:
+            q = u.get("quota") if isinstance(u.get("quota"), dict) else {}
+            plan = q.get("plan")
+            return (plan if plan in plans else "free"), q
+    return "free", {}
+
+
+def _settle(q, ent, month, today):
+    """把账本结算到"现在"：跨月发点（滚存封顶）、跨日清零今日已扣。纯函数不写盘。
+
+    刻意只算不写：GET /api/account 这类纯读不该落盘。结算是幂等的（同一月份重复
+    结算结果一致），所以真正的写入只在扣点与开通两处发生，晚写不会少发。"""
+    try:
+        points = float(q.get("points", 0) or 0)
+    except (TypeError, ValueError):
+        points = 0.0
+    if q.get("period") != month:
+        points = min(points + ent["monthly_points"], ent["rollover_cap"])
+    try:
+        day_spent = float(q.get("day_spent", 0) or 0) if q.get("day") == today else 0.0
+    except (TypeError, ValueError):
+        day_spent = 0.0
+    return round(points, 2), round(day_spent, 2)
+
+
+def _points_state(username):
+    """结算后的账本快照，闸门、面板与付费页都读它——三处口径必须同源。
+    所以"下次发点日期""档名"这类展示字段也在这里给全，别让调用方各算一遍。"""
+    plans, _, pdata = _pricing()
+    plan, q = _plan_of(username, plans)
+    ent = plans.get(plan) or plans["free"]
+    month, today = time.strftime("%Y-%m"), time.strftime("%Y-%m-%d")
+    points, day_spent = _settle(q, ent, month, today)
+    try:
+        y, mo = int(month[:4]), int(month[5:7])
+        grant_at = "%04d-%02d-01" % ((y + 1, 1) if mo == 12 else (y, mo + 1))
+    except ValueError:
+        grant_at = ""
+    return {"plan": plan, "label": ent["label"], "plan_label": ent["label"],
+            "points": points, "day_spent": day_spent,
+            "daily_points": ent["daily_points"], "monthly_points": ent["monthly_points"],
+            "rollover_cap": ent["rollover_cap"], "price_yuan": ent["price_yuan"],
+            "blurb": ent["blurb"], "period": month, "day": today, "grant_at": grant_at,
+            "point_value_yuan": _fnum(pdata.get("point_value_yuan"), 0.0142)}
+
+
+def _ai_rate_check(username, model_id):
+    """滑动窗口频控 + 点余额 + 每人每日扣点上限 + 全站每日点数控。
+
+    放行返回 None，拦截返回 (响应, 429)。这里**只查不扣**：扣点在拿到回包之后
+    （`_points_charge`），否则模型没答完也算钱。"""
+    pts = _model_points(model_id)
+    plans, _, pdata = _pricing()
+    st = _points_state(username)
     today = time.strftime("%Y-%m-%d")
-    _, tiers = _model_index()
-    tier = tier if tier in tiers else "standard"
-    limit = _tier_daily(tiers, tier)
-    label = _tier_label(tiers, tier)
+    cap = float(pdata.get("global_daily_points", AI_GLOBAL_DAILY_POINTS))
     with _ai_rate_lock:
+        now = time.time()
         ts = [t for t in _ai_calls.get(username, []) if now - t < AI_RATE_WINDOW]
         _ai_calls[username] = ts
         if len(ts) >= AI_RATE_LIMIT:
             wait = int(AI_RATE_WINDOW - (now - ts[0])) + 1
             return jsonify({"ok": False, "error": f"调用过于频繁，请 {wait} 秒后再试"}), 429
-        rec = _tier_bucket(_ai_daily_users.get(username), today, tiers)
-        used = int(rec["tiers"].get(tier, 0))
-        _ai_daily_users[username] = rec
-        if used >= limit:
+        if st["points"] < pts:
             return jsonify({"ok": False,
-                            "error": f"你的「{label}」档今日 {limit} 次已用完，明天恢复；"
-                                     f"可在账户中心改用标准/经济档模型"}), 429
-        if _ai_daily_global["date"] != today:
-            _ai_daily_global["date"] = today
-            _ai_daily_global["count"] = 0
-        if _ai_daily_global["count"] >= AI_GLOBAL_DAILY_CAP:
-            return jsonify({"ok": False, "error": "今日全站额度已用完"}), 429
+                            "error": f"点数不足：本次需要 {pts} 点，余额只剩 {st['points']} 点。"
+                                     f"{st['label']} 档每月 {st['monthly_points']:.0f} 点，"
+                                     f"下月 {time.strftime('%m-%d', time.localtime(time.time() + 86400))} 起重新发放，"
+                                     f"或去账户中心看升级方案"}), 429
+        if st["daily_points"] and st["day_spent"] + pts > st["daily_points"]:
+            return jsonify({"ok": False,
+                            "error": f"今日已扣满 {st['daily_points']:.0f} 点（{st['label']} 档每日上限），"
+                                     f"明天恢复；改用更省的模型可以撑得更久"}), 429
+        if _ai_daily_points["date"] != today:
+            _ai_daily_points["date"] = today
+            _ai_daily_points["points"] = 0.0
+        if _ai_daily_points["points"] + pts > cap:
+            return jsonify({"ok": False, "error": "今日全站点数已用完，请明天再试"}), 429
         ts.append(now)
-        rec["tiers"][tier] = used + 1
-        _ai_daily_global["count"] += 1
     return None
 
 
-def _ai_usage_snapshot(username):
-    """该用户今日各档已用量 + 各档上限，给账户面板用（与拦截读同一份计数器，口径不漂移）。
-
-    返回**数组**而不是按档名索引的对象：Flask 序列化 JSON 时会按 key 排序，
-    对象形态到了前端就变成"经济、Max 系列、标准"这种查字典顺序，
-    而清单里 premium→standard→economy 是管理员刻意排的（贵的在前）。"""
-    today = time.strftime("%Y-%m-%d")
-    _, tiers = _model_index()
+def _points_charge(username, model_id):
+    """调用**成功拿到回包之后**扣点。写盘失败只记日志、不影响本次响应：
+    模型已经答完了还回头给用户 500，比少扣一次糟糕得多。"""
+    pts = _model_points(model_id)
+    plans, _, _ = _pricing()
+    month, today = time.strftime("%Y-%m"), time.strftime("%Y-%m-%d")
+    try:
+        with _users_lock:
+            users = _load_users()
+            hit = next((u for u in users if isinstance(u, dict) and u.get("username") == username), None)
+            if hit is None:
+                return
+            plan = (hit.get("quota") or {}).get("plan") if isinstance(hit.get("quota"), dict) else None
+            plan = plan if plan in plans else "free"
+            ent = plans[plan]
+            q = hit.get("quota") if isinstance(hit.get("quota"), dict) else {}
+            points, day_spent = _settle(q, ent, month, today)
+            hit["quota"] = {"plan": plan, "points": round(max(0.0, points - pts), 2),
+                            "period": month, "day": today, "day_spent": round(day_spent + pts, 2)}
+            _save_users(users)
+    except (UserStoreError, OSError, ValueError, TypeError):
+        app.logger.warning("点数扣减写入失败（用户=%s，本次应扣 %s 点）", username, pts, exc_info=True)
     with _ai_rate_lock:
-        rec = _tier_bucket(_ai_daily_users.get(username), today, tiers)
-        used = dict(rec.get("tiers", {}))
-        global_used = _ai_daily_global["count"] if _ai_daily_global.get("date") == today else 0
-    return {"tiers": [{"key": t, "label": _tier_label(tiers, t),
-                       "daily": _tier_daily(tiers, t), "used": int(used.get(t, 0))}
-                      for t in tiers],
-            "global_used": global_used, "global_cap": AI_GLOBAL_DAILY_CAP}
+        if _ai_daily_points["date"] != today:
+            _ai_daily_points["date"] = today
+            _ai_daily_points["points"] = 0.0
+        _ai_daily_points["points"] = round(_ai_daily_points["points"] + pts, 2)
+
+
+def _ai_usage_snapshot(username):
+    """面板用的额度快照：与拦截器读同一份结算口径（_points_state），不会两处漂移。"""
+    plans, _, pdata = _pricing()
+    st = _points_state(username)
+    today = time.strftime("%Y-%m-%d")
+    with _ai_rate_lock:
+        global_used = _ai_daily_points["points"] if _ai_daily_points.get("date") == today else 0.0
+    st["global_used"] = round(global_used, 2)
+    st["global_cap"] = float(pdata.get("global_daily_points", AI_GLOBAL_DAILY_POINTS))
+    return st
 
 
 @app.before_request
@@ -786,8 +916,22 @@ def prompt_optimizer():
 @app.route("/prompt-optimizer/pricing")
 @login_required
 def prompt_pricing():
-    """提示词优化器付费页（占位空页，刻意不实现任何内容）"""
-    return render_template("prompt_pricing.html", user=session.get("user"))
+    """升级方案页：三档卡片 + 我的点数余额 + 收款码（人工开通）。
+
+    刻意服务端渲染、不引前端接口：这页只有一次读取，做成 JS 拉取反而多一处会漂移的口径。
+    价格或收款码任一缺失就不渲染购买区（purchasable=False）——宁可显示"暂未上架"，
+    也不挂一枚占位价格让人当真付钱。"""
+    plans, pay, _ = _pricing()
+    sellable = [p for p in plans.values() if p["id"] != "free" and p["price_yuan"] > 0]
+    index, tiers = _model_index()
+    model_points = [{"name": m.get("name") or m["id"], "vision": bool(m.get("vision")),
+                     "tier_label": _tier_label(tiers, m.get("tier", "standard")),
+                     "points": max(0.0, float(m.get("points", DEFAULT_MODEL_POINTS)))}
+                    for m in index.values()]
+    return render_template("prompt_pricing.html", user=session.get("user"),
+                           plans=sellable, payment=pay, model_points=model_points,
+                           points=_points_state(session.get("user", "-")),
+                           purchasable=bool(sellable) and bool((pay.get("qr") or "").strip()))
 
 
 @app.route("/text-tools")
@@ -932,60 +1076,50 @@ def _ai_settings():
 
 # 兜底清单：config/ai_models.json 缺失或损坏时用它，保证服务不会起不来。
 # vision=false 的模型绝不能进「拍照/视觉解题」槽——那会让头号功能静默失效。
+# points 是每次调用扣多少点（1 点≈标准档一次），与线上清单同口径。
 AI_MODEL_FALLBACK = [
-    {"id": "qwen3-vl-plus", "name": "千问3 VL Plus", "vision": True, "tier": "standard", "note": ""},
-    {"id": "qwen3.8-max", "name": "千问3.8 Max", "vision": True, "tier": "premium", "note": ""},
-    {"id": "qwen3.7-max", "name": "千问3.7 Max", "vision": False, "tier": "premium", "note": ""},
-    {"id": "qwen-flash", "name": "千问 Flash", "vision": False, "tier": "economy", "note": ""},
+    {"id": "qwen3-vl-plus", "name": "千问3 VL Plus", "vision": True, "tier": "standard", "points": 1.0, "note": ""},
+    {"id": "qwen3.8-max", "name": "千问3.8 Max", "vision": True, "tier": "premium", "points": 6.1, "note": ""},
+    {"id": "qwen3.7-max", "name": "千问3.7 Max", "vision": False, "tier": "premium", "points": 2.85, "note": ""},
+    {"id": "qwen-flash", "name": "千问 Flash", "vision": False, "tier": "economy", "points": 0.08, "note": ""},
 ]
-AI_TIER_DEFAULTS = {"premium": 5, "standard": 20, "economy": 40}
 AI_TIER_LABELS = {"premium": "Max 系列", "standard": "标准", "economy": "经济"}
+DEFAULT_MODEL_POINTS = 1.0
 
 
 def _fallback_tiers():
-    return {t: {"label": AI_TIER_LABELS.get(t, t), "daily": d} for t, d in AI_TIER_DEFAULTS.items()}
+    return {t: {"label": lbl} for t, lbl in AI_TIER_LABELS.items()}
 
 
 def _model_catalog():
     """读模型清单；文件缺失/损坏/结构非法时退回内置兜底，绝不抛异常打断请求。
 
-    tiers 统一成 {档: {"label", "daily"}}，标签跟着清单走：前端不必硬编码中文档名，
-    管理员改叫法也不用改 JS。"""
+    tiers 只剩 label（档名跟着清单走，前端不必硬编码中文），**每日次数已作废**：
+    现在的花费口径是"每个模型一次扣几点"，写在 models[].points 里。"""
     try:
         data = json.loads(AI_MODELS_PATH.read_text(encoding="utf-8"))
         models = [m for m in data.get("models", [])
                   if isinstance(m, dict) and isinstance(m.get("id"), str) and m["id"]]
         if not models:
             raise ValueError("models 为空")
-        tiers = {}
-        for key, ent in (data.get("tiers") or {}).items():
-            if not isinstance(ent, dict):
-                continue
+        for m in models:
             try:
-                daily = int(ent.get("daily"))
+                m["points"] = max(0.0, float(m.get("points", DEFAULT_MODEL_POINTS)))
             except (TypeError, ValueError):
-                continue
-            if daily < 0:
-                continue
-            tiers[str(key)] = {"label": str(ent.get("label") or key), "daily": daily}
+                m["points"] = DEFAULT_MODEL_POINTS
+        tiers = {str(k): {"label": str((v or {}).get("label") or k)}
+                 for k, v in (data.get("tiers") or {}).items() if isinstance(v, (dict, type(None)))}
         for tier, ent in _fallback_tiers().items():
             tiers.setdefault(tier, ent)
         return models, tiers
     except (OSError, ValueError, AttributeError, TypeError):
         app.logger.warning("ai_models.json 读取失败，退回内置兜底清单", exc_info=True)
-        return AI_MODEL_FALLBACK, _fallback_tiers()
+        return [dict(m) for m in AI_MODEL_FALLBACK], _fallback_tiers()
 
 
 def _model_index():
-    """ID 索引 + 档位额度。AI_USER_DAILY_QUOTA 环境变量压过清单里的 standard 档，
-    部署时临时调额度不用重新打包。"""
+    """ID 索引 + 档位标签。"""
     models, tiers = _model_catalog()
-    env_daily = os.environ.get("AI_USER_DAILY_QUOTA")
-    if env_daily:
-        try:
-            tiers.setdefault("standard", {"label": AI_TIER_LABELS["standard"]})["daily"] = max(0, int(env_daily))
-        except ValueError:
-            app.logger.warning("AI_USER_DAILY_QUOTA 不是整数，忽略（%r）", env_daily)
     return {m["id"]: m for m in models}, tiers
 
 
@@ -1043,12 +1177,7 @@ def _resolve_model(username, kind, settings):
         if kind != "vision" or m.get("vision"):
             return m
     return {"id": default, "name": default, "vision": kind != "text",
-            "tier": "standard", "note": "不在清单内，按标准档计"}
-
-
-def _tier_daily(tiers, tier):
-    ent = tiers.get(tier) or tiers.get("standard")
-    return int(ent["daily"]) if ent else AI_TIER_DEFAULTS["standard"]
+            "tier": "standard", "points": DEFAULT_MODEL_POINTS, "note": "不在清单内，按标准档计"}
 
 
 def _tier_label(tiers, tier):
@@ -1057,13 +1186,14 @@ def _tier_label(tiers, tier):
 
 
 def _model_options(username):
-    """给前端用的清单：标注每个模型可进哪个槽、属哪档、该档日额度多少。"""
+    """给前端用的清单：每个模型可进哪个槽、属哪档、一次扣几点。"""
     index, tiers = _model_index()
     pref = _user_ai_prefs(username)
     return {
         "models": [{"id": m["id"], "name": m.get("name") or m["id"],
                     "vision": bool(m.get("vision")), "tier": m.get("tier", "standard"),
-                    "note": m.get("note", ""), "daily": _tier_daily(tiers, m.get("tier", "standard"))}
+                    "note": m.get("note", ""),
+                    "points": max(0.0, float(m.get("points", DEFAULT_MODEL_POINTS)))}
                    for m in index.values()],
         "tiers": tiers,
         "selected": {"vision": pref.get("vision"), "text": pref.get("text")},
@@ -1115,7 +1245,6 @@ def api_ai_solve():
     picked = _resolve_model(session.get("user", "-"), "vision", settings)
     model = picked["id"]
     g.ai_model = model
-    g.ai_tier = picked.get("tier", "standard")
 
     image = data.get("image") or ""
     text = (data.get("text") or "").strip()
@@ -1129,8 +1258,8 @@ def api_ai_solve():
     except OSError as e:
         return jsonify({"ok": False, "error": f"读取 System Prompt 失败：{e}"}), 500
 
-    # 校验全通过后才计数：零模型调用的请求（空 body/无 Key/读 prompt 失败）不消耗配额
-    limited = _ai_rate_check(session.get("user", "-"), g.ai_tier)
+    # 校验全通过后才过闸：零模型调用的请求（空 body/无 Key/读 prompt 失败）不消耗额度
+    limited = _ai_rate_check(session.get("user", "-"), model)
     if limited:
         return limited
 
@@ -1158,6 +1287,7 @@ def api_ai_solve():
     content, err = _chat_completion(base, api_key, payload, AI_SOLVE_TIMEOUT)
     if err:
         return err
+    _points_charge(session.get("user", "-"), model)   # 模型真答了才扣；非法 JSON 重试不重复扣
 
     parsed = extract_json(content)
     if not isinstance(parsed, dict):
@@ -1219,11 +1349,10 @@ def api_ai_tutor():
     picked = _resolve_model(session.get("user", "-"), kind, settings)
 
     # 校验全通过后才计数：零模型调用的请求（空 messages/无 Key/读 prompt 失败）不消耗配额
-    limited = _ai_rate_check(session.get("user", "-"), picked.get("tier", "standard"))
+    limited = _ai_rate_check(session.get("user", "-"), picked["id"])
     if limited:
         return limited
     g.ai_model = picked["id"]
-    g.ai_tier = picked.get("tier", "standard")
 
     # 首条 user 消息若带图片，则按多模态格式构造（与 solve 路由一致的 dataURL 归一化）
     if image and not image.startswith("data:"):
@@ -1248,6 +1377,7 @@ def api_ai_tutor():
     content, err = _chat_completion(settings["baseUrl"], api_key, payload, AI_TUTOR_TIMEOUT)
     if err:
         return err
+    _points_charge(session.get("user", "-"), picked["id"])
 
     parsed = extract_json(content)
     if not isinstance(parsed, dict):
@@ -1276,11 +1406,10 @@ def api_ai_optimize_extract():
         return jsonify({"ok": False, "error": f"读取 Step 1 System Prompt 失败：{e}"}), 500
     picked = _resolve_model(session.get("user", "-"), "text", settings)
     # 校验全通过后才计数（Q-0 硬红线，与 solve/tutor 一致）
-    limited = _ai_rate_check(session.get("user", "-"), picked.get("tier", "standard"))
+    limited = _ai_rate_check(session.get("user", "-"), picked["id"])
     if limited:
         return limited
     g.ai_model = picked["id"]
-    g.ai_tier = picked.get("tier", "standard")
     payload = {
         "model": picked["id"],
         "temperature": 0,
@@ -1292,6 +1421,7 @@ def api_ai_optimize_extract():
     content, err = _chat_completion(settings["baseUrl"], settings["apiKey"], payload, AI_OPTIMIZE_TIMEOUT)
     if err:
         return err
+    _points_charge(session.get("user", "-"), picked["id"])
     parsed = extract_json(content)
     if not isinstance(parsed, dict):
         # 单轮失败重试一次（与 solve 同思路：追加纠正消息）
@@ -1339,11 +1469,10 @@ def api_ai_optimize_refine():
     except OSError as e:
         return jsonify({"ok": False, "error": f"读取 Step 2 System Prompt 失败：{e}"}), 500
     picked = _resolve_model(session.get("user", "-"), "text", settings)
-    limited = _ai_rate_check(session.get("user", "-"), picked.get("tier", "standard"))
+    limited = _ai_rate_check(session.get("user", "-"), picked["id"])
     if limited:
         return limited
     g.ai_model = picked["id"]
-    g.ai_tier = picked.get("tier", "standard")
     user_blob = "原始提示词：\n```\n" + prompt + "\n```\n\n用户澄清回答：\n" + json.dumps(cleaned, ensure_ascii=False, indent=2)
     payload = {
         "model": picked["id"],
@@ -1356,6 +1485,7 @@ def api_ai_optimize_refine():
     content, err = _chat_completion(settings["baseUrl"], settings["apiKey"], payload, AI_OPTIMIZE_TIMEOUT)
     if err:
         return err
+    _points_charge(session.get("user", "-"), picked["id"])
     parsed = extract_json(content)
     if not isinstance(parsed, dict) or not isinstance(parsed.get("optimized_markdown"), str):
         # 兜底：模型直接吐 markdown 也接受
@@ -1750,11 +1880,10 @@ def api_ai_diagnose():
     # （由管理员保证它支持联网）。
     picked = _catalog_entry(settings["searchModel"])
 
-    limited = _ai_rate_check(session.get("user", "-"), picked.get("tier", "standard"))   # 校验全通过才计数（Q-0 硬红线）
+    limited = _ai_rate_check(session.get("user", "-"), picked["id"])   # 校验全通过才过闸（Q-0 硬红线）
     if limited:
         return limited
     g.ai_model = picked["id"]
-    g.ai_tier = picked.get("tier", "standard")
 
     user_payload = "\n".join([
         "作品标题：" + rec["title"],
@@ -1776,6 +1905,7 @@ def api_ai_diagnose():
     content, err = _chat_completion(settings["baseUrl"], settings["apiKey"], payload, AI_DIAGNOSE_TIMEOUT)
     if err:
         return err
+    _points_charge(session.get("user", "-"), picked["id"])
     parsed = extract_json(content)
     if not isinstance(parsed, dict):
         payload["messages"] = payload["messages"] + [
@@ -1863,9 +1993,10 @@ def _ai_usage_recent(username, limit=12):
 def _account_snapshot(username):
     """当前用户的账户概览。
 
-    额度刻意读**进程内的实时计数器**（_ai_daily_users / _ai_daily_global / _ai_calls），
-    不去统计持久日志：真正拦请求的就是这几个数，面板若按日志算就会出现
-    「显示还剩 3 次、点下去说已用完」的自相矛盾。代价是服务重启后计数重新累计，
+    点数余额刻意读**闸门自己结算出来的那份**（_ai_usage_snapshot → _points_state），
+    不去统计持久日志：真正拦请求的就是那个数，面板若按日志算就会出现
+    「显示还剩 3 点、点下去说点数不足」的自相矛盾。
+    余额本身持久在 config/users.json 里（重启不丢）；只有"今日已扣/频控"是进程内的，
     这一点在界面上如实标注，不假装精确。"""
     now = time.time()
     with _ai_rate_lock:
@@ -1902,14 +2033,24 @@ def _account_snapshot(username):
         "ok": True,
         "user": username,
         "quota": {
-            "tiers": usage["tiers"],
+            "points": usage["points"],
+            "plan": usage["plan"],
+            "plan_label": usage["label"],
+            "monthly_points": usage["monthly_points"],
+            "daily_points": usage["daily_points"],
+            "day_spent": usage["day_spent"],
+            "rollover_cap": usage["rollover_cap"],
+            "period": usage["period"],
+            "grant_at": usage["grant_at"],
+            "point_value_yuan": usage["point_value_yuan"],
             "reset_in": reset_in,
             "reset_at": time.strftime("%Y-%m-%d %H:%M", time.localtime(reset_epoch)),
             "cooldown": cooldown,
             "window": AI_RATE_WINDOW,
             "window_limit": AI_RATE_LIMIT,
-            # 计数器是进程内的，重启即清零：界面上必须说明，否则用户以为数字是账本
-            "volatile": True,
+            # 余额是持久的，但"今日已扣"和频控窗口是进程内的：界面上必须说清楚，
+            # 否则用户会把重启后归零的今日数当成账本。
+            "counters_volatile": True,
         },
         "global": {"used": usage["global_used"], "cap": usage["global_cap"]},
         "works": works,

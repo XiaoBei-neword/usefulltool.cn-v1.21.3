@@ -70,15 +70,17 @@
 .acm-kv { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); font-size: var(--fs-sm); color: var(--muted); }
 .acm-kv b { color: var(--text); font-variant-numeric: tabular-nums; }
 
-/* 分档额度：一档一行，条子按各自的档位上限算百分比（不是一根总条，混着看会误判） */
-.acm-tiers { display: flex; flex-direction: column; gap: var(--sp-2); }
-.acm-tier {
-  display: grid; grid-template-columns: 96px 1fr auto; align-items: center;
-  gap: var(--sp-3); font-size: var(--fs-sm);
+/* 点数余额：一个大数 + 今日已扣的进度条（余额持久，今日计数是进程内的） */
+.acm-points { display: flex; align-items: baseline; gap: var(--sp-3); flex-wrap: wrap; }
+.acm-points b { font-size: 34px; font-weight: 700; color: var(--primary-ink); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.acm-points-cap { font-size: var(--fs-sm); color: var(--muted); }
+.acm-points-cap b { color: var(--text); font-weight: 600; }
+.acm-day { display: flex; flex-direction: column; gap: 5px; }
+.acm-day-head {
+  display: flex; justify-content: space-between; gap: var(--sp-3);
+  font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums;
 }
-.acm-tier-name { font-weight: 600; color: var(--text); }
-.acm-tier-num { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.acm-tier.is-full .acm-tier-num { color: var(--err-ink); }
+.acm-day-head b { color: var(--text); }
 
 /* 模型选择 */
 .acm-pick { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); }
@@ -121,7 +123,6 @@
 @media (max-width: 560px) {
   .acm-card { padding: var(--sp-3); }
   .acm-row-meta { margin-left: 0; flex-basis: 100%; }
-  .acm-tier { grid-template-columns: 76px 1fr auto; gap: var(--sp-2); }
   .acm-field { flex-basis: 100%; }
   .ac-pop { width: min(268px, calc(100vw - 16px)); }
 }
