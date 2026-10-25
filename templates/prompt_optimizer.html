@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-<!-- templates/prompt_optimizer.html — 提示词优化器（2026-10-25 接入左侧栏外壳；Stepper + 对比区不变） -->
+{% from "_icons.html" import icon_arrow_up with context %}
+<!-- templates/prompt_optimizer.html — 提示词优化器（2026-10-25 改对话式：消息流 + 底部常驻输入） -->
 {% block title %}那些实用工具们 — 提示词优化器{% endblock %}
 {% block body_id %}page-prompt-optimizer{% endblock %}
 
@@ -10,63 +11,47 @@
 
 {% block content %}
 <main class="po-main">
-  <header class="page-head">
-    <h1>提示词优化器</h1>
-    <p>让 AI 编程 / Vibecoding 拿到更清晰的目标</p>
+  <header class="page-head po-page-head">
+    <div class="po-page-head-txt">
+      <h1>提示词优化器</h1>
+      <p>贴一句想法，AI 提取要点、追问澄清、出成稿；成稿后继续说怎么改，一轮轮改到能直接用</p>
+    </div>
+    <button id="po-new" class="btn po-new" type="button" hidden>开始新对话</button>
   </header>
 
-  <!-- 步骤指示器 -->
-  <div class="stepper" id="po-stepper">
-    <div class="step is-current" data-step="1"><span class="step-num"><span class="num">1</span></span><span class="step-label">粘贴原始提示词</span></div>
-    <span class="step-bar" data-bar="1"></span>
-    <div class="step" data-step="2"><span class="step-num"><span class="num">2</span></span><span class="step-label">提取与澄清</span></div>
-    <span class="step-bar" data-bar="2"></span>
-    <div class="step" data-step="3"><span class="step-num"><span class="num">3</span></span><span class="step-label">生成优化结果</span></div>
+  <!-- 对话流 -->
+  <section class="po-chat glass-card" id="po-chat">
+    <div class="po-empty" id="po-empty">
+      <span class="po-empty-orb" data-qwen-icon="40"></span>
+      <h2>把要交给 AI 的提示词贴进来</h2>
+      <p>我会先列出提取到的要点、问几个澄清问题，再给出结构化版本。之后你可以直接说
+        「再精简一点」「补一条错误处理要求」「技术栈改成 Vue3」，我基于上一版继续改。</p>
+      <div class="po-quick" id="po-quick">
+        <span class="po-quick-tip">快速模板：</span>
+        <button class="po-chip" type="button" data-tpl="code">写代码</button>
+        <button class="po-chip" type="button" data-tpl="copy">写文案</button>
+        <button class="po-chip" type="button" data-tpl="data">数据分析</button>
+        <button class="po-chip" type="button" data-tpl="agent">做 Agent</button>
+      </div>
+    </div>
+    <ol class="po-msgs" id="po-msgs"></ol>
+  </section>
+
+  <!-- 常驻输入：Enter 发送，Shift+Enter 换行 -->
+  <form class="po-composer" id="po-composer" autocomplete="off">
+    <textarea id="po-input" rows="1" maxlength="8000"
+      placeholder="粘贴你要给 AI 的提示词，例如：帮我做一个记账小程序，能记收支、有图表……"></textarea>
+    <button id="po-send" class="po-send" type="submit" disabled aria-label="发送">
+      {{ icon_arrow_up(18) }}
+    </button>
+  </form>
+  <div class="po-composer-foot">
+    <p id="po-status" class="po-status" role="status"></p>
+    <span class="po-count" id="po-count">0 / 8000</span>
   </div>
 
-  <!-- 输入卡 -->
-  <section class="po-card glass-card">
-    <div class="po-quick" id="po-quick">
-      <span class="po-quick-tip">快速模板：</span>
-      <button class="po-chip" type="button" data-tpl="code">写代码</button>
-      <button class="po-chip" type="button" data-tpl="copy">写文案</button>
-      <button class="po-chip" type="button" data-tpl="data">数据分析</button>
-      <button class="po-chip" type="button" data-tpl="agent">做 Agent</button>
-    </div>
-    <textarea id="po-input" placeholder="粘贴你要给 AI 的提示词，例如：帮我做一个记账小程序，能记收支、有图表……"></textarea>
-    <div class="po-count" id="po-count">0 / 8000</div>
-    <button id="po-go" class="btn btn-primary po-go" disabled>提取与澄清 →</button>
-    <p id="po-status" class="po-status" role="status"></p>
-  </section>
-
-  <!-- 第一步结果：分析 + 澄清题 -->
-  <section id="po-analysis" class="po-card glass-card" hidden></section>
-
-  <!-- 第二步结果：原 vs 优化 对比 -->
-  <section id="po-output" class="po-card glass-card" hidden>
-    <div class="po-out-head">
-      <h2>优化结果对比</h2>
-      <div class="po-out-actions">
-        <button id="po-copy" class="btn">复制到剪贴板</button>
-        <button id="po-download" class="btn btn-primary">下载 .md</button>
-      </div>
-    </div>
-    <div class="po-compare">
-      <div class="po-pane">
-        <h3 class="po-pane-title">原始提示词</h3>
-        <pre id="po-original" class="po-original"></pre>
-      </div>
-      <div class="po-pane">
-        <h3 class="po-pane-title po-pane-title-ok">优化后提示词</h3>
-        <div id="po-markdown" class="po-markdown"></div>
-      </div>
-    </div>
-    <div id="po-notes" class="po-notes"></div>
-    <pre id="po-md-source" hidden></pre>
-  </section>
-
-  <!-- 历史对话记录（仅优化器；按用户隔离） -->
-  <section id="po-history" class="po-card glass-card">
+  <!-- 历史对话记录（仅优化器；按用户隔离）。一条记录 = 一段完整对话 -->
+  <section id="po-history" class="po-card glass-card" hidden>
     <div class="po-hist-head">
       <h2>历史对话记录</h2>
       <span class="po-hist-tip" id="po-hist-tip">记录保留 10 天，逾期自动删除</span>
@@ -75,27 +60,9 @@
     <ul id="po-history-list" class="po-history-list"><li class="po-empty">加载中…</li></ul>
   </section>
 
-  <!-- 单条记录详情 -->
-  <section id="po-history-view" class="po-card glass-card" hidden>
-    <div class="po-out-head">
-      <h2 id="po-hv-title">记录详情</h2>
-      <div class="po-out-actions">
-        <button id="po-hv-copy" class="btn">复制</button>
-        <button id="po-hv-download" class="btn btn-primary">下载 .md</button>
-        <button id="po-hv-close" class="btn">返回</button>
-      </div>
-    </div>
-    <div class="po-compare">
-      <div class="po-pane"><h3 class="po-pane-title">原始提示词</h3><pre id="po-hv-original" class="po-original"></pre></div>
-      <div class="po-pane"><h3 class="po-pane-title po-pane-title-ok">优化后提示词</h3><div id="po-hv-markdown" class="po-markdown"></div></div>
-    </div>
-    <div id="po-hv-clar" class="po-hv-clar"></div>
-    <div id="po-hv-notes" class="po-notes"></div>
-  </section>
-
   <div class="info-alert po-foot-note">
     <span class="ia-icon" aria-hidden="true">💡</span>
-    <span>AI 服务由服务器共用 Key 提供（{{ ai_model }}）。语音输入/复制需 HTTPS，站点启用 HTTPS 后（浏览器信任自签证书）即可使用。
+    <span>AI 服务由服务器共用 Key 提供（{{ ai_model }}）。每轮续问都是一次独立调用，按所选模型扣点。语音输入/复制需 HTTPS，站点启用 HTTPS 后（浏览器信任自签证书）即可使用。
       <a href="{{ url_for('prompt_pricing') }}">升级方案</a>
     </span>
   </div>

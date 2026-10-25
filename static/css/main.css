@@ -433,25 +433,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
 }
 .error-box p { color: var(--err); }
 
-/* ---------- 全站共用组件（UI 统一 2026-10-13；仅供优化器页与后续页复用） ---------- */
-
-/* 步骤指示器 Stepper：横向进度节点，当前步高亮、已完成步绿勾 */
-.stepper { display: flex; align-items: center; gap: 6px; margin: 0 0 var(--sp-4); }
-.stepper .step { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-sm); }
-.stepper .step-num {
-  width: 26px; height: 26px; flex: none; border-radius: 50%;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: var(--border); color: var(--muted); font-weight: 600; font-size: 13px;
-  transition: all .2s ease;
-}
-.stepper .step-bar { width: 34px; height: 2px; background: var(--border); border-radius: 2px; }
-.stepper .step.is-current { color: var(--text); font-weight: 600; }
-.stepper .step.is-current .step-num { background: var(--primary); color: var(--on-accent); box-shadow: 0 0 0 4px rgba(37,99,235,.18); }
-.stepper .step.is-done { color: var(--success-ink); }
-.stepper .step.is-done .step-num { background: var(--success); color: var(--on-accent); }
-.stepper .step.is-done .step-num::after { content: '\2713'; }
-.stepper .step.is-done .step-num .num { display: none; }
-.stepper .step-bar.is-done { background: var(--success); }
+/* ---------- 全站共用组件（UI 统一 2026-10-13） ---------- */
 
 /* 玻璃拟态卡片 → 全站跟随后改「平铺白卡 + 边框 + 柔影」。
    类名保留（prompt_optimizer.html 在用），只换实现：Education 方向规范要求默认表面是平的，

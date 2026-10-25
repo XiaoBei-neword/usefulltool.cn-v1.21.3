@@ -31,6 +31,7 @@ AI_CONFIG_PATH = BASE_DIR / "config" / "ai_config.json"
 AI_TUTOR_PROMPT_PATH = BASE_DIR / "config" / "ai_tutor_prompt.md"
 PROMPT_OPT_EXTRACT_PATH = BASE_DIR / "config" / "ai_prompt_optimizer_extract.md"
 PROMPT_OPT_REFINE_PATH = BASE_DIR / "config" / "ai_prompt_optimizer_refine.md"
+PROMPT_OPT_REVISE_PATH = BASE_DIR / "config" / "ai_prompt_optimizer_revise.md"
 AI_MODELS_PATH = BASE_DIR / "config" / "ai_models.json"     # 模型清单（入库公开配置）
 PORTAL_PATH = BASE_DIR / "config" / "portal.json"
 OPT_HIST_PATH = BASE_DIR / "config" / "optimizer_history.json"   # 提示词优化器对话记录（私有，gitignore）
@@ -83,6 +84,8 @@ AI_USAGE_LOG = BASE_DIR / "logs" / "ai_usage.log"
 MAX_TEXT_LEN = 2000          # text 参数最大长度
 MAX_PROMPT_INPUT_LEN = 8000  # 提示词优化器单次输入原始提示词的最大字符数
 OPT_HIST_KEEP = 50           # 每用户保留的优化器对话记录条数上限（超出丢最旧）
+OPT_REVISE_INSTRUCTION_LEN = 2000   # 多轮续问：单轮用户要求的最大字符数
+OPT_HIST_MAX_TURNS = 60             # 单条记录里最多存多少个对话轮次（超出丢中间、留首尾）
 # 优化器对话记录保留天数：超期即删（老板 2026-10-21 直令）。0 或负数=不按时间删，只按条数截断。
 OPT_HIST_KEEP_DAYS = int(os.environ.get("OPT_HIST_KEEP_DAYS", "10"))
 
@@ -553,24 +556,53 @@ def _save_opt_history(hist):
 
 def _opt_summarize(rec):
     first_line = next((ln.strip() for ln in rec.get("original", "").splitlines() if ln.strip()), "")
+    turns = rec.get("turns")
     return {
         "id": rec["id"], "created_at": rec["created_at"], "model": rec.get("model", ""),
         "title": first_line[:60], "original_len": len(rec.get("original", "")),
         "result_len": len(rec.get("optimized_markdown", "")),
         "clar_count": len(rec.get("clarifications", [])),
+        # 对话式改版后一条记录=一段对话；列表要能报出轮次数与最后一次改动时间
+        "turn_count": len(turns) if isinstance(turns, list) else 0,
+        "updated_at": rec.get("updated_at") or rec["created_at"],
     }
+
+
+def _opt_turn(role, text, notes=None, model=None):
+    """一条对话轮次。文本按 MAX_PROMPT_INPUT_LEN 截——气泡渲染的是用户自己的内容，不该被悄悄丢。"""
+    t = {"role": role, "text": (text or "")[:MAX_PROMPT_INPUT_LEN],
+         "at": time.strftime("%Y-%m-%d %H:%M:%S")}
+    if notes:
+        t["notes"] = [str(n)[:500] for n in notes[:8]]
+    if model:
+        t["model"] = model
+    return t
+
+
+def _opt_trim_turns(turns):
+    """轮次封顶：留第一条用户输入 + 最近的若干轮。中间被丢的是过程稿，不是用户的原始诉求。"""
+    if len(turns) <= OPT_HIST_MAX_TURNS:
+        return turns
+    head = turns[:1]
+    tail = turns[-(OPT_HIST_MAX_TURNS - 1):]
+    return head + tail
 
 
 def _opt_record(user, original, clarifications, parsed, model):
     """落一条记录（新者在前），每用户截断到 OPT_HIST_KEEP。best-effort：任何异常只记日志，绝不影响本次优化返回。"""
+    md = parsed.get("optimized_markdown", "") if isinstance(parsed, dict) else ""
+    notes = parsed.get("notes", []) if isinstance(parsed, dict) else []
     rec = {
         "id": secrets.token_hex(8),
         "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "original": original[:MAX_PROMPT_INPUT_LEN],
         "clarifications": clarifications,
-        "optimized_markdown": parsed.get("optimized_markdown", "") if isinstance(parsed, dict) else "",
-        "notes": parsed.get("notes", []) if isinstance(parsed, dict) else [],
+        "optimized_markdown": md,
+        "notes": notes,
         "model": model,
+        # 对话式改版：记录本身就是一段完整对话，重放时不必再拼别的字段
+        "turns": _opt_trim_turns([_opt_turn("user", original),
+                                  _opt_turn("ai", md, notes, model)]),
     }
     try:
         with _opt_lock:
@@ -582,6 +614,47 @@ def _opt_record(user, original, clarifications, parsed, model):
         app.logger.warning("优化器对话记录写入失败", exc_info=True)
         return None
     return rec["id"]
+
+
+def _opt_apply_revision(user, rid, instruction, parsed, model):
+    """把一轮续问并回原记录（追加 turns + 覆盖当前版本）。
+    rid 缺失/不属于本人/记录已过期被清 → 退化成新建一条记录，绝不静默丢掉这一轮。"""
+    md = parsed.get("optimized_markdown", "") if isinstance(parsed, dict) else ""
+    notes = parsed.get("notes", []) if isinstance(parsed, dict) else []
+    now = time.strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        with _opt_lock:
+            hist = _load_opt_history()
+            bucket = hist.setdefault(user, [])
+            rec = next((r for r in bucket if isinstance(r, dict) and r.get("id") == rid), None)
+            if isinstance(rec, dict):
+                turns = rec.get("turns")
+                if not isinstance(turns, list):      # 改版前落的老记录没有 turns，按字段补一条骨架
+                    turns = [_opt_turn("user", rec.get("original", "")),
+                             _opt_turn("ai", rec.get("optimized_markdown", ""),
+                                       rec.get("notes"), rec.get("model"))]
+                rec["turns"] = _opt_trim_turns(turns + [_opt_turn("user", instruction),
+                                                        _opt_turn("ai", md, notes, model)])
+                rec["optimized_markdown"] = md
+                rec["notes"] = notes
+                rec["model"] = model
+                rec["updated_at"] = now
+                saved_id = rid
+            else:
+                rec = {
+                    "id": secrets.token_hex(8), "created_at": now,
+                    "original": instruction[:MAX_PROMPT_INPUT_LEN],
+                    "clarifications": [], "optimized_markdown": md, "notes": notes, "model": model,
+                    "turns": [_opt_turn("user", instruction), _opt_turn("ai", md, notes, model)],
+                }
+                bucket.insert(0, rec)
+                _opt_prune(hist)
+                saved_id = rec["id"]
+            _save_opt_history(hist)
+    except Exception:
+        app.logger.warning("优化器续问写回失败", exc_info=True)
+        return None
+    return saved_id
 
 
 def login_required(fn):
@@ -1504,6 +1577,71 @@ def api_ai_optimize_refine():
         else:
             return jsonify({"ok": False, "error": "模型返回不是合法 JSON", "raw": (content or "")[:800]}), 502
     hist_id = _opt_record(session.get("user", "-"), prompt, cleaned, parsed, picked["id"])
+    return jsonify({"ok": True, "data": parsed, "history_id": hist_id})
+
+
+@app.route("/api/ai/optimize_revise", methods=["POST"])
+@login_required
+def api_ai_optimize_revise():
+    """提示词优化器多轮续问：给「原始提示词 + 当前版本 + 本轮要求」，重出整篇新版。
+    限流前置、上游成功才扣点，与另两步同一红线次序；本轮并回原记录而非新起一条。"""
+    data = request.get_json(silent=True) or {}
+    raw_prompt = data.get("prompt")
+    raw_current = data.get("current")
+    raw_instr = data.get("instruction")
+    rid = data.get("history_id")
+    if not isinstance(raw_prompt, str) or not raw_prompt.strip():
+        return jsonify({"ok": False, "error": "缺少原始提示词"}), 400
+    if len(raw_prompt) > MAX_PROMPT_INPUT_LEN:
+        return jsonify({"ok": False, "error": f"原始提示词过长（最多 {MAX_PROMPT_INPUT_LEN} 字符）"}), 400
+    if not isinstance(raw_current, str) or not raw_current.strip():
+        return jsonify({"ok": False, "error": "缺少当前版本：请先完成一次优化，再提修改要求"}), 400
+    if len(raw_current) > MAX_PROMPT_INPUT_LEN:
+        return jsonify({"ok": False, "error": f"当前版本过长（最多 {MAX_PROMPT_INPUT_LEN} 字符）"}), 400
+    if not isinstance(raw_instr, str) or not raw_instr.strip():
+        return jsonify({"ok": False, "error": "请输入这一轮的修改要求"}), 400
+    if len(raw_instr) > OPT_REVISE_INSTRUCTION_LEN:
+        return jsonify({"ok": False, "error": f"修改要求过长（最多 {OPT_REVISE_INSTRUCTION_LEN} 字符）"}), 400
+    if not isinstance(rid, str):
+        rid = ""
+    instruction = raw_instr.strip()
+    settings = _ai_settings()
+    if not settings["apiKey"]:
+        return jsonify({"ok": False, "error": "服务器未配置 AI API Key（config/ai_config.json 或环境变量 AI_API_KEY）"}), 500
+    try:
+        prompt_tpl = PROMPT_OPT_REVISE_PATH.read_text(encoding="utf-8")
+    except OSError as e:
+        return jsonify({"ok": False, "error": f"读取续问 System Prompt 失败：{e}"}), 500
+    picked = _resolve_model(session.get("user", "-"), "text", settings)
+    limited = _ai_rate_check(session.get("user", "-"), picked["id"])
+    if limited:
+        return limited
+    g.ai_model = picked["id"]
+    user_blob = (
+        "原始提示词：\n```\n" + raw_prompt.strip() + "\n```\n\n"
+        "当前版本（请以此为基线）：\n```\n" + raw_current.strip() + "\n```\n\n"
+        "本轮修改要求：" + instruction
+    )
+    payload = {
+        "model": picked["id"],
+        "temperature": 0,
+        "messages": [
+            {"role": "system", "content": prompt_tpl},
+            {"role": "user", "content": user_blob},
+        ],
+    }
+    content, err = _chat_completion(settings["baseUrl"], settings["apiKey"], payload, AI_OPTIMIZE_TIMEOUT)
+    if err:
+        return err
+    _points_charge(session.get("user", "-"), picked["id"])
+    parsed = extract_json(content)
+    if not isinstance(parsed, dict) or not isinstance(parsed.get("optimized_markdown"), str):
+        # 兜底：模型直接吐 markdown 也接受（与 Step 2 同一处理）
+        if isinstance(content, str) and content.strip():
+            parsed = {"optimized_markdown": content.strip(), "notes": []}
+        else:
+            return jsonify({"ok": False, "error": "模型返回不是合法 JSON", "raw": (content or "")[:800]}), 502
+    hist_id = _opt_apply_revision(session.get("user", "-"), rid, instruction, parsed, picked["id"])
     return jsonify({"ok": True, "data": parsed, "history_id": hist_id})
 
 
