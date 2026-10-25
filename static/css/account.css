@@ -18,6 +18,9 @@
   display: flex; flex-direction: column; gap: var(--sp-2);
   animation: ac-in .18s ease-out;
 }
+/* author 样式的 display:flex 会盖掉 [hidden] 的 UA display:none，
+   不补这条时未悬停的预览卡会明晃晃躺在每页最底下 */
+.ac-pop[hidden] { display: none; }
 @keyframes ac-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 
 .ac-card-head { display: flex; align-items: center; gap: var(--sp-2); }

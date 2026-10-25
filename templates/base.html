@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<!-- templates/base.html — 全站外壳：左侧导航 + 内容区（2026-10-25 按 DeepTutor 参考改版）。
+     内页只负责内容，不再各自画顶栏；侧栏与主题/账户入口只在这里维护一份。
+     模拟器（/simulator）保持整屏工作区，不套这个壳；登录页也不套。 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){try{var s=localStorage.getItem('sz_theme');var d=s?s===('dark'):!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+  <title>{% block title %}那些实用工具们{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v=build_tag) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/shell.css', v=build_tag) }}">
+  {# 悬停账户卡（account.js）全站都在用，所以这份样式跟着壳走，内页不再各引一次 #}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/account.css', v=build_tag) }}">
+  {% block head %}{% endblock %}
+</head>
+<body id="{% block body_id %}page-shell{% endblock %}" class="has-side">
+  {% from "_icons.html" import tool_icon, brand_mark with context %}
+  {%- set me = session.get('user') or '' -%}
+  {%- set cur = request.path -%}
+
+  <header class="shell-topbar">
+    <button class="shell-menu" id="shell-menu" type="button" aria-controls="shell-side"
+            aria-expanded="false" aria-label="打开导航">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <a class="shell-brand shell-brand--bar" href="{{ url_for('portal') }}">
+      {{ brand_mark(20) }}<span>那些实用工具们</span>
+    </a>
+  </header>
+
+  <aside class="shell-side" id="shell-side">
+    <a class="shell-brand" href="{{ url_for('portal') }}">
+      {{ brand_mark(22) }}<span>那些实用工具们</span>
+    </a>
+
+    <nav class="shell-nav" aria-label="主导航">
+      <a class="shell-link{% if cur in ['/portal', '/'] %} is-active{% endif %}"
+         href="{{ url_for('portal') }}"{% if cur in ['/portal', '/'] %} aria-current="page"{% endif %}>
+        {{ tool_icon('home', 18) }}<span>主页</span>
+      </a>
+      {%- for c in nav_cards %}
+      {%- set ext = (c.path or '').startswith('http') %}
+      {%- set here = cur == c.path or (c.path == '/solver' and cur == '/simulator') %}
+      <a class="shell-link{% if here %} is-active{% endif %}" href="{{ c.path }}"
+         {%- if ext %} target="_blank" rel="noopener"{% endif %}
+         {%- if here %} aria-current="page"{% endif %}>
+        {{ tool_icon(c.icon, 18) }}<span>{{ c.nav or c.name }}</span>
+        {%- if ext %}<span class="shell-ext" aria-hidden="true">↗</span>{% endif %}
+      </a>
+      {%- endfor %}
+    </nav>
+
+    <div class="shell-foot">
+      <a class="shell-link{% if cur == '/account' %} is-active{% endif %}"
+         href="{{ url_for('account') }}"{% if cur == '/account' %} aria-current="page"{% endif %}>
+        {{ tool_icon('user', 18) }}<span>账户中心</span>
+      </a>
+      <a class="shell-link{% if cur == '/prompt-optimizer/pricing' %} is-active{% endif %}"
+         href="{{ url_for('prompt_pricing') }}"{% if cur == '/prompt-optimizer/pricing' %} aria-current="page"{% endif %}>
+        {{ tool_icon('tag', 18) }}<span>点数与方案</span>
+      </a>
+
+      {# 昼夜键的宿主：theme.js 会把按钮并进这里（没宿主才退回 fixed 悬浮）。
+         与用户/退出分开三行，各是各的，不粘成一簇。 #}
+      <div id="sz-theme-host" class="shell-theme"></div>
+
+      {%- if me %}
+      <a class="shell-user" id="shell-user" href="{{ url_for('account') }}">
+        <span class="avatar" aria-hidden="true">{{ me[0] | upper }}</span>
+        <span class="who">{{ me }}</span>
+      </a>
+      <form class="shell-logout" method="post" action="{{ url_for('logout') }}">
+        <button type="submit">退出登录</button>
+      </form>
+      {%- endif %}
+    </div>
+  </aside>
+  <div class="shell-scrim" id="shell-scrim" hidden></div>
+
+  {% block content %}{% endblock %}
+
+  <script src="{{ url_for('static', filename='js/theme.js', v=build_tag) }}"></script>
+  <script src="{{ url_for('static', filename='js/account.js', v=build_tag) }}"></script>
+  <script src="{{ url_for('static', filename='js/shell.js', v=build_tag) }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

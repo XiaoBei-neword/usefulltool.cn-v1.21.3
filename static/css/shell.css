@@ -1,0 +1,170 @@
+/* static/css/shell.css — 全站外壳（2026-10-25 按 DeepTutor 参考改版）
+ *
+ * 要点：左侧固定窄侧栏（248px）+ 浅灰画布 + 扁平白卡；≤1023px 侧栏收成抽屉，顶部一条细栏。
+ * 所有颜色只消费 main.css 的 var()，这里只新增「图标底板」四个柔和色（含夜间档），
+ * 不在其他地方硬编码色值。
+ */
+
+:root {
+  --shell-w: 248px;
+  /* 柔和图标底板：白卡上低饱和、夜间降亮提字，配色只服务图标，不承载语义 */
+  --tile-amber-bg: #fbf1e3;  --tile-amber-ink: #9a5b28;
+  --tile-violet-bg: #f1effc; --tile-violet-ink: #574dbb;
+  --tile-green-bg: #eaf5ef;  --tile-green-ink: #2c6f4f;
+  --tile-blue-bg: #eaf1fb;   --tile-blue-ink: #2e5c9e;
+  --tile-rose-bg: #fbeef0;   --tile-rose-ink: #a24a58;
+  --side-hover: rgba(31, 41, 55, .055);
+  --side-active: rgba(31, 41, 55, .075);
+}
+
+[data-theme="dark"] {
+  --tile-amber-bg: #3a2f22;  --tile-amber-ink: #e9bd8d;
+  --tile-violet-bg: #2e2b46; --tile-violet-ink: #c3bbff;
+  --tile-green-bg: #20362c;  --tile-green-ink: #8fd7b4;
+  --tile-blue-bg: #22304a;   --tile-blue-ink: #9dc0f0;
+  --tile-rose-bg: #3a2529;   --tile-rose-ink: #f0a7b2;
+  --side-hover: rgba(255, 255, 255, .06);
+  --side-active: rgba(255, 255, 255, .09);
+}
+
+/* ---------- 桌面：侧栏固定，正文让出宽度 ---------- */
+@media (min-width: 1024px) {
+  body.has-side { padding-left: var(--shell-w); }
+}
+.shell-side {
+  position: fixed; left: 0; top: 0; bottom: 0; width: var(--shell-w); z-index: 80;
+  display: flex; flex-direction: column; gap: var(--sp-2);
+  padding: 18px 14px 14px; overflow-y: auto;
+  background: var(--panel); border-right: 1px solid var(--border);
+}
+.shell-brand {
+  display: flex; align-items: center; gap: 10px; flex: none;
+  padding: 4px 10px 14px; text-decoration: none;
+  color: var(--text); font-size: 15px; font-weight: 600; letter-spacing: -.01em;
+}
+.shell-brand svg { flex: none; color: var(--primary-ink); }
+.shell-brand span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.shell-nav { display: flex; flex-direction: column; gap: 2px; }
+.shell-link {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 10px; border-radius: 10px;
+  color: var(--muted); text-decoration: none;
+  font-size: 13.5px; line-height: 1.3; white-space: nowrap;
+  transition: background .12s, color .12s;
+}
+.shell-link svg { flex: none; opacity: .9; }
+.shell-link:hover { background: var(--side-hover); color: var(--text); }
+.shell-link.is-active { background: var(--side-active); color: var(--text); font-weight: 600; }
+.shell-link.is-active svg { opacity: 1; }
+.shell-link:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.shell-link .shell-ext { margin-left: auto; font-size: 11px; opacity: .6; }
+
+.shell-foot {
+  margin-top: auto; padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 2px;
+}
+
+/* 昼夜键：theme.js 注入 #sz-theme-host 后长成一行普通导航项，不再是右上角悬浮胶囊 */
+.shell-theme { display: block; }
+#sz-theme-host .sz-theme-toggle,
+#sz-theme-host .sz-theme-toggle.is-inline {
+  position: relative; top: auto; right: auto; left: auto; z-index: auto;
+  display: flex; justify-content: flex-start; gap: 10px; margin: 0;
+  width: 100%; padding: 9px 10px; border: 0; border-radius: 10px;
+  background: transparent; box-shadow: none;
+  color: var(--muted); font-size: 13.5px; font-weight: 400; line-height: 1.3;
+}
+#sz-theme-host .sz-theme-toggle:hover,
+#sz-theme-host .sz-theme-toggle.is-inline:hover {
+  background: var(--side-hover); color: var(--text);
+  transform: none; box-shadow: none; border: 0;
+}
+#sz-theme-host .sz-theme-toggle::before { display: none; }
+#sz-theme-host .sz-theme-icon-wrap { width: 18px; height: 18px; }
+#sz-theme-host .sz-theme-label { min-width: 0; text-align: left; }
+[data-theme="dark"] #sz-theme-host .sz-theme-toggle { background: transparent; box-shadow: none; }
+
+.shell-user {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 10px;
+  color: var(--text); text-decoration: none; font-size: 13.5px; cursor: pointer;
+  transition: background .12s;
+}
+.shell-user:hover { background: var(--side-hover); }
+.shell-user:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.shell-user .avatar {
+  width: 28px; height: 28px; flex: none; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--primary); color: var(--on-accent);
+  font-size: 12px; font-weight: 600;
+}
+.shell-user .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* account.js 会给锚点加 .ac-anchor（悬停加下划线）：侧栏这行本身已可点，别再划线 */
+.shell-user.ac-anchor:hover { text-decoration: none; }
+
+.shell-logout button {
+  width: 100%; padding: 7px 10px; border: 0; border-radius: 10px;
+  background: none; color: var(--faint); text-align: left;
+  font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.shell-logout button:hover { background: var(--side-hover); color: var(--text); }
+.shell-logout button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+.shell-scrim { display: none; }
+
+/* ---------- 窄屏：抽屉 + 顶部细栏（无 JS 也能读，JS 只负责开关） ---------- */
+@media (max-width: 1023px) {
+  .shell-topbar {
+    display: flex; align-items: center; gap: 10px;
+    position: sticky; top: 0; z-index: 70;
+    height: 56px; padding: 0 14px;
+    background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  .shell-brand--bar { padding: 0; font-size: 14.5px; }
+  .shell-menu {
+    width: 38px; height: 38px; flex: none; display: grid; place-items: center;
+    border: 0; border-radius: 10px; background: transparent;
+    color: var(--text); cursor: pointer;
+  }
+  .shell-menu:hover { background: var(--side-hover); }
+  .shell-menu:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+  .shell-side {
+    width: min(300px, 86vw);
+    transform: translateX(-102%);
+    transition: transform .22s ease;
+    box-shadow: var(--shadow-float);
+    border-right: 1px solid var(--border);
+  }
+  body.is-nav-open .shell-side { transform: none; }
+  body.is-nav-open .shell-scrim {
+    display: block; position: fixed; inset: 0; z-index: 75;
+    background: rgba(20, 22, 25, .38);
+  }
+  body.is-nav-open { overflow: hidden; }
+}
+
+@media (min-width: 1024px) {
+  .shell-topbar { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell-side { transition: none; }
+}
+
+/* ---------- 内页通用：页内标题 ---------- */
+.page-head { margin: 0 0 4px; }
+.shell-main .page-head { margin-bottom: 18px; }
+.page-head h1 { margin: 0 0 4px; font-size: 24px; font-weight: 600; letter-spacing: -.02em; line-height: 1.3; }
+.page-head p { margin: 0; color: var(--muted); font-size: var(--fs-md); line-height: 1.6; }
+
+/* ---------- 通用内容容器（主页、模板选择页用；其余页仍用自己的 .xx-main） ---------- */
+.shell-main { width: 100%; max-width: 1060px; margin: 0 auto; padding: 34px 32px 72px; }
+.shell-main.is-wide { max-width: 1180px; }
+
+@media (max-width: 900px) {
+  .shell-main { padding: 24px 18px 56px; }
+  .page-head h1 { font-size: 22px; }
+}

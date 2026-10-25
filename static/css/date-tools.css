@@ -57,7 +57,7 @@
   font-size: var(--fs-lg); font-weight: 600; color: var(--text);
   font-variant-numeric: tabular-nums; line-height: 1.35; word-break: break-word;
 }
-.dt-cell.is-lead .dt-num { font-size: var(--fs-2xl); color: var(--primary-ink); }
+.dt-cell.is-lead .dt-num { font-size: var(--fs-2xl); color: var(--primary-ink); text-wrap: balance; }
 .dt-cap { font-size: var(--fs-xs); color: var(--muted); }
 
 .dt-note { margin: 0; font-size: var(--fs-sm); color: var(--muted); line-height: 1.7; }

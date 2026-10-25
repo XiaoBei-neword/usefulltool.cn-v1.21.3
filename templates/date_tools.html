@@ -1,120 +1,110 @@
-<!DOCTYPE html>
+{% extends "base.html" %}
 <!-- templates/date_tools.html — 日期换算小工具：原生日历控件 + 纯前端计算，不占 AI 额度 -->
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script>(function(){try{var s=localStorage.getItem('sz_theme');var d=s?s===('dark'):!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
-  <title>那些实用工具们 — 日期换算</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v=build_tag) }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css', v=build_tag) }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/account.css', v=build_tag) }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/date-tools.css', v=build_tag) }}">
-</head>
-<body id="page-date-tools">
-  <header class="site-header">
-    <a class="back-home" href="{{ url_for('portal') }}">← 主页</a>
+{% block title %}那些实用工具们 — 日期换算{% endblock %}
+{% block body_id %}page-date-tools{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/date-tools.css', v=build_tag) }}">
+{% endblock %}
+
+{% block content %}
+<main class="dt-main">
+  <header class="page-head">
     <h1>日期换算</h1>
-    <p>算两天相差多少天、日期加减推算 —— 用系统日历选日期，结果即时更新</p>
-    <form class="logout-form" method="post" action="{{ url_for('logout') }}">
-      <span class="who">当前用户：{{ user }}</span>
-      <button class="btn" type="submit">退出登录</button>
-    </form>
+    <p>算两天相差多少天、日期加减推算——用系统日历选日期，结果即时更新</p>
   </header>
 
-  <main class="dt-main">
-    <!-- ① 日期间隔 -->
-    <section class="dt-card glass-card">
-      <h2 class="dt-h">两个日期相差多少天</h2>
-      <div class="dt-fields">
-        <label class="dt-field">
-          <span class="dt-label">起始日期</span>
-          <input type="date" id="dt-from">
-        </label>
-        <span class="dt-arrow" aria-hidden="true">→</span>
-        <label class="dt-field">
-          <span class="dt-label">结束日期</span>
-          <input type="date" id="dt-to">
-        </label>
-        <label class="dt-check">
-          <input type="checkbox" id="dt-inclusive">
-          <span>算头也算尾（含首尾两天）</span>
-        </label>
-      </div>
-      <p class="dt-err" id="dt-gap-err" role="alert" hidden></p>
-      <div class="dt-results" id="dt-gap-out">
-        <div class="dt-cell is-lead"><span class="dt-num" id="g-days">—</span><span class="dt-cap">相差天数</span></div>
-        <div class="dt-cell"><span class="dt-num" id="g-ymd">—</span><span class="dt-cap">按年月日拆</span></div>
-        <div class="dt-cell"><span class="dt-num" id="g-weeks">—</span><span class="dt-cap">折合周数</span></div>
-        <div class="dt-cell"><span class="dt-num" id="g-months">—</span><span class="dt-cap">折合月数</span></div>
-        <div class="dt-cell"><span class="dt-num" id="g-work">—</span><span class="dt-cap">工作日（周一~周五）</span></div>
-        <div class="dt-cell"><span class="dt-num" id="g-rest">—</span><span class="dt-cap">周末天数</span></div>
-        <div class="dt-cell"><span class="dt-num" id="g-hours">—</span><span class="dt-cap">合计小时</span></div>
-        <div class="dt-cell"><span class="dt-num" id="g-leap">—</span><span class="dt-cap">途经闰年</span></div>
-      </div>
-      <p class="dt-note" id="dt-gap-note"></p>
-    </section>
+  <!-- ① 日期间隔 -->
+  <section class="dt-card glass-card">
+    <h2 class="dt-h">两个日期相差多少天</h2>
+    <div class="dt-fields">
+      <label class="dt-field">
+        <span class="dt-label">起始日期</span>
+        <input type="date" id="dt-from">
+      </label>
+      <span class="dt-arrow" aria-hidden="true">→</span>
+      <label class="dt-field">
+        <span class="dt-label">结束日期</span>
+        <input type="date" id="dt-to">
+      </label>
+      <label class="dt-check">
+        <input type="checkbox" id="dt-inclusive">
+        <span>算头也算尾（含首尾两天）</span>
+      </label>
+    </div>
+    <p class="dt-err" id="dt-gap-err" role="alert" hidden></p>
+    <div class="dt-results" id="dt-gap-out">
+      <div class="dt-cell is-lead"><span class="dt-num" id="g-days">—</span><span class="dt-cap">相差天数</span></div>
+      <div class="dt-cell"><span class="dt-num" id="g-ymd">—</span><span class="dt-cap">按年月日拆</span></div>
+      <div class="dt-cell"><span class="dt-num" id="g-weeks">—</span><span class="dt-cap">折合周数</span></div>
+      <div class="dt-cell"><span class="dt-num" id="g-months">—</span><span class="dt-cap">折合月数</span></div>
+      <div class="dt-cell"><span class="dt-num" id="g-work">—</span><span class="dt-cap">工作日（周一~周五）</span></div>
+      <div class="dt-cell"><span class="dt-num" id="g-rest">—</span><span class="dt-cap">周末天数</span></div>
+      <div class="dt-cell"><span class="dt-num" id="g-hours">—</span><span class="dt-cap">合计小时</span></div>
+      <div class="dt-cell"><span class="dt-num" id="g-leap">—</span><span class="dt-cap">途经闰年</span></div>
+    </div>
+    <p class="dt-note" id="dt-gap-note"></p>
+  </section>
 
-    <!-- ② 日期推算 -->
-    <section class="dt-card glass-card">
-      <h2 class="dt-h">从某天往前 / 往后推</h2>
-      <div class="dt-fields">
-        <label class="dt-field">
-          <span class="dt-label">基准日期</span>
-          <input type="date" id="dt-base">
-        </label>
-        <label class="dt-field dt-field-narrow">
-          <span class="dt-label">数值</span>
-          <input type="number" id="dt-amount" value="30" step="1">
-        </label>
-        <label class="dt-field dt-field-narrow">
-          <span class="dt-label">方向</span>
-          <select id="dt-dir">
-            <option value="1">往后（未来）</option>
-            <option value="-1">往前（过去）</option>
-          </select>
-        </label>
-        <label class="dt-field dt-field-narrow">
-          <span class="dt-label">单位</span>
-          <select id="dt-unit">
-            <option value="day">天</option>
-            <option value="week">周</option>
-            <option value="month">月</option>
-            <option value="year">年</option>
-          </select>
-        </label>
-      </div>
-      <p class="dt-err" id="dt-shift-err" role="alert" hidden></p>
-      <div class="dt-results">
-        <div class="dt-cell is-lead"><span class="dt-num" id="s-date">—</span><span class="dt-cap">目标日期</span></div>
-        <div class="dt-cell"><span class="dt-num" id="s-week">—</span><span class="dt-cap">星期几</span></div>
-        <div class="dt-cell"><span class="dt-num" id="s-days">—</span><span class="dt-cap">实际相差天数</span></div>
-        <div class="dt-cell"><span class="dt-num" id="s-zodiac">—</span><span class="dt-cap">生肖 / 星座</span></div>
-      </div>
-      <p class="dt-note" id="dt-shift-note"></p>
-    </section>
+  <!-- ② 日期推算 -->
+  <section class="dt-card glass-card">
+    <h2 class="dt-h">从某天往前 / 往后推</h2>
+    <div class="dt-fields">
+      <label class="dt-field">
+        <span class="dt-label">基准日期</span>
+        <input type="date" id="dt-base">
+      </label>
+      <label class="dt-field dt-field-narrow">
+        <span class="dt-label">数值</span>
+        <input type="number" id="dt-amount" value="30" step="1">
+      </label>
+      <label class="dt-field dt-field-narrow">
+        <span class="dt-label">方向</span>
+        <select id="dt-dir">
+          <option value="1">往后（未来）</option>
+          <option value="-1">往前（过去）</option>
+        </select>
+      </label>
+      <label class="dt-field dt-field-narrow">
+        <span class="dt-label">单位</span>
+        <select id="dt-unit">
+          <option value="day">天</option>
+          <option value="week">周</option>
+          <option value="month">月</option>
+          <option value="year">年</option>
+        </select>
+      </label>
+    </div>
+    <p class="dt-err" id="dt-shift-err" role="alert" hidden></p>
+    <div class="dt-results">
+      <div class="dt-cell is-lead"><span class="dt-num" id="s-date">—</span><span class="dt-cap">目标日期</span></div>
+      <div class="dt-cell"><span class="dt-num" id="s-week">—</span><span class="dt-cap">星期几</span></div>
+      <div class="dt-cell"><span class="dt-num" id="s-days">—</span><span class="dt-cap">实际相差天数</span></div>
+      <div class="dt-cell"><span class="dt-num" id="s-zodiac">—</span><span class="dt-cap">生肖 / 星座</span></div>
+    </div>
+    <p class="dt-note" id="dt-shift-note"></p>
+  </section>
 
-    <!-- ③ 距今倒数 -->
-    <section class="dt-card glass-card">
-      <h2 class="dt-h">离今天还有多久</h2>
-      <div class="dt-fields">
-        <label class="dt-field">
-          <span class="dt-label">目标日期</span>
-          <input type="date" id="dt-target">
-        </label>
-        <span class="dt-today">今天：<b id="dt-today"></b></span>
-      </div>
-      <div class="dt-results">
-        <div class="dt-cell is-lead"><span class="dt-num" id="t-days">—</span><span class="dt-cap" id="t-cap">相差天数</span></div>
-        <div class="dt-cell"><span class="dt-num" id="t-ymd">—</span><span class="dt-cap">年月日拆解</span></div>
-        <div class="dt-cell"><span class="dt-num" id="t-next">—</span><span class="dt-cap">下一次同期</span></div>
-        <div class="dt-cell"><span class="dt-num" id="t-pct">—</span><span class="dt-cap">今年已过</span></div>
-      </div>
-    </section>
-  </main>
+  <!-- ③ 距今倒数 -->
+  <section class="dt-card glass-card">
+    <h2 class="dt-h">离今天还有多久</h2>
+    <div class="dt-fields">
+      <label class="dt-field">
+        <span class="dt-label">目标日期</span>
+        <input type="date" id="dt-target">
+      </label>
+      <span class="dt-today">今天：<b id="dt-today"></b></span>
+    </div>
+    <div class="dt-results">
+      <div class="dt-cell is-lead"><span class="dt-num" id="t-days">—</span><span class="dt-cap" id="t-cap">相差天数</span></div>
+      <div class="dt-cell"><span class="dt-num" id="t-ymd">—</span><span class="dt-cap">年月日拆解</span></div>
+      <div class="dt-cell"><span class="dt-num" id="t-next">—</span><span class="dt-cap">下一次同期</span></div>
+      <div class="dt-cell"><span class="dt-num" id="t-pct">—</span><span class="dt-cap">今年已过</span></div>
+    </div>
+  </section>
+</main>
+{% endblock %}
 
-  <script src="{{ url_for('static', filename='js/theme.js', v=build_tag) }}"></script>
-  <script src="{{ url_for('static', filename='js/account.js', v=build_tag) }}"></script>
-  <script src="{{ url_for('static', filename='js/date-tools.js', v=build_tag) }}"></script>
-</body>
-</html>
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/date-tools.js', v=build_tag) }}"></script>
+{% endblock %}

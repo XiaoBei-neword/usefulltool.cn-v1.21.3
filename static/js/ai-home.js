@@ -101,5 +101,22 @@
       onImage: (d) => { aiImage = d; },
     });
     $('ai-solve').addEventListener('click', solve);
+
+    // 主页提问卡先把题目存进 sessionStorage 再跳过来：这里预填并滚到 AI 面板。
+    // 只预填、不自动发起——一次调用要扣点，得让用户看清模型后自己按。
+    try {
+      const pre = sessionStorage.getItem('sz_ask_text');
+      if (pre) {
+        sessionStorage.removeItem('sz_ask_text');
+        const ta = $('ai-text');
+        if (ta) {
+          ta.value = pre;
+          ta.dispatchEvent(new Event('input', { bubbles: true }));
+          const sec = document.getElementById('ai-home');
+          if (sec) sec.scrollIntoView({ block: 'start', behavior: 'smooth' });
+          ta.focus({ preventScroll: true });
+        }
+      }
+    } catch (e) { /* 隐私模式没有 sessionStorage：手动贴一次即可 */ }
   });
 })();

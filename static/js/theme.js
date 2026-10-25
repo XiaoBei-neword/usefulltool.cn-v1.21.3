@@ -61,7 +61,9 @@
     // 按钮组。再悬浮一个 fixed 胶囊就会压上去（胶囊从 40px 圆变宽胶囊后必现）。
     // 所以有宿主时把按钮并进那一簇交给 flex 排间距——flex 流里两个兄弟不可能重叠；
     // 只有登录页这类既无页头簇又无工具栏的页面才退回 fixed 悬浮。
-    var host = null, hosts = ['.site-header .logout-form', '#toolbar'];
+    // 2026-10-25：内页改成左侧栏后，昼夜键固定在侧栏底部独立成行（#sz-theme-host），
+    // 与用户/退出分开；不要再回到「和头像粘一簇」的老样子。
+    var host = null, hosts = ['#sz-theme-host', '.site-header .logout-form', '#toolbar'];
     for (var i = 0; i < hosts.length && !host; i++) {
       host = document.querySelector(hosts[i]);
     }

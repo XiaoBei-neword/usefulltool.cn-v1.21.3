@@ -1,0 +1,55 @@
+{# templates/_icons.html — 全站图标宏（1.7px 单线描边 + currentColor）。
+   语义键由 config/portal.json 的 icon 字段决定；新增工具时在这里补一支。
+   独立成宏是为了侧栏（base.html）和卡片（portal.html）画同一套图标，不各写一份。 #}
+
+{% macro brand_mark(size=22) -%}
+<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+     stroke-linecap="round" role="img" aria-label="那些实用工具们：一条带刻度的数轴与一个动点">
+  <title>品牌标：数轴 + 动点</title>
+  <path d="M2 12h20"/><path d="M5 12v3M9 12v4M13 12v3M17 12v4M21 12v3"/>
+  <circle cx="9" cy="8" r="2.4" fill="currentColor" stroke="none"/>
+</svg>
+{%- endmacro %}
+
+{% macro tool_icon(key, size=20) -%}
+<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  {%- if key == 'home' -%}
+    <path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-6h5v6"/>
+  {%- elif key == 'user' -%}
+    <circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/>
+  {%- elif key == 'tag' -%}
+    <path d="M20.6 13.4 12 22l-9-9V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/>
+  {%- elif key == 'axis' -%}
+    <path d="M2 15h20"/><path d="M19 12l3 3-3 3"/><path d="M6 15v-2M11 15v-3M16 15v-2"/>
+    <circle cx="8" cy="7" r="2.2"/><path d="M10.4 7h6a2 2 0 0 1 0 4h-2"/>
+  {%- elif key == 'prompt' -%}
+    <path d="M3 6h11M3 11h8M3 16h11"/><path d="M17 14l4 4M21 14l-4 4"/>
+  {%- elif key == 'text' -%}
+    <path d="M4 7h16M4 12h10M4 17h13"/><path d="M17 9v8M14 12l3-3 3 3"/>
+  {%- elif key == 'date' -%}
+    <rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>
+    <path d="M8 14h2M13 14h3"/><path d="M8 18h2M13 18h3"/>
+  {%- elif key == 'works' -%}
+    <path d="M12 3l8 4.5-8 4.5-8-4.5L12 3z"/><path d="M4 12l8 4.5 8-4.5"/><path d="M4 16.5L12 21l8-4.5"/>
+  {%- elif key == 'meal' -%}
+    <path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M7 8c0-2 1-3 1-5M12 8c0-2 1-3 1-5M17 8c0-2 1-3 1-5"/>
+  {%- else -%}
+    <rect x="3" y="5" width="18" height="14" rx="2" stroke-dasharray="4 4"/><path d="M12 9v4l2.5 1.5"/>
+  {%- endif -%}
+</svg>
+{%- endmacro %}
+
+{% macro icon_arrow_up(size=18) -%}
+<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>
+</svg>
+{%- endmacro %}
+
+{% macro icon_arrow_out(size=15) -%}
+<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M7 17L17 7"/><path d="M9 7h8v8"/>
+</svg>
+{%- endmacro %}

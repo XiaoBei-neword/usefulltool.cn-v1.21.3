@@ -1,130 +1,117 @@
-<!DOCTYPE html>
-<!-- templates/account.html — 账户中心：额度 · 我的作品 · 使用记录 · 工具 · 模型设置。
-     数据全部来自 /api/account（与顶栏悬停卡同一份快照，避免两处口径漂移）。 -->
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script>(function(){try{var s=localStorage.getItem('sz_theme');var d=s?s===('dark'):!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
-  <title>那些实用工具们 — 账户中心</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v=build_tag) }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css', v=build_tag) }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/account.css', v=build_tag) }}">
-</head>
-<body id="page-account">
-  <header class="site-header">
-    <a class="back-home" href="{{ url_for('portal') }}">← 主页</a>
+{% extends "base.html" %}
+<!-- templates/account.html — 账户中心：点数 · 我的作品 · 使用记录 · 工具 · 模型设置。
+     数据全部来自 /api/account（与侧栏悬停卡同一份快照，避免两处口径漂移）。 -->
+{% block title %}那些实用工具们 — 账户中心{% endblock %}
+{% block body_id %}page-account{% endblock %}
+
+{% block content %}
+<main class="acm-main">
+  <header class="page-head">
     <h1>账户中心</h1>
-    <p>额度、作品、使用记录、可用工具与模型设置</p>
-    <form class="logout-form" method="post" action="{{ url_for('logout') }}">
-      <span class="who">当前用户：{{ user }}</span>
-      <button class="btn" type="submit">退出登录</button>
-    </form>
+    <p>点数、作品、使用记录、可用工具与模型设置</p>
   </header>
 
-  <main class="acm-main">
-    <p class="acm-err" id="acm-err" role="alert" hidden></p>
+  <p class="acm-err" id="acm-err" role="alert" hidden></p>
 
-    <!-- 我的点数 -->
-    <section class="acm-card glass-card">
-      <div class="acm-head">
-        <h2 class="acm-h">我的点数</h2>
-        <button class="btn acm-refresh" type="button" id="acm-refresh">刷新</button>
+  <!-- 我的点数 -->
+  <section class="acm-card glass-card">
+    <div class="acm-head">
+      <h2 class="acm-h">我的点数</h2>
+      <button class="btn acm-refresh" type="button" id="acm-refresh">刷新</button>
+    </div>
+    <div class="acm-points">
+      <b id="acm-points">—</b>
+      <span class="acm-points-cap">点可用 · <b id="acm-plan">—</b></span>
+    </div>
+    <div class="acm-day">
+      <div class="acm-day-head">
+        <span>今日已扣 <b id="acm-day-spent">—</b></span>
+        <span id="acm-day-cap">—</span>
       </div>
-      <div class="acm-points">
-        <b id="acm-points">—</b>
-        <span class="acm-points-cap">点可用 · <b id="acm-plan">—</b></span>
-      </div>
-      <div class="acm-day">
-        <div class="acm-day-head">
-          <span>今日已扣 <b id="acm-day-spent">—</b></span>
-          <span id="acm-day-cap">—</span>
-        </div>
-        <div class="acm-bar"><div class="acm-bar-fill" id="acm-bar"></div></div>
-      </div>
-      <div class="acm-kv">
-        <span>每月发放 <b id="acm-monthly">—</b></span>
-        <span>下次发点 <b id="acm-grant">—</b></span>
-        <span>滚存封顶 <b id="acm-cap">—</b></span>
-        <span>频控 <b id="acm-window">—</b></span>
-      </div>
-      <p class="acm-note" id="acm-global"></p>
-      <p class="acm-note">
-        点数<b>按模型扣</b>：Max 档一次贵、经济档一次便宜，具体每个模型扣几点写在「升级方案」的扣点表里。
-        余额存在你的账号里、重启不丢；<b>今日已扣</b>与频控是本地服务当日计数，重启后重新累计，
-        所以这两个数是"当前进程看到的"，不是历史账本。要看长一点的历史可看下方「使用记录」。
-      </p>
-      <div class="acm-head">
-        <a class="btn btn-primary" href="{{ url_for('prompt_pricing') }}">升级方案</a>
-        <span class="acm-note">人工开通：付款备注写上用户名，通常当天到账。</span>
-      </div>
-    </section>
+      <div class="acm-bar"><div class="acm-bar-fill" id="acm-bar"></div></div>
+    </div>
+    <div class="acm-kv">
+      <span>每月发放 <b id="acm-monthly">—</b></span>
+      <span>下次发点 <b id="acm-grant">—</b></span>
+      <span>滚存封顶 <b id="acm-cap">—</b></span>
+      <span>频控 <b id="acm-window">—</b></span>
+    </div>
+    <p class="acm-note" id="acm-global"></p>
+    <p class="acm-note">
+      点数<b>按模型扣</b>：Max 档一次贵、经济档一次便宜，具体每个模型扣几点写在「升级方案」的扣点表里。
+      余额存在你的账号里、重启不丢；<b>今日已扣</b>与频控是本地服务当日计数，重启后重新累计，
+      所以这两个数是"当前进程看到的"，不是历史账本。要看长一点的历史可看下方「使用记录」。
+    </p>
+    <div class="acm-head">
+      <a class="btn btn-primary" href="{{ url_for('prompt_pricing') }}">升级方案</a>
+      <span class="acm-note">人工开通：付款备注写上用户名，通常当天到账。</span>
+    </div>
+  </section>
 
-    <!-- 我的作品 -->
-    <section class="acm-card glass-card">
-      <div class="acm-head">
-        <h2 class="acm-h">我的作品</h2>
-        <a class="btn acm-refresh" href="{{ url_for('works') }}">去作品交流区</a>
-      </div>
-      <div class="acm-kv">
-        <span>共 <b id="acm-works-n">—</b> 件</span>
-        <span>占用 <b id="acm-works-bytes">—</b></span>
-        <span>个人空间上限 <b id="acm-works-quota">—</b></span>
-      </div>
-      <p class="acm-note">上传的文件在服务器上永不解压；单文件与个人空间上限见作品页说明。</p>
-    </section>
+  <!-- 我的作品 -->
+  <section class="acm-card glass-card">
+    <div class="acm-head">
+      <h2 class="acm-h">我的作品</h2>
+      <a class="btn acm-refresh" href="{{ url_for('works') }}">去作品交流区</a>
+    </div>
+    <div class="acm-kv">
+      <span>共 <b id="acm-works-n">—</b> 件</span>
+      <span>占用 <b id="acm-works-bytes">—</b></span>
+      <span>个人空间上限 <b id="acm-works-quota">—</b></span>
+    </div>
+    <p class="acm-note">上传的文件在服务器上永不解压；单文件与个人空间上限见作品页说明。</p>
+  </section>
 
-    <!-- 使用记录 -->
-    <section class="acm-card glass-card">
-      <div class="acm-head">
-        <h2 class="acm-h">最近使用记录</h2>
-        <span class="acm-note" id="acm-hist-n"></span>
-      </div>
-      <ul class="acm-list" id="acm-recent"><li class="acm-empty">加载中…</li></ul>
-      <p class="acm-note">只列出<b>你自己</b>的调用；含接口、模型、耗时与状态码。被频控拦下的会标成 429。</p>
-    </section>
+  <!-- 使用记录 -->
+  <section class="acm-card glass-card">
+    <div class="acm-head">
+      <h2 class="acm-h">最近使用记录</h2>
+      <span class="acm-note" id="acm-hist-n"></span>
+    </div>
+    <ul class="acm-list" id="acm-recent"><li class="acm-empty">加载中…</li></ul>
+    <p class="acm-note">只列出<b>你自己</b>的调用；含接口、模型、耗时与状态码。被频控拦下的会标成 429。</p>
+  </section>
 
-    <!-- 工具 -->
-    <section class="acm-card glass-card">
-      <div class="acm-head"><h2 class="acm-h">可用工具</h2></div>
-      <ul class="acm-list" id="acm-tools"><li class="acm-empty">加载中…</li></ul>
-    </section>
+  <!-- 工具 -->
+  <section class="acm-card glass-card">
+    <div class="acm-head"><h2 class="acm-h">可用工具</h2></div>
+    <ul class="acm-list" id="acm-tools"><li class="acm-empty">加载中…</li></ul>
+  </section>
 
-    <!-- 模型设置 -->
-    <section class="acm-card glass-card">
-      <div class="acm-head"><h2 class="acm-h">模型设置</h2></div>
-      <div class="acm-pick">
-        <label class="acm-field" for="acm-pick-vision">
-          <span class="acm-field-cap">拍照 / 视觉解题</span>
-          <select id="acm-pick-vision"></select>
-        </label>
-        <label class="acm-field" for="acm-pick-text">
-          <span class="acm-field-cap">讲解 / 提示词优化</span>
-          <select id="acm-pick-text"></select>
-        </label>
-        <button class="btn btn-primary" type="button" id="acm-save-model">保存</button>
-        <span class="acm-note" id="acm-pick-state"></span>
-      </div>
-      <p class="acm-note">
-        两个槽各管一摊：<b>解题槽只会用具备视觉理解的模型</b>，不支持图片的模型在这个下拉里是灰的。
-        选了更贵的档，当日次数也就更少（见上方额度）。「跟随服务器默认」表示不单独设，跟着管理员配的那个走。
-      </p>
-      <div class="acm-kv">
-        <span>服务器默认（解题） <b id="acm-model">—</b></span>
-        <span>侵权诊断模型 <b id="acm-search-model">—</b></span>
-        <span>服务端密钥 <b id="acm-key">—</b></span>
-      </div>
-      <p class="acm-note">
-        侵权初诊<b>固定用服务器配的联网模型</b>，不参与上面的选择——它靠联网检索判断相似作品，
-        换成不能联网的模型会凭记忆编结论，那比报错更坑。模型清单真源是
-        <code>config/ai_models.json</code>，密钥在 <code>config/ai_config.json</code> 或环境变量
-        <code>AI_MODEL</code> / <code>AI_SEARCH_MODEL</code>，都只有改服务器配置才能动。
-      </p>
-    </section>
-  </main>
+  <!-- 模型设置 -->
+  <section class="acm-card glass-card">
+    <div class="acm-head"><h2 class="acm-h">模型设置</h2></div>
+    <div class="acm-pick">
+      <label class="acm-field" for="acm-pick-vision">
+        <span class="acm-field-cap">拍照 / 视觉解题</span>
+        <select id="acm-pick-vision"></select>
+      </label>
+      <label class="acm-field" for="acm-pick-text">
+        <span class="acm-field-cap">讲解 / 提示词优化</span>
+        <select id="acm-pick-text"></select>
+      </label>
+      <button class="btn btn-primary" type="button" id="acm-save-model">保存</button>
+      <span class="acm-note" id="acm-pick-state"></span>
+    </div>
+    <p class="acm-note">
+      两个槽各管一摊：<b>解题槽只会用具备视觉理解的模型</b>，不支持图片的模型在这个下拉里是灰的。
+      选了更贵的档，当日可扣的点数也就更少（见上方点数）。「跟随服务器默认」表示不单独设，跟着管理员配的那个走。
+    </p>
+    <div class="acm-kv">
+      <span>服务器默认（解题） <b id="acm-model">—</b></span>
+      <span>侵权诊断模型 <b id="acm-search-model">—</b></span>
+      <span>服务端密钥 <b id="acm-key">—</b></span>
+    </div>
+    <p class="acm-note">
+      侵权初诊<b>固定用服务器配的联网模型</b>，不参与上面的选择——它靠联网检索判断相似作品，
+      换成不能联网的模型会凭记忆编结论，那比报错更坑。模型清单真源是
+      <code>config/ai_models.json</code>，密钥在 <code>config/ai_config.json</code> 或环境变量
+      <code>AI_MODEL</code> / <code>AI_SEARCH_MODEL</code>，都只有改服务器配置才能动。
+    </p>
+  </section>
+</main>
+{% endblock %}
 
-  <script src="{{ url_for('static', filename='js/theme.js', v=build_tag) }}"></script>
-  <script src="{{ url_for('static', filename='js/account.js', v=build_tag) }}"></script>
-  <script src="{{ url_for('static', filename='js/account-page.js', v=build_tag) }}"></script>
-</body>
-</html>
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/account-page.js', v=build_tag) }}"></script>
+{% endblock %}

@@ -4,14 +4,16 @@
      这一版推翻 10-13 的 slate/blue 冷灰蓝底，属老板明示的决策，非编码者擅自改动。）
      ★ 生产 CSS 里不用 color-mix()：Chromium < 111 / Safari < 16.2 不支持，
        一旦不支持派生色整页掉色。下面的值是把设计稿的 color-mix 结果按 OKLab 实算后落成的显式值。 */
-  --bg: #fffcf5;
+  /* 2026-10-25 按 DeepTutor 参考：画布从暖白改为更中性的浅灰，白卡才立得起来
+     （暖白底 + 白卡对比太弱，整页看着像一张纸）。文字对比度不降，仍是 WCAG AA 以上。 */
+  --bg: #f6f6f3;
   --panel: #ffffff;
-  --surface-2: #f7f4ec;
-  --border: #d9d9d6;
-  --border-strong: #b9b9b3;
-  --text: #1f2937;
-  --muted: #5f666f;
-  --faint: #6c727a;
+  --surface-2: #f0f0eb;
+  --border: #e3e3dd;
+  --border-strong: #ccccc5;
+  --text: #1f2328;
+  --muted: #5c6268;
+  --faint: #6b7078;
   /* 主色蓝（单一强调色；深浅两档 + 浅底 + 浅线，不再引入第二色相） */
   --primary: #2563eb;
   --primary-deep: #2559c8;
@@ -47,11 +49,12 @@
   /* 尺度：8px 间距基数 / 圆角升到教育向的圆润档（md 6→8，lg 12→20，xl 16→24）
      --sp-6 为本次新增（48px，仍是 8 的倍数）：portal.css 的大卡留白要用它。 */
   --sp-1: 4px; --sp-2: 8px; --sp-3: 16px; --sp-4: 24px; --sp-5: 32px; --sp-6: 48px;
-  --radius-sm: 2px; --radius-md: 8px; --radius-lg: 20px; --radius-xl: 24px; --radius-pill: 999px;
-  --shadow-card: 0 2px 10px rgba(31, 41, 55, .08);
-  --shadow-pop: 0 6px 24px rgba(31, 41, 55, .10);
-  --shadow-soft: 0 4px 14px rgba(31, 41, 55, .07);
-  --shadow-float: 0 12px 40px rgba(31, 41, 55, .16);
+  --radius-sm: 2px; --radius-md: 10px; --radius-lg: 16px; --radius-xl: 22px; --radius-pill: 999px;
+  /* 阴影降到「一层贴地 + 一层远散」：DeepTutor 的卡靠边框和留白立起来，不靠厚投影 */
+  --shadow-card: 0 1px 2px rgba(31, 41, 55, .05), 0 6px 16px -12px rgba(31, 41, 55, .28);
+  --shadow-pop: 0 2px 6px rgba(31, 41, 55, .06), 0 15px 40px -22px rgba(31, 41, 55, .5);
+  --shadow-soft: 0 1px 2px rgba(31, 41, 55, .04);
+  --shadow-float: 0 12px 40px -18px rgba(31, 41, 55, .45);
   --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-lg: 17px; --fs-xl: 20px; --fs-2xl: 28px; --fs-3xl: 40px;
   --focus-ring: 0 0 0 3px rgba(37, 99, 235, .40);
   /* 动点槽位色（Renderer JS 调色板为真源，此处供面板文字引用） */
@@ -188,6 +191,10 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
 
 /* ---------- 登录/注册页 ---------- */
 .hidden { display: none !important; }
+.visually-hidden {
+  position: absolute !important; width: 1px; height: 1px; margin: -1px;
+  padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
 #page-login {
   min-height: 100vh; display: flex; align-items: center; justify-content: center;
   background: var(--grad-login);
@@ -210,15 +217,15 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
 
 /* ---------- 通用 ---------- */
 .btn {
-  display: inline-block; padding: 6px 14px; border: 1px solid var(--border);
+  display: inline-block; padding: 7px 14px; border: 1px solid var(--border);
   border-radius: var(--radius-md); background: var(--panel); color: var(--text); cursor: pointer;
-  text-decoration: none; font-size: var(--fs-md); line-height: 1.4;
-  transition: all .2s ease;
+  text-decoration: none; font-size: var(--fs-md); line-height: 1.4; white-space: nowrap;
+  transition: background .15s, border-color .15s, color .15s, box-shadow .15s;
 }
-.btn:hover { background: var(--surface-2); transform: translateY(-2px); box-shadow: var(--shadow-soft); }
-.btn:disabled { opacity: .5; cursor: not-allowed; transform: none; box-shadow: none; }
+.btn:hover { background: var(--surface-2); border-color: var(--border-strong); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--on-accent); }
-.btn-primary:hover { background: var(--primary-deep); box-shadow: 0 6px 18px rgba(37, 99, 235, .35); }
+.btn-primary:hover { background: var(--primary-deep); border-color: var(--primary-deep); box-shadow: 0 4px 12px -4px rgba(37, 99, 235, .45); }
 .btn.danger { color: var(--err); }
 
 /* ---------- 首页 ---------- */
@@ -232,26 +239,38 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
 .site-header h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: -.01em; }
 .site-header p { margin: 0; color: var(--muted); font-size: var(--fs-md); }
 .hint-bar {
-  background: var(--primary-wash); border-bottom: 1px solid var(--border);
-  padding: 10px 40px; color: var(--primary-ink);
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-md);
+  padding: 12px 16px; margin: 0 0 14px; color: var(--muted); font-size: var(--fs-sm); line-height: 1.75;
 }
+.hint-bar b { color: var(--text); }
 .selection-bar {
-  display: flex; align-items: center; gap: 10px;
-  padding: 10px 40px; background: var(--panel);
-  border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 14px; background: var(--panel);
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+  position: sticky; top: 12px; z-index: 5; margin-bottom: 16px;
+  box-shadow: 0 1px 2px rgba(31, 41, 55, .04);
 }
 .selection-bar .spacer { flex: 1; }
-#sel-text { font-weight: bold; }
+#sel-text { font-weight: 600; }
+.sel-alt-hint { color: var(--faint); font-weight: 400; }
+/* 窄屏没有 ALT 键，提示只会把「清空 / 进入模拟器」挤到第二行 */
+@media (max-width: 1023px) {
+  .sel-alt-hint { display: none; }
+  .selection-bar .spacer { display: none; }
+  #btn-enter { margin-left: auto; }
+}
+/* 窄屏顶部有 56px 的壳顶栏，选择条吸顶要让开它，别被压在下面 */
+@media (max-width: 1023px) { .selection-bar { top: 64px; } }
 .cards {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 18px; padding: 24px 40px 40px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(264px, 1fr));
+  gap: 14px; padding: 0 0 8px;
 }
 .tpl-card {
   position: relative; background: var(--panel); border: 1px solid var(--border);
   border-radius: var(--radius-lg); padding: var(--sp-3) 18px; cursor: pointer;
-  transition: box-shadow .15s, transform .15s, border-color .15s;
+  transition: box-shadow .15s, border-color .15s, transform .15s;
 }
-.tpl-card:hover { box-shadow: var(--shadow-card); transform: translateY(-2px); }
+.tpl-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-card); transform: translateY(-1px); }
 .tpl-card.selected { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37, 99, 235, .25); }
 .card-head { display: flex; align-items: center; justify-content: space-between; }
 .card-head h3 { margin: 0; font-size: var(--fs-lg); }
@@ -281,6 +300,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
   background: var(--panel); border-bottom: 1px solid var(--border);
   padding: 8px 14px;
 }
+/* 模拟器是全屏工作台，不套侧栏外壳，所以顶栏第一个按钮要能回主页 */
+.sim-back { flex: none; text-decoration: none; }
 .tb-item { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
 .tb-item select, .tb-item input[type="number"] { padding: 3px 6px; }
 .tb-item input[type="number"] { width: 70px; }

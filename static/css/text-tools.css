@@ -13,6 +13,8 @@
   flex: 1; max-width: 1200px; width: 100%; margin: 0 auto;
   padding: var(--sp-5) var(--sp-6);
 }
+/* 容器没有 flex gap，页头自己带下边距 */
+.tt-main .page-head { margin-bottom: var(--sp-4); }
 
 .tt-card {
   display: flex; flex-direction: column; gap: var(--sp-4);

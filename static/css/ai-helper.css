@@ -49,6 +49,8 @@
   object-fit: contain; display: block;
   border: 1px solid var(--border, #d0d7de);
 }
+/* 同上：display:block 会盖掉 [hidden]，没选图时预览框不能占位 */
+#ai-preview[hidden] { display: none; }
 
 #ai-text {
   min-height: 80px; border-radius: 12px;

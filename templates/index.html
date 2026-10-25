@@ -1,26 +1,17 @@
-<!DOCTYPE html>
-<!-- templates/index.html — 首页：模板选择卡片 -->
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script>(function(){try{var s=localStorage.getItem('sz_theme');var d=s?s===('dark'):!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
-  <title>那些实用工具们 — 选择运动模板</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v=build_tag) }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/ai-helper.css', v=build_tag) }}">
-  <!-- P-B：「← 主页」返回链的样式（定义在 portal.css，作用域仅 .back-home，不影响本页其余元素） -->
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css', v=build_tag) }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/account.css', v=build_tag) }}">
-</head>
-<body id="page-index">
-  <header class="site-header">
-    <a class="back-home" href="{{ url_for('portal') }}">← 主页</a>
-    <h1>数轴动点模拟器</h1>
-    <p>解决初中数轴动点问题的可视化工具</p>
-    <form class="logout-form" method="post" action="{{ url_for('logout') }}">
-      <span class="who">当前用户：{{ user }}</span>
-      <button class="btn" type="submit">退出登录</button>
-    </form>
+{% extends "base.html" %}
+<!-- templates/index.html — 数轴动点：模板选择 + AI 读题面板（2026-10-25 接入左侧栏外壳） -->
+{% block title %}那些实用工具们 — 数轴动点{% endblock %}
+{% block body_id %}page-index{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ai-helper.css', v=build_tag) }}">
+{% endblock %}
+
+{% block content %}
+<main class="shell-main is-wide solver-main">
+  <header class="page-head">
+    <h1>数轴动点</h1>
+    <p>选一个运动模板建模，或让 AI 读题后直接生成演示</p>
   </header>
 
   <div class="hint-bar">
@@ -36,7 +27,7 @@
     <a id="btn-enter" class="btn btn-primary" href="/simulator">进入模拟器</a>
   </div>
 
-  <main class="cards" id="template-cards">
+  <div class="cards" id="template-cards">
     {% for t in templates %}
     <div class="tpl-card"
          data-id="{{ t.id }}"
@@ -58,7 +49,7 @@
       <div class="card-foot">ID：{{ t.id }}</div>
     </div>
     {% endfor %}
-  </main>
+  </div>
 
   <!-- 千问解题帮手：模板卡片正下方 -->
   <section id="ai-home">
@@ -84,11 +75,11 @@
       <div id="ai-plan" hidden></div>
     </div>
   </section>
+</main>
+{% endblock %}
 
-  <script src="{{ url_for('static', filename='js/theme.js', v=build_tag) }}"></script>
-  <script src="{{ url_for('static', filename='js/account.js', v=build_tag) }}"></script>
-  <script src="{{ url_for('static', filename='js/ai-common.js', v=build_tag) }}"></script>
-  <script src="{{ url_for('static', filename='js/ui.js', v=build_tag) }}"></script>
-  <script src="{{ url_for('static', filename='js/ai-home.js', v=build_tag) }}"></script>
-</body>
-</html>
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ai-common.js', v=build_tag) }}"></script>
+<script src="{{ url_for('static', filename='js/ui.js', v=build_tag) }}"></script>
+<script src="{{ url_for('static', filename='js/ai-home.js', v=build_tag) }}"></script>
+{% endblock %}

@@ -1,14 +1,10 @@
-/* static/css/prompt-optimizer.css — 提示词优化器页（UI 重构版；共用 .stepper/.glass-card/.info-alert/.skeleton/.spinner 来自 main.css） */
+/* static/css/prompt-optimizer.css — 提示词优化器页（共用 .stepper/.glass-card/.info-alert/.skeleton/.spinner 来自 main.css） */
 
-#page-prompt-optimizer .po-hero {
-  text-align: center; font-size: 24px; font-weight: 300; letter-spacing: 3px;
-  color: var(--muted); margin: 8px 0 20px;
-  text-shadow: 0 0 14px rgba(37, 99, 235, .16);
-}
-
+/* 2026-10-25 接入外壳后不再有页面顶栏，上下留白由本容器自己给 */
 #page-prompt-optimizer .po-main {
-  max-width: 800px; margin: 0 auto; padding: 0 18px 48px;
+  max-width: 820px; margin: 0 auto; padding: 34px 24px 64px;
 }
+.po-main .page-head { margin-bottom: 22px; }
 
 .po-card { padding: 20px 22px; margin-bottom: 18px; }
 .po-card-title { margin: 0 0 10px; font-size: 15px; color: var(--text); }

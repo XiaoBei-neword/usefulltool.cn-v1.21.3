@@ -31,7 +31,12 @@
           badge.hidden = true;
         }
       });
-      selText.textContent = `已选 ${selection.length} 个模板（按住 ALT 可多选）`;
+      selText.textContent = `已选 ${selection.length} 个模板`;
+      // ALT 多选只对键盘有意义；窄屏样式会把这截提示藏起来，别让它把按钮挤换行
+      const altHint = document.createElement('span');
+      altHint.className = 'sel-alt-hint';
+      altHint.textContent = '（按住 ALT 可多选）';
+      selText.appendChild(altHint);
       btnEnter.href = selection.length
         ? '/simulator?ids=' + selection.join(',')
         : '/simulator';
@@ -181,7 +186,7 @@
     refreshAll(true);
     bindToolbar();
     bindTimeline();
-    AC.mountQwenIcons();
+    if (window.AICommon) window.AICommon.mountQwenIcons();
     // F-6：AI 解题落地已拆到 ai-sim.js（排在本文件之后加载），此处走 AISim 接口
     if (window.AISim) window.AISim.initAITeach();
     autoFitView();

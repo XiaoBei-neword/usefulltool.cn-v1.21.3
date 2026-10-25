@@ -80,7 +80,9 @@
     card.hidden = false;
     if (anchor) anchor.setAttribute('aria-expanded', 'true');
     render(cache.data);
-    fetchAccount(false).then(function (d) { if (d && !card.hidden) render(d); });
+    fetchAccount(false).then(function (d) {
+      if (d && !card.hidden) { render(d); position(); }   // 数据到位后卡变高，翻不翻上边要重新量
+    });
   }
 
   function hide() {
@@ -90,21 +92,28 @@
   }
 
   function position() {
-    // 顶栏是普通流、页面可能有横向滚动，用 fixed + 实测矩形最稳；
-    // 右边缘留 8px，窄屏时按卡片宽度往回收，避免溢出视口。
+    // 顶栏是普通流、页面可能有横向滚动，用 fixed + 实测矩形最稳。
+    // 侧栏里的用户落在屏幕左下，卡片要改放右侧、并在贴底时往上翻——
+    // 否则 268px 高的卡会有一半掉到视口外。
     var r = anchor.getBoundingClientRect();
     var w = card.offsetWidth || 268;
+    var h = card.offsetHeight || 260;
     var left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w));
+    var top = r.bottom + 8;
+    if (anchor.closest('.shell-side')) {
+      left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right + 12));
+    }
+    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 8);
     card.style.position = 'fixed';
     card.style.left = left + 'px';
-    card.style.top = (r.bottom + 8) + 'px';
+    card.style.top = top + 'px';
   }
 
   function init() {
-    // 锚点：面板页是整颗用户胶囊，其余内页是「当前用户：xxx」。
-    // 刻意不锚 .logout-form —— 主题切换按钮现在也在那一簇里，
-    // 锚整个簇会变成"鼠标碰一下昼夜键就弹账户卡"。
-    anchor = document.querySelector('#page-portal .user-chip')
+    // 锚点：外壳侧栏的用户行；旧页面（登录前的兜底页等）仍回退到原顶栏选择器。
+    // 刻意不锚整个退出表单/侧栏底簇——锚整簇会变成"鼠标碰一下昼夜键就弹账户卡"。
+    anchor = document.querySelector('#shell-user')
+          || document.querySelector('#page-portal .user-chip')
           || document.querySelector('.logout-form .who');
     if (!anchor) return;
 

@@ -1,120 +1,108 @@
-<!DOCTYPE html>
-<!-- templates/prompt_optimizer.html — 提示词优化器（UI 重构版：Stepper + 玻璃卡 + 对比区，手写零依赖） -->
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script>(function(){try{var s=localStorage.getItem('sz_theme');var d=s?s===('dark'):!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
-  <title>那些实用工具们 — 提示词优化器</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v=build_tag) }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/ai-helper.css', v=build_tag) }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css', v=build_tag) }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/account.css', v=build_tag) }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/prompt-optimizer.css', v=build_tag) }}">
-</head>
-<body id="page-prompt-optimizer">
-  <header class="site-header">
-    <a class="back-home" href="{{ url_for('portal') }}">← 主页</a>
+{% extends "base.html" %}
+<!-- templates/prompt_optimizer.html — 提示词优化器（2026-10-25 接入左侧栏外壳；Stepper + 对比区不变） -->
+{% block title %}那些实用工具们 — 提示词优化器{% endblock %}
+{% block body_id %}page-prompt-optimizer{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ai-helper.css', v=build_tag) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/prompt-optimizer.css', v=build_tag) }}">
+{% endblock %}
+
+{% block content %}
+<main class="po-main">
+  <header class="page-head">
     <h1>提示词优化器</h1>
     <p>让 AI 编程 / Vibecoding 拿到更清晰的目标</p>
-    <form class="logout-form" method="post" action="{{ url_for('logout') }}">
-      <span class="who">当前用户：{{ user }}</span>
-      <button class="btn" type="submit">退出登录</button>
-    </form>
   </header>
 
-  <div class="po-hero">让 AI 得到更清晰的目标</div>
+  <!-- 步骤指示器 -->
+  <div class="stepper" id="po-stepper">
+    <div class="step is-current" data-step="1"><span class="step-num"><span class="num">1</span></span><span class="step-label">粘贴原始提示词</span></div>
+    <span class="step-bar" data-bar="1"></span>
+    <div class="step" data-step="2"><span class="step-num"><span class="num">2</span></span><span class="step-label">提取与澄清</span></div>
+    <span class="step-bar" data-bar="2"></span>
+    <div class="step" data-step="3"><span class="step-num"><span class="num">3</span></span><span class="step-label">生成优化结果</span></div>
+  </div>
 
-  <main class="po-main">
-    <!-- 步骤指示器 -->
-    <div class="stepper" id="po-stepper">
-      <div class="step is-current" data-step="1"><span class="step-num"><span class="num">1</span></span><span class="step-label">粘贴原始提示词</span></div>
-      <span class="step-bar" data-bar="1"></span>
-      <div class="step" data-step="2"><span class="step-num"><span class="num">2</span></span><span class="step-label">提取与澄清</span></div>
-      <span class="step-bar" data-bar="2"></span>
-      <div class="step" data-step="3"><span class="step-num"><span class="num">3</span></span><span class="step-label">生成优化结果</span></div>
+  <!-- 输入卡 -->
+  <section class="po-card glass-card">
+    <div class="po-quick" id="po-quick">
+      <span class="po-quick-tip">快速模板：</span>
+      <button class="po-chip" type="button" data-tpl="code">写代码</button>
+      <button class="po-chip" type="button" data-tpl="copy">写文案</button>
+      <button class="po-chip" type="button" data-tpl="data">数据分析</button>
+      <button class="po-chip" type="button" data-tpl="agent">做 Agent</button>
     </div>
+    <textarea id="po-input" placeholder="粘贴你要给 AI 的提示词，例如：帮我做一个记账小程序，能记收支、有图表……"></textarea>
+    <div class="po-count" id="po-count">0 / 8000</div>
+    <button id="po-go" class="btn btn-primary po-go" disabled>提取与澄清 →</button>
+    <p id="po-status" class="po-status" role="status"></p>
+  </section>
 
-    <!-- 输入卡 -->
-    <section class="po-card glass-card">
-      <div class="po-quick" id="po-quick">
-        <span class="po-quick-tip">快速模板：</span>
-        <button class="po-chip" type="button" data-tpl="code">写代码</button>
-        <button class="po-chip" type="button" data-tpl="copy">写文案</button>
-        <button class="po-chip" type="button" data-tpl="data">数据分析</button>
-        <button class="po-chip" type="button" data-tpl="agent">做 Agent</button>
-      </div>
-      <textarea id="po-input" placeholder="粘贴你要给 AI 的提示词，例如：帮我做一个记账小程序，能记收支、有图表……"></textarea>
-      <div class="po-count" id="po-count">0 / 8000</div>
-      <button id="po-go" class="btn btn-primary po-go" disabled>提取与澄清 →</button>
-      <p id="po-status" class="po-status" role="status"></p>
-    </section>
+  <!-- 第一步结果：分析 + 澄清题 -->
+  <section id="po-analysis" class="po-card glass-card" hidden></section>
 
-    <!-- 第一步结果：分析 + 澄清题 -->
-    <section id="po-analysis" class="po-card glass-card" hidden></section>
-
-    <!-- 第二步结果：原 vs 优化 对比 -->
-    <section id="po-output" class="po-card glass-card" hidden>
-      <div class="po-out-head">
-        <h2>优化结果对比</h2>
-        <div class="po-out-actions">
-          <button id="po-copy" class="btn">复制到剪贴板</button>
-          <button id="po-download" class="btn btn-primary">下载 .md</button>
-        </div>
+  <!-- 第二步结果：原 vs 优化 对比 -->
+  <section id="po-output" class="po-card glass-card" hidden>
+    <div class="po-out-head">
+      <h2>优化结果对比</h2>
+      <div class="po-out-actions">
+        <button id="po-copy" class="btn">复制到剪贴板</button>
+        <button id="po-download" class="btn btn-primary">下载 .md</button>
       </div>
-      <div class="po-compare">
-        <div class="po-pane">
-          <h3 class="po-pane-title">原始提示词</h3>
-          <pre id="po-original" class="po-original"></pre>
-        </div>
-        <div class="po-pane">
-          <h3 class="po-pane-title po-pane-title-ok">优化后提示词</h3>
-          <div id="po-markdown" class="po-markdown"></div>
-        </div>
-      </div>
-      <div id="po-notes" class="po-notes"></div>
-      <pre id="po-md-source" hidden></pre>
-    </section>
-
-    <!-- 历史对话记录（仅优化器；按用户隔离） -->
-    <section id="po-history" class="po-card glass-card">
-      <div class="po-hist-head">
-        <h2>历史对话记录</h2>
-        <span class="po-hist-tip" id="po-hist-tip">记录保留 10 天，逾期自动删除</span>
-        <button id="po-hist-refresh" class="btn">刷新</button>
-      </div>
-      <ul id="po-history-list" class="po-history-list"><li class="po-empty">加载中…</li></ul>
-    </section>
-
-    <!-- 单条记录详情 -->
-    <section id="po-history-view" class="po-card glass-card" hidden>
-      <div class="po-out-head">
-        <h2 id="po-hv-title">记录详情</h2>
-        <div class="po-out-actions">
-          <button id="po-hv-copy" class="btn">复制</button>
-          <button id="po-hv-download" class="btn btn-primary">下载 .md</button>
-          <button id="po-hv-close" class="btn">返回</button>
-        </div>
-      </div>
-      <div class="po-compare">
-        <div class="po-pane"><h3 class="po-pane-title">原始提示词</h3><pre id="po-hv-original" class="po-original"></pre></div>
-        <div class="po-pane"><h3 class="po-pane-title po-pane-title-ok">优化后提示词</h3><div id="po-hv-markdown" class="po-markdown"></div></div>
-      </div>
-      <div id="po-hv-clar" class="po-hv-clar"></div>
-      <div id="po-hv-notes" class="po-notes"></div>
-    </section>
-
-    <div class="info-alert po-foot-note">
-      <span class="ia-icon" aria-hidden="true">💡</span>
-      <span>AI 服务由服务器共用 Key 提供（<span data-ai-model></span>）。语音输入/复制需 HTTPS，站点启用 HTTPS 后（浏览器信任自签证书）即可使用。
-        <a href="{{ url_for('prompt_pricing') }}">升级方案</a>（页面暂未上架）。
-      </span>
     </div>
-  </main>
+    <div class="po-compare">
+      <div class="po-pane">
+        <h3 class="po-pane-title">原始提示词</h3>
+        <pre id="po-original" class="po-original"></pre>
+      </div>
+      <div class="po-pane">
+        <h3 class="po-pane-title po-pane-title-ok">优化后提示词</h3>
+        <div id="po-markdown" class="po-markdown"></div>
+      </div>
+    </div>
+    <div id="po-notes" class="po-notes"></div>
+    <pre id="po-md-source" hidden></pre>
+  </section>
 
-  <script src="{{ url_for('static', filename='js/theme.js', v=build_tag) }}"></script>
-  <script src="{{ url_for('static', filename='js/account.js', v=build_tag) }}"></script>
-  <script src="{{ url_for('static', filename='js/ai-common.js', v=build_tag) }}"></script>
-  <script src="{{ url_for('static', filename='js/prompt-opt.js', v=build_tag) }}"></script>
-</body>
-</html>
+  <!-- 历史对话记录（仅优化器；按用户隔离） -->
+  <section id="po-history" class="po-card glass-card">
+    <div class="po-hist-head">
+      <h2>历史对话记录</h2>
+      <span class="po-hist-tip" id="po-hist-tip">记录保留 10 天，逾期自动删除</span>
+      <button id="po-hist-refresh" class="btn">刷新</button>
+    </div>
+    <ul id="po-history-list" class="po-history-list"><li class="po-empty">加载中…</li></ul>
+  </section>
+
+  <!-- 单条记录详情 -->
+  <section id="po-history-view" class="po-card glass-card" hidden>
+    <div class="po-out-head">
+      <h2 id="po-hv-title">记录详情</h2>
+      <div class="po-out-actions">
+        <button id="po-hv-copy" class="btn">复制</button>
+        <button id="po-hv-download" class="btn btn-primary">下载 .md</button>
+        <button id="po-hv-close" class="btn">返回</button>
+      </div>
+    </div>
+    <div class="po-compare">
+      <div class="po-pane"><h3 class="po-pane-title">原始提示词</h3><pre id="po-hv-original" class="po-original"></pre></div>
+      <div class="po-pane"><h3 class="po-pane-title po-pane-title-ok">优化后提示词</h3><div id="po-hv-markdown" class="po-markdown"></div></div>
+    </div>
+    <div id="po-hv-clar" class="po-hv-clar"></div>
+    <div id="po-hv-notes" class="po-notes"></div>
+  </section>
+
+  <div class="info-alert po-foot-note">
+    <span class="ia-icon" aria-hidden="true">💡</span>
+    <span>AI 服务由服务器共用 Key 提供（{{ ai_model }}）。语音输入/复制需 HTTPS，站点启用 HTTPS 后（浏览器信任自签证书）即可使用。
+      <a href="{{ url_for('prompt_pricing') }}">升级方案</a>
+    </span>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ai-common.js', v=build_tag) }}"></script>
+<script src="{{ url_for('static', filename='js/prompt-opt.js', v=build_tag) }}"></script>
+{% endblock %}

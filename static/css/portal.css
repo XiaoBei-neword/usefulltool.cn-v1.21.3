@@ -1,158 +1,119 @@
-/* static/css/portal.css — 面板主页（/portal）专用样式
+/* static/css/portal.css — 主页（2026-10-25 按 DeepTutor 参考改版）
  *
- * 2026-10-17 全站跟随方案B（老板选定）：暖白底 + 单一蓝主色 + 圆润卡片。
- * 色彩纪律（Designing P-B 规格第 6 条）不变：本文件只消费 main.css :root 的 var()，
- * 不出现任何 #RRGGBB / rgb() 硬编码色值；卡片主色走 --primary* 系列，
- * 不使用 --color-ai*（面板不是 AI 归属区）。尺度同样复用 --sp-* / --radius-* / --shadow-* / --fs-*。
+ * 版式：居中「今天想做点什么？」+ 一张圆角提问卡 + 两列柔和图标卡 + 一条虚线起手卡。
+ * 色彩纪律不变：只消费 main.css 的 var()；图标底板色在 shell.css 定义（含夜间档）。
  */
 
-#page-portal {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg);
-}
+#page-portal { min-height: 100vh; }
 
-/* 顶栏：浅色化后站名用深字，副标题用次级灰（.site-header 已在 main.css 统一改色） */
-#page-portal .site-header {
-  display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap;
-  padding: 14px var(--sp-6);
-}
-#page-portal .site-header h1 {
-  font-size: var(--fs-xl); margin: 0; letter-spacing: -.01em; font-weight: 600;
-}
-#page-portal .brand { display: flex; align-items: center; gap: 10px; }
-#page-portal .brand svg { color: var(--primary-ink); flex: none; }
-#page-portal .portal-tagline {
-  margin: 0; padding-left: var(--sp-3); border-left: 1px solid var(--border);
-  font-size: var(--fs-sm); color: var(--muted);
-}
-/* 用户胶囊：取代原来绝对定位压在顶栏上的「当前用户 + 退出登录」
-   gap 不再是 0——主题切换按钮（theme.js）现在也并进这一簇，需要留间距避免贴在一起 */
-#page-portal .logout-form { position: static; margin-left: auto; gap: 10px; }
-#page-portal .user-chip {
-  display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px 4px 4px;
-  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-pill);
-  font-size: var(--fs-sm); color: var(--text);
-}
-#page-portal .user-chip .who { color: var(--text); font-size: var(--fs-sm); }
-#page-portal .user-chip .avatar {
-  width: 24px; height: 24px; flex: none; border-radius: 50%;
-  display: grid; place-items: center;
-  background: var(--primary); color: var(--on-accent);
-  font-size: 12px; font-weight: 600;
-}
-#page-portal .user-chip .btn {
-  border: none; background: none; padding: 0 4px 0 6px; margin: 0;
-  font-size: var(--fs-xs); color: var(--muted); text-decoration: underline; text-underline-offset: 2px;
-}
-#page-portal .user-chip .btn:hover { background: none; box-shadow: none; transform: none; color: var(--text); }
-
-/* ---------- 主内容区 ---------- */
 .portal-main {
-  flex: 1;
-  max-width: 1040px;
-  width: 100%;
-  margin: 0 auto;
-  padding: var(--sp-6) var(--sp-6) var(--sp-5);
+  max-width: 860px; width: 100%;
+  margin: 0 auto; padding: 40px 32px 72px;
 }
 
-/* ---------- Hero 大卡（tier=hero，独占一行、最重） ---------- */
-.portal-hero {
-  display: block;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: var(--sp-6);
-  text-decoration: none;
-  color: var(--text);
-  box-shadow: var(--shadow-soft);
-  transition: box-shadow .15s, transform .15s, border-color .15s;
-  margin-bottom: var(--sp-6);
+/* ---------- 提问卡 ---------- */
+.home-hero { margin: 4vh 0 0; text-align: center; }
+.home-title {
+  margin: 0 0 8px; font-size: 32px; font-weight: 600;
+  letter-spacing: -.03em; line-height: 1.25;
 }
-.portal-hero:hover {
-  box-shadow: var(--shadow-float);
-  transform: translateY(-2px);
-  border-color: var(--primary-line);
+.home-sub { margin: 0 0 26px; color: var(--muted); font-size: var(--fs-md); }
+
+.ask {
+  text-align: left;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
+  padding: 14px 16px 12px;
+  box-shadow: 0 1px 2px rgba(31, 41, 55, .04), 0 14px 34px -26px rgba(31, 41, 55, .5);
+  transition: border-color .15s, box-shadow .15s;
 }
-.portal-hero:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.hero-row {
-  display: flex; align-items: center; gap: var(--sp-4); flex-wrap: wrap;
+.ask:focus-within {
+  border-color: var(--border-strong);
+  box-shadow: 0 2px 4px rgba(31, 41, 55, .05), 0 18px 42px -28px rgba(31, 41, 55, .55);
 }
-.hero-icon {
-  flex: none;
-  width: 52px; height: 52px;
+.ask textarea {
+  display: block; width: 100%; min-height: 52px; max-height: 180px;
+  padding: 6px 4px; border: 0; background: transparent;
+  font: inherit; font-size: 15px; line-height: 1.65; color: var(--text);
+  resize: none;
+}
+.ask textarea:focus, .ask textarea:focus-visible { outline: none; box-shadow: none; }
+.ask textarea::placeholder { color: var(--faint); }
+
+.ask-bar { display: flex; align-items: center; gap: 10px; padding: 6px 2px 0; }
+.ask-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 10px; border-radius: var(--radius-pill);
+  background: var(--surface-2); border: 1px solid var(--border);
+  color: var(--muted); font-size: 12.5px; white-space: nowrap;
+}
+.ask-hint { font-size: 12px; color: var(--faint); }
+.ask-send {
+  margin-left: auto; width: 38px; height: 38px; flex: none;
   display: grid; place-items: center;
-  background: var(--primary-wash); color: var(--primary-ink);
-  border-radius: var(--radius-md);
+  border: 0; border-radius: 50%; cursor: pointer;
+  background: var(--primary); color: var(--on-accent);
+  transition: background .15s, transform .15s;
 }
-.hero-body { flex: 1; min-width: 240px; }
-.hero-title { margin: 0 0 var(--sp-1); font-size: var(--fs-3xl); font-weight: 600; line-height: 1.15; letter-spacing: -.02em; }
-.hero-desc { margin: 0; font-size: var(--fs-lg); color: var(--muted); line-height: 1.6; max-width: 46ch; }
-.hero-acts { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin: var(--sp-5) 0; }
-.hero-acts .btn { padding: 11px 22px; font-size: var(--fs-lg); }
+.ask-send:hover { background: var(--primary-deep); transform: translateY(-1px); }
+.ask-send:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.ask-note { margin: 12px 0 0; font-size: 12px; color: var(--faint); line-height: 1.7; }
 
-/* hero 内的数轴示意图（Designing P-B 规格②要求的「数轴小 SVG」，2026-10-17 补上） */
-.portal-figure {
-  border: 1px solid var(--border); border-radius: var(--radius-lg);
-  background: var(--surface-2); padding: var(--sp-4) var(--sp-5);
+/* ---------- 工具卡网格 ---------- */
+.home-sec { margin-top: 40px; }
+.home-cap {
+  margin: 0 0 12px; font-size: 12px; font-weight: 500;
+  letter-spacing: .08em; color: var(--faint);
 }
-/* 示意图限高：viewBox 是 900×190，让它按宽度铺满会被拉到近 200px 高，
-   在 1040px 的卡里像横幅而不像插图（实测踩过）。限高后 SVG 自动等比居中。 */
-.portal-figure svg { width: 100%; height: 150px; display: block; }
-.portal-figure figcaption {
-  margin: var(--sp-3) 0 0; font-size: var(--fs-sm); color: var(--muted); line-height: 1.65;
-}
-.portal-figure figcaption b { color: var(--text); font-weight: 600; }
-
-/* ---------- 更多工具 ---------- */
-.portal-minis { margin-top: var(--sp-2); }
-.minis-label {
-  font-size: var(--fs-xs); color: var(--faint); font-weight: 500;
-  margin: 0 0 var(--sp-3); letter-spacing: .08em; text-transform: uppercase;
-}
-/* 由「一行 pill」升级为等宽小卡：描述必须常驻可见，不再只藏在 title 属性里 */
-.minis-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
-.portal-mini {
-  display: flex; flex-direction: column; gap: var(--sp-2);
-  padding: var(--sp-4);
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+.home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.home-card {
+  position: relative; display: flex; flex-direction: column; gap: 6px;
+  padding: 18px; background: var(--panel);
+  border: 1px solid var(--border); border-radius: 16px;
   text-decoration: none; color: var(--text);
-  transition: box-shadow .15s, border-color .15s, transform .15s;
+  transition: border-color .15s, box-shadow .15s, transform .15s;
 }
-.portal-mini:hover { border-color: var(--primary-line); box-shadow: var(--shadow-card); transform: translateY(-2px); }
-.portal-mini:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.mini-top { display: flex; align-items: center; gap: 10px; }
-.mini-icon {
-  flex: none; width: 36px; height: 36px; display: grid; place-items: center;
-  background: var(--primary-wash); color: var(--primary-ink); border-radius: var(--radius-md);
-}
-.mini-name { font-size: var(--fs-lg); font-weight: 600; letter-spacing: -.005em; }
-.mini-desc { margin: 0; font-size: var(--fs-sm); color: var(--muted); line-height: 1.6; }
-.portal-mini .badge { margin-top: auto; align-self: flex-start; }
+.home-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-card); transform: translateY(-1px); }
+.home-card:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.home-card h3 { margin: 4px 0 0; font-size: 15px; font-weight: 600; letter-spacing: -.005em; }
+.home-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.home-card-go { position: absolute; top: 16px; right: 16px; color: var(--faint); transition: color .15s, transform .15s; }
+.home-card:hover .home-card-go { color: var(--text); transform: translate(1px, -1px); }
 
-/* 状态徽标：文字 + 边框共同承载状态，不只靠颜色 */
-.badge {
-  display: inline-flex; align-items: center; gap: 4px;
-  font-size: var(--fs-xs); letter-spacing: .02em; padding: 2px 9px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
-}
-.badge.is-ext { background: var(--primary-wash); color: var(--primary-ink); border-color: var(--primary-line); }
-.badge.is-soon { background: var(--warn-bg); color: var(--warn-ink); border-color: var(--warn-border); }
+/* 柔和解说底板（图标专用，语义色另走 badge/状态类） */
+.tile { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; flex: none; }
+.tile--axis   { background: var(--tile-amber-bg);  color: var(--tile-amber-ink); }
+.tile--prompt { background: var(--tile-violet-bg); color: var(--tile-violet-ink); }
+.tile--text   { background: var(--tile-green-bg);  color: var(--tile-green-ink); }
+.tile--date   { background: var(--tile-blue-bg);   color: var(--tile-blue-ink); }
+.tile--works  { background: var(--tile-rose-bg);   color: var(--tile-rose-ink); }
+.tile--meal   { background: var(--tile-green-bg);  color: var(--tile-green-ink); }
+.tile--soon   { background: var(--surface-2);      color: var(--faint); }
 
-/* 占位卡：明确「未用」态，不可点 */
-.portal-mini.is-off {
-  background: var(--surface-2); border-style: dashed; color: var(--muted);
-  cursor: default; box-shadow: none; transform: none;
+/* ---------- 虚线起手卡 ---------- */
+.home-start {
+  display: flex; align-items: center; gap: 16px;
+  margin-top: 2px; padding: 20px 22px;
+  border: 1.5px dashed var(--border-strong); border-radius: 18px;
+  text-decoration: none; color: var(--text);
+  transition: border-color .15s, background .15s;
 }
-.portal-mini.is-off:hover { border-color: var(--border); box-shadow: none; transform: none; }
-.portal-mini.is-off .mini-icon { background: var(--panel); color: var(--faint); }
-.portal-mini.is-off .mini-name { color: var(--muted); font-weight: 500; }
+.home-start:hover { border-color: var(--primary-line); background: var(--panel); }
+.home-start:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.home-start-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.home-start-body b { font-size: 15px; font-weight: 600; }
+.home-start-body span { font-size: 13px; color: var(--muted); line-height: 1.6; }
+.home-start-go { margin-left: auto; white-space: nowrap; font-size: 12.5px; color: var(--muted); }
+.home-start-go svg { vertical-align: -2px; }
 
-/* ---------- 空状态：portal.json 无 enabled 卡时的提示 ---------- */
+/* ---------- 外部站点 ---------- */
+.home-ext {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px;
+  margin: 18px 0 0; font-size: 12px; color: var(--faint);
+}
+.home-ext a { color: var(--muted); text-decoration: none; border-bottom: 1px solid var(--border); }
+.home-ext a:hover { color: var(--text); border-color: var(--border-strong); }
+
+/* ---------- 空状态 ---------- */
 .portal-empty {
   display: flex; flex-direction: column;
   align-items: center; justify-content: center;
@@ -165,7 +126,7 @@
 .portal-empty p { margin: 0 0 var(--sp-4); color: var(--muted); font-size: var(--fs-sm); }
 .portal-empty .acts { display: flex; gap: var(--sp-2); justify-content: center; }
 
-/* ---------- 旧类名保留兼容（app.py 兜底页与 Sites 镜像可能仍引用 .portal-card/.portal-grid） ---------- */
+/* ---------- 兼容旧类名（Sites 镜像 / 外部引用 .portal-grid/.portal-card…） ---------- */
 .portal-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--sp-4);
 }
@@ -198,64 +159,16 @@ a.portal-card:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 }
 .is-disabled-btn:hover { background: var(--panel); box-shadow: none; transform: none; }
 
-/* ---------- 「← 主页」返回链（/solver、/prompt-optimizer、/text-tools、/date-tools 顶栏，P-B 规格⑤） ----------
- * 顶栏改浅色后，这里不能再靠 color: inherit 拿白字——显式改走 --muted / --primary-ink。
- * 选择器仍只命中 .back-home 一个类，不影响内页其余元素。
- * 注意：链接是绝对定位在顶栏底部，必须给顶栏预留一行高度，否则会压住副标题（实测踩过）。 */
-#page-index .site-header,
-#page-prompt-optimizer .site-header,
-#page-text-tools .site-header,
-#page-date-tools .site-header,
-#page-prompt-pricing .site-header,
-#page-works .site-header,
-#page-account .site-header { padding-bottom: 44px; }
-#page-index .back-home,
-#page-prompt-optimizer .back-home,
-#page-text-tools .back-home,
-#page-date-tools .back-home,
-#page-prompt-pricing .back-home,
-#page-works .back-home,
-#page-account .back-home {
-  position: absolute;
-  left: var(--sp-6);
-  bottom: var(--sp-3);
-  color: var(--muted);
-  text-decoration: none;
-  font-size: var(--fs-sm);
-  transition: color .15s;
+/* ---------- 响应式 ---------- */
+@media (max-width: 760px) {
+  .portal-main { padding: 28px 18px 56px; }
+  .home-hero { margin-top: 2vh; }
+  .home-title { font-size: 26px; }
+  .home-grid { grid-template-columns: 1fr; }
+  .home-start { flex-wrap: wrap; }
+  .home-start-go { margin-left: 0; }
 }
-#page-index .back-home:hover,
-#page-prompt-optimizer .back-home:hover,
-#page-text-tools .back-home:hover,
-#page-date-tools .back-home:hover,
-#page-prompt-pricing .back-home:hover,
-#page-works .back-home:hover,
-#page-account .back-home:hover { color: var(--primary-ink); }
-#page-index .back-home:focus-visible,
-#page-prompt-optimizer .back-home:focus-visible,
-#page-text-tools .back-home:focus-visible,
-#page-date-tools .back-home:focus-visible,
-#page-prompt-pricing .back-home:focus-visible,
-#page-works .back-home:focus-visible,
-#page-account .back-home:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-sm); }
-
-/* ---------- 响应式：与 main.css 共用同一对断点（900 / 560），不新增第三档 ---------- */
-@media (max-width: 900px) {
-  #page-portal .site-header { padding: 14px var(--sp-4); }
-  #page-portal .portal-tagline { display: none; }
-  .portal-main { padding: var(--sp-5) var(--sp-4); }
-  .portal-hero { padding: var(--sp-5); }
-  .hero-title { font-size: var(--fs-2xl); }
-  .minis-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 560px) {
-  .portal-main { padding: var(--sp-4) var(--sp-3); }
-  .portal-hero { padding: var(--sp-4); }
-  .hero-icon { width: 40px; height: 40px; }
-  .hero-title { font-size: var(--fs-xl); }
-  .hero-desc { font-size: var(--fs-md); }
-  .hero-acts { margin: var(--sp-3) 0; }
-  .hero-acts .btn { width: 100%; justify-content: center; }
-  .minis-row { grid-template-columns: 1fr; }
-  #page-portal .logout-form { margin-left: 0; flex-basis: 100%; }
+@media (max-width: 420px) {
+  .home-title { font-size: 23px; }
+  .ask-hint { display: none; }
 }
