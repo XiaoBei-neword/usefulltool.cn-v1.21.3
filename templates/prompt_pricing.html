@@ -69,6 +69,7 @@
       {% endif %}
     </article>
     {% endfor %}
+    <p class="prc-note prc-note--wide">套餐名 Max / Ultra 指<b>点数档位</b>（每月可用的点数多少），与下面扣点表里的模型档「Max 系列」不是一回事。</p>
   </section>
 
   <!-- 怎么开通 -->
@@ -90,7 +91,7 @@
   <section class="prc-table glass-card">
     <h2 class="prc-h">每次调用扣几点</h2>
     <p class="prc-note">
-      点数按<b>模型</b>扣，不按功能扣——同一个「AI 解题」，选 Max 档模型就是贵。
+      点数按<b>模型</b>扣，不按功能扣——同一个「AI 解题」，选 Max 系列的模型就贵。
       1 点 ≈ 标准档一次调用 ≈ <b>{{ '%.4f' % points.point_value_yuan }}</b> 元，所以点数余额可以直接换算成"还能做多少次"。
     </p>
     <table class="prc-tbl">

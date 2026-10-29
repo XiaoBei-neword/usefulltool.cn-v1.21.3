@@ -8,6 +8,7 @@
 }
 .prc-h { margin: 0 0 var(--sp-2); font-size: var(--fs-lg); font-weight: 600; }
 .prc-note { margin: var(--sp-2) 0 0; font-size: var(--fs-xs); color: var(--muted); line-height: 1.7; }
+.prc-note--wide { grid-column: 1 / -1; margin-top: 0; }
 .prc-note b { color: var(--text); }
 .prc-foot { margin: 0; font-size: var(--fs-xs); color: var(--faint); line-height: 1.7; }
 
@@ -23,7 +24,8 @@
 .prc-card { padding: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-2); position: relative; }
 .prc-card.is-current { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-wash); }
 .prc-name { margin: 0; font-size: var(--fs-lg); letter-spacing: .01em; }
-/* 档名配色按老板 2026-10-24 指定：Pro 橙黄 / 进阶 橙加粗 / 旗舰 红加粗斜体 */
+/* 档名配色按老板 2026-10-24 指定：Pro 橙黄 / Max(plus) 橙加粗 / Ultra(ultra) 红加粗斜体。
+   类名跟 plan key 走，不跟展示名走——改展示名不用碰这里。 */
 .prc-name--pro { color: #d99100; font-weight: 500; }
 .prc-name--plus { color: #ea7317; font-weight: 700; }
 .prc-name--ultra { color: #d13c3c; font-weight: 700; font-style: italic; }
