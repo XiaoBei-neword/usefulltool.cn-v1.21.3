@@ -13,7 +13,7 @@
 
 1. 本地打包（在 `数轴动点_web` 目录内，见「OPS」节 `release.ps1`）→ 上传（父目录路径）：
    `scp <release.tar> root@<公网IP>:/root/`
-2. 服务器上部署代码（保留 `.venv` 与三份私有配置，先自动备份）：
+2. 服务器上部署代码（保留 `.venv` 与全部私有配置，先自动备份）：
    `CONFIRM_DEPLOY=1 bash /opt/实用的工具_web/数轴动点_web/deploy_release.sh /root/<release.tar>`
    （`deploy_release.sh` 默认目标即 `/opt/实用的工具_web/数轴动点_web`，可用 `SHUZHOU_TARGET` 覆盖）
 3. 全新机器（无 `/opt/…` 与 venv）才用 `bash /opt/实用的工具_web/数轴动点_web/deploy/server_setup.sh`
@@ -58,8 +58,8 @@ python app.py
 
 ### 私有配置（不入库，需自行生成）
 
-`config/users.json`、`config/secret_key.txt`、`config/ai_config.json` 已在 .gitignore 中排除，
-克隆仓库后按下述方式生成：
+`config/users.json`、`config/secret_key.txt`、`config/ai_config.json`、`config/admin_token.txt`
+已在 .gitignore 中排除，克隆仓库后按下述方式生成：
 
 - `config/secret_key.txt`：无需手工创建，首次启动自动生成（也可用环境变量 `SECRET_KEY` 覆盖）。
 - `config/users.json`：复制 `config/users.example.json` 后改用户名，hash 字段用
@@ -67,6 +67,11 @@ python app.py
   也可以先放一个任意 hash，再通过登录页"注册账号"正常注册（注册会自动创建/追加该文件）。
 - `config/ai_config.json`：复制 `config/ai_config.example.json`，把 `apiKey` 换成真实 DashScope Key；
   缺该文件时 AI 解题/问答接口返回 503，其余功能不受影响。
+- `config/admin_token.txt`：**只读查账接口（`GET /api/admin/accounts`）的令牌，刻意不自动生成**。
+  文件不存在 = 该能力未开启 = 接口对外 404；文件存在但为空 → 401。生成方式（服务器本机执行）：
+  `python3 -c "import secrets,os;from pathlib import Path;p=Path('config/admin_token.txt');p.write_text(secrets.token_urlsafe(32));os.chmod(p,0o600)"`。
+  换令牌＝重写该文件，接口每次请求都重读，无需重启；临时关停 `chmod 000` 或删文件即可。
+  **它不会被 `deploy_release.sh` / `release.ps1` 带进包、也不随包覆盖**，只在服务器上存在。
 
 ## 账号系统（登录/注册门禁）
 
@@ -339,10 +344,15 @@ python app.py
   别人的行在离开函数前就被丢弃，响应里也不带 `user` 字段。记录的是**本次真正调用的那个模型 id**，
   所以换了模型后这里能直接看到走的到底是谁。
 - **数据单一真源**：`GET /api/account` 一份快照同时喂悬停卡与 `/account` 页，两处不各算一遍。
-  模型清单也走同一份（`model_options`：清单 + `tiers` 标签 + 每个模型的 `points` + 我的 `selected`），
-  前端不硬编码中文档名，也不硬编码扣点数字。
+  模型清单也走同一份（`model_options`：清单 + `tiers` 标签 + 每个模型的 `points` + `note` + 我的 `selected`
+  + **`default`（两槽的服务器默认 id，由服务端给出，前端不自己猜）**），
+  前端不硬编码中文档名，也不硬编码扣点数字。`default` 与实际调用同源（都走 `_default_model`），
+  面板说的默认模型就是真会走的那个。
   悬停卡只给一个数（点数余额 + 括号里"今日已扣 X / 每日上限 Y"），细账留在详情页。
-- **模型设置可改（本人）**：两个下拉——视觉槽与文本槽，各自可选清单里的模型或「跟随服务器默认」。
+- **模型设置可改（本人）**：两组原生单选（radio）卡片——视觉槽与文本槽，各自可选清单里的模型或
+  「跟随服务器默认」（键盘 Tab 进组、方向键换选，灰选项自动跳过）。每条显示档位 badge、每次扣点、
+  以及按「余额」与「今日剩余」估出的可用次数（两者取小）；不能看图的模型在视觉槽**可见但 disabled**，
+  并写明原因——藏起来会让人以为清单少了一个模型。
   `POST /api/account/model` 服务端逐条复核（前端置灰挡不住直接 POST）：未知 id → 400；
   `vision=false` 的模型放进视觉槽 → 400 并说明原因；只传一个槽时另一个槽原样保留、且不复核旧值
   （管理员改过清单后旧 id 可能已下线，为用户没碰的槽报错莫名其妙）。清单里已消失的旧选择，
@@ -354,7 +364,10 @@ python app.py
 
 ## API
 
-- `GET /` 认证页（未登录登录页、已登录 302 至 /portal）；`GET /portal` 面板主页；`GET /solver` 模板选择；`GET /simulator` 模拟器；`GET /prompt-optimizer` 提示词优化器；`GET /prompt-optimizer/pricing` 升级方案（套餐页，服务端渲染 config/pricing.json）；`GET /text-tools` 文本处理小工具；`GET /date-tools` 日期换算小工具；`GET /works` 作品交流区；`GET /account` 账户中心，`GET /api/account` 账户概览 JSON（悬停卡与账户页共用一份快照，含点数账本 `quota` 与模型清单 `model_options`）、`POST /api/account/model` 保存本人两个槽的模型选择（`{"vision": id|"", "text": id|""}`，可只传一个槽；`""`＝回到跟随服务器默认）。`POST /api/works/upload` 上传、`GET /api/works` 列表、`GET /api/works/<id>/download` 下载（附件）、`DELETE /api/works/<id>` 仅本人删、`POST /api/ai/diagnose` AI 联网侵权初诊。
+- `GET /` 认证页（未登录登录页、已登录 302 至 /portal）；`GET /portal` 面板主页；`GET /solver` 模板选择；`GET /simulator` 模拟器；`GET /prompt-optimizer` 提示词优化器；`GET /prompt-optimizer/pricing` 升级方案（套餐页，服务端渲染 config/pricing.json）；`GET /text-tools` 文本处理小工具；`GET /date-tools` 日期换算小工具；`GET /works` 作品交流区；`GET /account` 账户中心，`GET /api/account` 账户概览 JSON（悬停卡与账户页共用一份快照，含点数账本 `quota` 与模型清单 `model_options`）、`POST /api/account/model` 保存本人两个槽的模型选择（`{"vision": id|"", "text": id|""}`，可只传一个槽；`""`＝回到跟随服务器默认）。`GET /api/admin/accounts` 只读查账（全站账号 + 点数账本，**不含密码哈希**；令牌放自定义头
+`X-Admin-Token`，不接受 query/cookie/Authorization；无令牌文件→404、空文件→401、错令牌→401、
+连错 10 次后 600 秒内 429（封锁期内正确令牌也拒）；坏 `users.json`→503；带 `Cache-Control: no-store`）。
+`POST /api/works/upload` 上传、`GET /api/works` 列表、`GET /api/works/<id>/download` 下载（附件）、`DELETE /api/works/<id>` 仅本人删、`POST /api/ai/diagnose` AI 联网侵权初诊。
 - `GET /api/templates` 全部模板元数据 JSON。
 - `POST /api/preset`：`{"ids": [...], "params": {模板id: {参数}}, "slots": ["A", null, ...]?}` → 归一化后的运行配置，
   entries[] 每项回传规范化后的 slot；参数非法返回 400 + 中文错误信息。
@@ -470,9 +483,26 @@ python app.py
 | 67 | 作品页说明区：展开/收起「接受的格式」；打开 `/prompt-optimizer` 看底部提示行 | 格式清单默认折叠，展开后完整可见且不撑破窄屏；优化器底部括号里是**真实模型 id**（不是空括号） |
 | 68 | 优化器对话式：贴一句提示词发送 → 点澄清气泡里的选项 → 点「生成优化提示词」；再在输入框打「再精简一点，技术栈改成 Vue3」发送；最后点结果气泡的「看对比」 | 页面上**没有 Stepper**；用户气泡在右、AI 气泡在左带千问球；输入条 `position:sticky` 常驻视口底部且随长文自动增高（上限 168px）。第一轮出澄清题（选「其他」才出现自填框）；成稿气泡**只显示优化后**，点「看对比」才展开两栏（窄屏堆叠）。续问出**第 2 版**新气泡（不是覆盖旧的），notes 只写本轮改动；复制/下载对应当前那一版 |
 | 69 | 优化器多轮续问的账与档：连问 3 轮后看 `/account` 点数与「历史对话记录」；A 出稿后 B 抓包带上 A 的 `history_id` 续问；把某条老记录（无 `turns`）拿来续问 | 每轮**只扣一次**且金额等于所选模型扣点（上游 502/超时那几轮一分不扣，`instruction` 缺失/超 2000 字直接 400 且不打上游）；历史列表**一段对话只占一行**，摘要报「共 N 轮」，点开能把整段对话重放回气泡流并可继续改；B 带 A 的 `history_id` 只会另起 B 自己的记录，A 的记录内容与轮次数**一字不变**，B 的列表里看不到 A 的记录；无 `turns` 的老记录续问时自动补出「原始 + 上一版」两段骨架，不报错也不丢历史 |
+| 70 | 档位改名：登录后打开 `/prompt-optimizer/pricing`，再看 `/account` 与点数不足时的 429 文案 | 卡片名是 Pro / Max / Ultra，页面**不含「进阶」「旗舰」**；卡片下有一句「套餐名 Max / Ultra 指点数档位，与模型档 Max 系列无关」；`pricing.json` 的 key 仍是 free/pro/plus/ultra（`users.json` 的 `quota.plan` 不变，`grant_plan.py <用户名> plus` 照样能开通）；已付费用户的档位数字一个没变，429 文案里的档名自动变成「Max 档」 |
+| 71 | 查账接口鉴权：删掉 `config/admin_token.txt` 请求一次；写一个空文件再请求；正确令牌请求；分别用无头、错头、`?token=`、`Authorization: Bearer` 请求；连发 11 次错令牌后再用正确令牌 | 删文件 → 404；空文件 → 401（绝不 200）；正确令牌 → 200 且带 `Cache-Control: no-store`；四种错传法全 401；第 11 次起 429 且**封锁期内正确令牌也拒**（带 `Retry-After`）；响应体里 `"hash"`/`scrypt` 计数为 0，`users.json` 里每个真实 hash 值都不在响应里 |
+| 72 | 查账口径：老板双击「查服」看余额 / 今日已扣，同时服务器跑 `python3 deploy/grant_plan.py --list` | 两份逐行一致（同一 `_settle` 的两个出口）；`/account` 页面上某账号的余额与查账接口的 `points` 相等；服务重启后「今日已扣」归零但余额不变（面板与查账接口对这条口径的说明一致） |
+| 73 | 模型设置：`/account` 用 Tab 进两组单选、方向键换选、跳过灰选项；改一项后看按钮与状态字；保存后刷新；断网再保存 | 没有下拉了，是两组原生 radio；非视觉模型在解题槽**可见但灰**且写明「不支持图片…所以这里不可选」；每条显示档位 badge、每次扣点、按余额与今日剩余估的「约 N 次」（两者取小，先到者为准）；改了才亮「保存」，状态字走 灰/琥珀/绿/红 四态；保存后刷新仍是新值；断网保存出红字且可重试 |
+| 74 | 查服故障面：地址写错端口、服务未启动、令牌写错、服务器删掉令牌文件、连错 11 次、服务器 `users.json` 损坏 | ✅ 各给一句人话结论 + 「详情」可展开（含 URL、HTTP 码、响应前 300 字符、异常名）；令牌在任何 Label/状态/复制的详情里都是 `***`；200 但不是 JSON → 点名「多半端口打错被别的网站接走」；200 但缺 `accounts` → 「服务器版本太旧」 |
+
+## 查服桌面端（Windows）
+
+`查服/查服.pyw`（**不在本站目录内**，因此不会被打进发布包）是一个 tkinter 单文件小程序：
+双击打开 → 填服务器地址与 `config/admin_token.txt` 的令牌 → 列出全站账号名、套餐、余额、今日已扣、
+每日上限、月发、封顶、下次发点与两槽模型选择。**只显示账号名，永不显示密码**（接口本身就不返回哈希）。
+配置存 `%APPDATA%\shuzhou-chafu\config.json`；默认按余额升序（最该看的排最前），点表头可换列排序；
+余额为 0 的行红字、今日打满的行琥珀色；「复制全部」写 Tab 分隔文本，可直接粘进表格。
+取数在后台线程里做，窗口不会「未响应」；任何提示与「详情」里出现的令牌一律显示成 `***`。
 
 ## 已知限制
 
+- **查账令牌走明文 HTTP**：`GET /api/admin/accounts` 的令牌在链路上可被中间人看到（看到即可读全站账本只读视图）。按本轮决定先上线，HTTPS + 证书指纹固定留作后续加固批次；令牌可随时 `chmod 000` 或删文件吊销。
+- **今日已扣与全站总闸是进程内计数**：服务重启归零（余额是持久的）。查账接口带 `server_date`，桌面端也在汇总行写明这一口径，别把重启后的今日数当账本。
+- **查账节流按 `remote_addr`**：将来上 nginx 反代后 `remote_addr` 变成 `127.0.0.1`，节流会退化为全局封锁，届时要改成读 `X-Forwarded-For`（只信任本机代理）。
 - 折线模板的 θ 限制在 (0°, 90°)：θ=90° 时"自动镜像回轴"会退化成原路折回，故不允许；需要垂直折段时请把 φ 设为手动值。
 - 折点拖拽的磁吸半径固定为屏幕 8px，因此缩放级别越大，吸附的世界单位范围越小（放大后更精细）。
 - 折点拖拽目前只支持折点 c；折段夹角 θ、折段长 h、第三段长度仍需在参数面板调整。
