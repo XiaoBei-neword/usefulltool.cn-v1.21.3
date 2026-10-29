@@ -21,7 +21,7 @@ if ($LASTEXITCODE -ne 0) { throw "tar extract failed" }
 Remove-Item $tmpTar -Force
 
 # defense in depth: private configs must never ship, even if someone tracks them
-$private = @("config\users.json", "config\secret_key.txt", "config\ai_config.json")
+$private = @("config\users.json", "config\secret_key.txt", "config\ai_config.json", "config\admin_token.txt")
 foreach ($f in $private) {
     $full = Join-Path $OutDir $f
     if (Test-Path $full) {

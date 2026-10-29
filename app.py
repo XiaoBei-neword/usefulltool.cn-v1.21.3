@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """app.py — 数轴动点模拟器 Flask 入口（含全部路由）"""
 import html
+import hmac
 import json
 import math
 import os
@@ -35,6 +36,7 @@ PROMPT_OPT_REVISE_PATH = BASE_DIR / "config" / "ai_prompt_optimizer_revise.md"
 AI_MODELS_PATH = BASE_DIR / "config" / "ai_models.json"     # 模型清单（入库公开配置）
 PORTAL_PATH = BASE_DIR / "config" / "portal.json"
 OPT_HIST_PATH = BASE_DIR / "config" / "optimizer_history.json"   # 提示词优化器对话记录（私有，gitignore）
+ADMIN_TOKEN_PATH = BASE_DIR / "config" / "admin_token.txt"       # 只读查账令牌（私有，gitignore）
 
 # 作品上传区：文件落在 uploads/（gitignore、在 static/ 与代码树之外），
 # 原始文件名只存 manifest，磁盘上一律是 <随机id>.<白名单扩展名>。
@@ -420,6 +422,144 @@ def _ai_usage_snapshot(username):
     st["global_used"] = round(global_used, 2)
     st["global_cap"] = float(pdata.get("global_daily_points", AI_GLOBAL_DAILY_POINTS))
     return st
+
+
+# ── 只读查账接口（Windows「查服」桌面端用）────────────────────────────────────
+# 令牌文件不存在 = 能力未开启 = 对外 404。「代码上线」与「能力上线」解耦：
+# 部署只让代码到位，老板在服务器建出令牌文件接口才真的可达，也能随时删掉关停。
+ADMIN_FAIL_WINDOW = 600      # 节流窗口（秒）
+ADMIN_FAIL_LIMIT = 10        # 窗口内允许的错误次数
+ADMIN_FAIL_MAX_KEYS = 512    # 节流表键上限，超了先清窗口外项（唯一的新增内存面）
+_admin_fails = {}
+_admin_fail_lock = threading.Lock()
+
+
+def _admin_token():
+    """每次请求重读文件，换令牌零重启（与 _pricing/_model_catalog 同策略）。
+    刻意不自动生成、刻意不读环境变量：没有文件就没有这个能力。"""
+    try:
+        return ADMIN_TOKEN_PATH.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def _admin_throttle_check(ip):
+    """返回 (是否封锁, 还要等几秒)。判定在鉴权之前：封锁期内连正确令牌也拒。"""
+    now = time.time()
+    with _admin_fail_lock:
+        ts = [t for t in _admin_fails.get(ip, []) if now - t < ADMIN_FAIL_WINDOW]
+        if ts:
+            _admin_fails[ip] = ts
+        else:
+            _admin_fails.pop(ip, None)
+        if len(ts) >= ADMIN_FAIL_LIMIT:
+            return True, int(ADMIN_FAIL_WINDOW - (now - ts[0])) + 1
+    return False, 0
+
+
+def _admin_throttle_fail(ip):
+    now = time.time()
+    with _admin_fail_lock:
+        if len(_admin_fails) >= ADMIN_FAIL_MAX_KEYS:
+            for k in [k for k, v in _admin_fails.items() if not v or now - v[-1] >= ADMIN_FAIL_WINDOW]:
+                _admin_fails.pop(k, None)
+        _admin_fails.setdefault(ip, []).append(now)
+
+
+def _admin_accounts():
+    """全站账号与点数账本快照（只读）。字段白名单：永不出现 hash 与原始 quota。
+
+    刻意不循环调 _points_state()：那会把 users.json 读 N 遍，且 _plan_of 会把
+    UserStoreError 吞成 free——"文件读坏了"会显示成"没人用付费档"。这里读一次，
+    循环内复用纯函数 _settle，与账号面板同一套结算口径。"""
+    plans, _, pdata = _pricing()
+    users = _load_users()
+    month, today = time.strftime("%Y-%m"), time.strftime("%Y-%m-%d")
+    try:
+        y, mo = int(month[:4]), int(month[5:7])
+        grant_at = "%04d-%02d-01" % ((y + 1, 1) if mo == 12 else (y, mo + 1))
+    except ValueError:
+        grant_at = ""
+    rows = []
+    for u in users:
+        if not isinstance(u, dict):
+            continue
+        name = str(u.get("username") or "")
+        if not name:
+            continue
+        q = u.get("quota") if isinstance(u.get("quota"), dict) else {}
+        plan = q.get("plan")
+        plan = plan if plan in plans else "free"
+        ent = plans[plan]
+        points, day_spent = _settle(q, ent, month, today)
+        ai = u.get("ai") if isinstance(u.get("ai"), dict) else {}
+        rows.append({
+            "username": name, "plan": plan, "plan_label": ent["label"],
+            "points": points, "day_spent": day_spent,
+            "daily_points": ent["daily_points"], "monthly_points": ent["monthly_points"],
+            "rollover_cap": ent["rollover_cap"], "price_yuan": ent["price_yuan"],
+            "grant_at": grant_at,
+            # 原始账本字段：唯一能一眼看出"哪个账号还停在上月没结算"的现场线索
+            "period": q.get("period"), "day": q.get("day"),
+            "ai_vision": ai.get("vision") or None, "ai_text": ai.get("text") or None,
+        })
+    rows.sort(key=lambda r: r["username"])
+    with _ai_rate_lock:
+        global_used = _ai_daily_points["points"] if _ai_daily_points.get("date") == today else 0.0
+    return {
+        "ok": True,
+        "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "server_date": {"period": month, "day": today},
+        "global": {"used": round(global_used, 2),
+                   "cap": float(pdata.get("global_daily_points", AI_GLOBAL_DAILY_POINTS))},
+        "summary": {
+            "accounts": len(rows),
+            "paid": sum(1 for r in rows if r["plan"] != "free"),
+            "zero_balance": sum(1 for r in rows if r["points"] <= 0),
+            "daily_maxed": sum(1 for r in rows
+                               if r["daily_points"] and r["day_spent"] >= r["daily_points"]),
+            "points_total": round(sum(r["points"] for r in rows), 2),
+        },
+        "accounts": rows,
+    }
+
+
+@app.route("/api/admin/accounts", methods=["GET"])
+def api_admin_accounts():
+    """只读查账。令牌只认自定义头 X-Admin-Token——不接受 query 参数（会进 access log
+    和浏览器历史）、不接受 cookie、不接受 Authorization。没有登录态要求：
+    cookie 不是通行证，有了会话也得带令牌。"""
+    expected = _admin_token()
+    if not ADMIN_TOKEN_PATH.exists():
+        # 没有令牌文件 = 能力未开启。与"文件在但是空的"分开报：
+        # 后者多半是老板建文件时截断了，说清楚才好修。
+        return jsonify({"ok": False, "error": "未找到页面"}), 404
+    if not expected:
+        app.logger.error("admin_token.txt 为空，查账接口拒绝服务")
+        return jsonify({"ok": False, "error": "服务器上的令牌文件是空的，请重新生成"}), 401
+    # 将来上了 nginx 反代，remote_addr 会变成 127.0.0.1，节流会退化成全局封锁
+    ip = request.remote_addr or "-"
+    blocked, retry_after = _admin_throttle_check(ip)
+    if blocked:
+        resp = jsonify({"ok": False, "error": "尝试过于频繁，请 %d 秒后再试" % retry_after})
+        resp.headers["Retry-After"] = str(retry_after)
+        return resp, 429
+    supplied = request.headers.get("X-Admin-Token", "")
+    # 必须传 bytes：Werkzeug 按 latin-1 解头，非 ASCII 头传 str 给 compare_digest 会抛
+    # TypeError（500）。编码后比对，错令牌统一走 401。
+    if not hmac.compare_digest(supplied.encode("utf-8", "replace"), expected.encode("utf-8")):
+        _admin_throttle_fail(ip)
+        app.logger.warning("管理员接口鉴权失败 ip=%s", ip)
+        return jsonify({"ok": False, "error": "令牌不正确"}), 401
+    try:
+        data = _admin_accounts()
+    except UserStoreError:
+        app.logger.error("管理员接口读账本失败 ip=%s", ip)
+        return jsonify({"ok": False, "error": "服务器账本暂不可读，请稍后再试"}), 503
+    app.logger.info("管理员接口查账 ip=%s 账号数=%d", ip, len(data["accounts"]))
+    resp = jsonify(data)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @app.before_request
