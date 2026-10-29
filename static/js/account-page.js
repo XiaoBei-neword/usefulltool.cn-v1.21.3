@@ -117,7 +117,9 @@
   function renderPickers(data) {
     var opts = data.model_options || {};
     var models = opts.models || [];
+    // 后端没选过时给的是 null，不是空串；不归一化就会一个都没选中、看起来像没生效
     var sel = opts.selected || {};
+    ['vision', 'text'].forEach(function (k) { if (!sel[k]) sel[k] = ''; });
     var dft = opts.default || {};
     var byId = {};
     models.forEach(function (m) { byId[m.id] = m; });
