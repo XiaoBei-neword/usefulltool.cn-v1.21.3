@@ -58,50 +58,128 @@
     return (t && t.label) || key || '标准';
   }
 
+  // 当前账本快照里与「约几次」相关的两个数；保存接口只回 model_options，
+  // 所以要留住上一次 /api/account 的 quota，别把次数算成 0。
+  var quota = {};
+
+  function timesLeft(pts) {
+    if (!(pts > 0)) return '不计次';
+    var byBalance = Math.floor((Number(quota.points) || 0) / pts);
+    var cap = Number(quota.daily_points) || 0;
+    var byDay = cap > 0
+      ? Math.floor(Math.max(0, cap - (Number(quota.day_spent) || 0)) / pts)
+      : Infinity;
+    var n = Math.min(byBalance, byDay);
+    return (isFinite(n) ? n : '∞') + ' 次';
+  }
+
+  function setState(text, cls) {
+    var state = $('acm-pick-state');
+    state.textContent = text;
+    state.className = 'acm-pick-state' + (cls ? ' ' + cls : '');
+  }
+
+  function markDirty() {
+    $('acm-save-model').disabled = false;
+    setState('有未保存的更改', 'is-dirty');
+  }
+
+  function optRow(opt) {
+    var label = el('label', 'acm-opt' + (opt.off ? ' is-off' : ''));
+    var input = el('input', 'acm-opt-radio');
+    input.type = 'radio';
+    input.name = opt.name;
+    input.value = opt.id;
+    input.checked = !!opt.checked;
+    input.disabled = !!opt.off;
+    if (input.checked) label.classList.add('is-checked');
+    input.addEventListener('change', function () {
+      var all = document.querySelectorAll('input[name="' + opt.name + '"]');
+      for (var i = 0; i < all.length; i++) {
+        all[i].parentNode.classList.toggle('is-checked', all[i].checked);
+      }
+      markDirty();
+    });
+    label.appendChild(input);
+
+    var body = el('span', 'acm-opt-body');
+    var head = el('span', 'acm-opt-head');
+    head.appendChild(el('span', 'acm-opt-name', opt.name2));
+    if (opt.tier) head.appendChild(el('span', 'acm-tier acm-tier--' + opt.tier, opt.tierLabel));
+    if (opt.flag) head.appendChild(el('span', 'acm-flag-default', opt.flag));
+    body.appendChild(head);
+    body.appendChild(el('span', 'acm-opt-meta', opt.meta));
+    if (opt.note) body.appendChild(el('span', 'acm-opt-note', opt.note));
+    label.appendChild(body);
+    return label;
+  }
+
   function renderPickers(data) {
     var opts = data.model_options || {};
     var models = opts.models || [];
     var sel = opts.selected || {};
+    var dft = opts.default || {};
+    var byId = {};
+    models.forEach(function (m) { byId[m.id] = m; });
     // 选过但清单里已经找不到＝管理员把那个模型下线了。后端此时按服务器默认走，
     // 前端也照实退回"跟随默认"，并把这件事说一句，不要让旧选择看起来还在生效。
     var dropped = [];
     ['vision', 'text'].forEach(function (kind) {
       var id = sel[kind];
-      if (id && !models.some(function (m) { return m.id === id; })) {
+      if (id && !byId[id]) {
         dropped.push(id);
         sel[kind] = '';
       }
     });
 
-    [['acm-pick-vision', 'vision'], ['acm-pick-text', 'text']].forEach(function (pair) {
-      var node = $(pair[0]);
-      node.textContent = '';
-      var dft = el('option', '', '跟随服务器默认');
-      dft.value = '';
-      node.appendChild(dft);
-      models.forEach(function (m) {
-        var o = el('option', '', m.name + '（' + tierLabel(opts, m.tier) + ' · 每次 '
-          + num(m.points, ' 点') + '）'
-          + (pair[1] === 'vision' && !m.vision ? '　不支持图片' : ''));
-        o.value = m.id;
-        if (pair[1] === 'vision' && !m.vision) o.disabled = true;
-        if (sel[pair[1]] === m.id) o.selected = true;
-        node.appendChild(o);
+    [['acm-slot-vision', 'vision', 'acm-model-v'], ['acm-slot-text', 'text', 'acm-model-t']]
+      .forEach(function (s) {
+        var kind = s[1], name = s[2], node = $(s[0]);
+        var dftId = dft[kind] || '';
+        var dftName = (byId[dftId] && byId[dftId].name) || dftId || '未知';
+        node.textContent = '';
+        node.appendChild(optRow({
+          name: name, id: '', name2: '跟随服务器默认',
+          checked: sel[kind] === '',
+          flag: sel[kind] === '' ? '当前生效' : '',
+          meta: '现在会用：' + dftName,
+          note: '不单独设，管理员换默认这里跟着变'
+        }));
+        models.forEach(function (m) {
+          var off = kind === 'vision' && !m.vision;
+          var pts = Number(m.points) || 0;
+          node.appendChild(optRow({
+            name: name, id: m.id, name2: m.name,
+            tier: m.tier, tierLabel: tierLabel(opts, m.tier),
+            checked: sel[kind] === m.id,
+            off: off,
+            flag: sel[kind] === m.id ? '当前选择' : '',
+            meta: (pts > 0 ? '每次 ' + num(pts, ' 点') + ' · 当前余额约 ' + timesLeft(pts) : '不计次')
+              + (m.vision ? ' · 支持看图' : ' · 不支持图片'),
+            note: off
+              ? '不支持图片，放进解题槽会让拍照解题静默失效，所以这里不可选'
+              : (m.note || '')
+          }));
+        });
       });
-      if (sel[pair[1]] === '') dft.selected = true;
-    });
 
-    var state = $('acm-pick-state');
+    $('acm-save-model').disabled = true;
     if (dropped.length) {
-      state.textContent = '上次选的「' + dropped.join('、') + '」已不在模型清单内，现已回到跟随服务器默认。';
+      setState('上次选的「' + dropped.join('、') + '」已不在模型清单内，现已回到跟随服务器默认。', 'is-bad');
+    } else {
+      setState('与已保存的一致', 'is-ok');
     }
   }
 
   function savePickers() {
-    var btn = $('acm-save-model'), state = $('acm-pick-state');
-    var body = { vision: $('acm-pick-vision').value, text: $('acm-pick-text').value };
+    var btn = $('acm-save-model');
+    var picked = function (name) {
+      var n = document.querySelector('input[name="' + name + '"]:checked');
+      return n ? n.value : '';
+    };
+    var body = { vision: picked('acm-model-v'), text: picked('acm-model-t') };
     btn.disabled = true;
-    state.textContent = '保存中…';
+    setState('保存中…', 'is-dirty');
     fetch('/api/account/model', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -109,19 +187,23 @@
     })
       .then(function (r) { return r.json().then(function (j) { return { code: r.status, j: j }; }); })
       .then(function (o) {
-        btn.disabled = false;
         if (o.j && o.j.ok) {
           renderPickers({ model_options: o.j.model_options });
-          state.textContent = '已保存，下次调用就按新选择走。';
+          setState('已保存，下次调用就按新选择走。', 'is-ok');
         } else {
-          state.textContent = (o.j && o.j.error) || ('保存失败（HTTP ' + o.code + '）');
+          btn.disabled = false;
+          setState((o.j && o.j.error) || ('保存失败（HTTP ' + o.code + '）'), 'is-bad');
         }
       })
-      .catch(function () { btn.disabled = false; state.textContent = '保存失败：请求没发出去，请重试'; });
+      .catch(function () {
+        btn.disabled = false;
+        setState('保存失败：请求没发出去，请重试', 'is-bad');
+      });
   }
 
   function render(data) {
     var q = data.quota || {};
+    quota = q;
     renderPoints(q);
 
     $('acm-window').textContent = q.window_limit

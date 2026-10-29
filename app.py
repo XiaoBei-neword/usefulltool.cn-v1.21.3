@@ -1238,18 +1238,9 @@ def _set_user_ai_prefs(username, vision, text):
         raise UserStoreError("账号不存在")
 
 
-def _resolve_model(username, kind, settings):
-    """按槽位取本次该用的模型。kind: "vision"（解题/带图）或 "text"（讲解/优化/诊断）。
-
-    优先级：用户选择 → 服务器默认（AI_MODEL / AI_SEARCH_MODEL）→ 代码兜底。
-    关键约束：用户选了一个不具备视觉能力的模型放到 vision 槽，这里**不接受**，
-    直接退回服务器默认——否则拍照解题会静默退化成读图失败，比报错更难查。"""
-    index, tiers = _model_index()
-    pref = _user_ai_prefs(username).get(kind)
-    if pref and pref in index:
-        cand = index[pref]
-        if kind != "vision" or cand.get("vision"):
-            return cand
+def _default_model(kind, index, settings):
+    """服务器默认模型（不看用户选择）。_resolve_model 和面板显示都走这里：
+    两处各算一遍就是漂移源——面板说"默认是 A"、实际走 B，用户没法自查。"""
     default = settings["model"] if kind == "vision" else settings["searchModel"]
     if default and default in index:
         cand = index[default]
@@ -1263,13 +1254,28 @@ def _resolve_model(username, kind, settings):
             "tier": "standard", "points": DEFAULT_MODEL_POINTS, "note": "不在清单内，按标准档计"}
 
 
+def _resolve_model(username, kind, settings):
+    """按槽位取本次该用的模型。kind: "vision"（解题/带图）或 "text"（讲解/优化/诊断）。
+
+    优先级：用户选择 → 服务器默认（AI_MODEL / AI_SEARCH_MODEL）→ 代码兜底。
+    关键约束：用户选了一个不具备视觉能力的模型放到 vision 槽，这里**不接受**，
+    直接退回服务器默认——否则拍照解题会静默退化成读图失败，比报错更难查。"""
+    index, tiers = _model_index()
+    pref = _user_ai_prefs(username).get(kind)
+    if pref and pref in index:
+        cand = index[pref]
+        if kind != "vision" or cand.get("vision"):
+            return cand
+    return _default_model(kind, index, settings)
+
+
 def _tier_label(tiers, tier):
     ent = tiers.get(tier)
     return str((ent or {}).get("label") or tier)
 
 
-def _model_options(username):
-    """给前端用的清单：每个模型可进哪个槽、属哪档、一次扣几点。"""
+def _model_options(username, settings):
+    """给前端用的清单：每个模型可进哪个槽、属哪档、一次扣几点，外加两槽的服务器默认。"""
     index, tiers = _model_index()
     pref = _user_ai_prefs(username)
     return {
@@ -1279,6 +1285,8 @@ def _model_options(username):
                     "points": max(0.0, float(m.get("points", DEFAULT_MODEL_POINTS)))}
                    for m in index.values()],
         "tiers": tiers,
+        "default": {"vision": _default_model("vision", index, settings)["id"],
+                    "text": _default_model("text", index, settings)["id"]},
         "selected": {"vision": pref.get("vision"), "text": pref.get("text")},
     }
 
@@ -2205,7 +2213,7 @@ def _account_snapshot(username):
         "history": hist,
         "model": {"chat": settings["model"], "search": settings["searchModel"],
                   "has_key": bool(settings["apiKey"])},
-        "model_options": _model_options(username),
+        "model_options": _model_options(username, settings),
         "tools": tools,
         "recent": _ai_usage_recent(username),
     }
@@ -2275,7 +2283,7 @@ def api_account_model():
         return jsonify({"ok": False, "error": "保存失败，请稍后再试"}), 500
     return jsonify({"ok": True, "selected": {"vision": picked["vision"] or None,
                                              "text": picked["text"] or None},
-                    "model_options": _model_options(username)})
+                    "model_options": _model_options(username, _ai_settings())})
 
 
 def _ssl_context():

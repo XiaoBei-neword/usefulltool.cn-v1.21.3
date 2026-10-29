@@ -85,12 +85,59 @@
 }
 .acm-day-head b { color: var(--text); }
 
-/* 模型选择 */
-.acm-pick { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); }
-.acm-field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 240px; min-width: 0; }
-.acm-field-cap { font-size: var(--fs-xs); color: var(--muted); }
-.acm-pick select { width: 100%; min-width: 0; }
-.acm-pick-state { flex-basis: 100%; }
+/* 模型选择：两组原生 radio 卡片（键盘 Tab 进组、方向键换选，disabled 自动跳过） */
+.acm-badge.is-ai {
+  background: var(--color-ai-wash); color: var(--color-ai-ink); border-color: var(--color-ai-border);
+}
+.acm-pick-form { display: flex; flex-direction: column; gap: var(--sp-3); }
+.acm-slot { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.acm-slot-cap {
+  padding: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--text);
+  display: flex; align-items: baseline; gap: var(--sp-2); flex-wrap: wrap;
+}
+.acm-slot-cap small { font-size: var(--fs-xs); font-weight: 400; color: var(--muted); }
+.acm-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: var(--sp-2); }
+
+.acm-opt {
+  display: flex; gap: var(--sp-2); align-items: flex-start; cursor: pointer;
+  padding: 10px 12px; border-radius: var(--radius-md);
+  background: var(--surface-2); border: 1px solid var(--border);
+  transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
+}
+.acm-opt:hover { border-color: var(--color-ai-border); }
+.acm-opt.is-checked {
+  background: var(--color-ai-wash); border-color: var(--color-ai-35);
+  box-shadow: inset 0 0 0 1px var(--color-ai-35);
+}
+.acm-opt:focus-within { outline: 2px solid var(--color-ai-35); outline-offset: 1px; }
+.acm-opt-radio { margin: 2px 0 0; accent-color: var(--color-ai); flex: 0 0 auto; }
+.acm-opt-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.acm-opt-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.acm-opt-name { font-size: var(--fs-md); font-weight: 600; color: var(--text); word-break: break-word; }
+.acm-opt-meta { font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+.acm-opt-note { font-size: var(--fs-xs); color: var(--muted); line-height: 1.5; }
+
+/* 档位 badge：只借语义色的浅底深字，文字用 ink 档保证 ≥4.5:1 */
+.acm-tier { font-size: 11px; padding: 1px 6px; border-radius: var(--radius-sm); border: 1px solid var(--border); color: var(--muted); }
+.acm-tier--premium { background: var(--color-ai-wash); border-color: var(--color-ai-border); color: var(--color-ai-ink); }
+.acm-tier--standard { background: var(--primary-wash); border-color: var(--primary-line); color: var(--primary-ink); }
+.acm-tier--economy { background: var(--success-wash); border-color: var(--success-ink); color: var(--success-ink); }
+.acm-flag-default {
+  font-size: 11px; padding: 1px 6px; border-radius: var(--radius-sm);
+  background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-ink);
+}
+
+/* 不可选：整行压暗但仍可见——隐藏会让人以为清单少了一个模型 */
+.acm-opt.is-off { cursor: not-allowed; opacity: .62; }
+.acm-opt.is-off:hover { border-color: var(--border); }
+.acm-opt.is-off .acm-opt-radio { cursor: not-allowed; }
+.acm-opt.is-off .acm-opt-note { color: var(--warn-ink); }
+
+.acm-pick-bar { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+.acm-pick-state { font-size: var(--fs-xs); color: var(--muted); }
+.acm-pick-state.is-ok { color: var(--success-ink); }
+.acm-pick-state.is-bad { color: var(--err-ink); }
+.acm-pick-state.is-dirty { color: var(--warn-ink); }
 
 /* 通用列表 */
 .acm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
@@ -126,7 +173,7 @@
 @media (max-width: 560px) {
   .acm-card { padding: var(--sp-3); }
   .acm-row-meta { margin-left: 0; flex-basis: 100%; }
-  .acm-field { flex-basis: 100%; }
+  .acm-opts { grid-template-columns: 1fr; }
   .ac-pop { width: min(268px, calc(100vw - 16px)); }
 }
 @media (prefers-reduced-motion: reduce) {

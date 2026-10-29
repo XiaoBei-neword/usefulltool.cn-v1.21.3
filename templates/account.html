@@ -80,22 +80,31 @@
 
   <!-- 模型设置 -->
   <section class="acm-card glass-card">
-    <div class="acm-head"><h2 class="acm-h">模型设置</h2></div>
-    <div class="acm-pick">
-      <label class="acm-field" for="acm-pick-vision">
-        <span class="acm-field-cap">拍照 / 视觉解题</span>
-        <select id="acm-pick-vision"></select>
-      </label>
-      <label class="acm-field" for="acm-pick-text">
-        <span class="acm-field-cap">讲解 / 提示词优化</span>
-        <select id="acm-pick-text"></select>
-      </label>
-      <button class="btn btn-primary" type="button" id="acm-save-model">保存</button>
-      <span class="acm-note" id="acm-pick-state"></span>
+    <div class="acm-head">
+      <h2 class="acm-h">模型设置</h2>
+      <span class="acm-badge is-ai">两个槽，各选一个</span>
     </div>
     <p class="acm-note">
-      两个槽各管一摊：<b>解题槽只会用具备视觉理解的模型</b>，不支持图片的模型在这个下拉里是灰的。
-      选了更贵的档，当日可扣的点数也就更少（见上方点数）。「跟随服务器默认」表示不单独设，跟着管理员配的那个走。
+      每次调用按<b>所选模型</b>扣点：贵的档答得好、耗得快，便宜的能撑更多次。「约几次」同时算余额与今日剩余，
+      <b>以先到者为准</b>；今日剩余是进程内计数，服务重启会归零。
+    </p>
+    <form class="acm-pick-form" id="acm-model-form" autocomplete="off">
+      <fieldset class="acm-slot">
+        <legend class="acm-slot-cap">拍照 / 视觉解题<small>只会用能看图的模型</small></legend>
+        <div class="acm-opts" id="acm-slot-vision"></div>
+      </fieldset>
+      <fieldset class="acm-slot">
+        <legend class="acm-slot-cap">讲解 / 提示词优化<small>不要求看图，选择范围更宽</small></legend>
+        <div class="acm-opts" id="acm-slot-text"></div>
+      </fieldset>
+      <div class="acm-pick-bar">
+        <button class="btn btn-primary" type="button" id="acm-save-model" disabled>保存</button>
+        <span class="acm-pick-state" id="acm-pick-state" role="status" aria-live="polite">加载中…</span>
+      </div>
+    </form>
+    <p class="acm-note">
+      「跟随服务器默认」表示这个槽不单独设，跟着管理员配的那个走（具体是哪个写在每条选项里）。
+      不能看图的模型在解题槽里是灰的且不可选——放进解题槽会让拍照解题静默失效，这比报错更难查。
     </p>
     <div class="acm-kv">
       <span>服务器默认（解题） <b id="acm-model">—</b></span>
