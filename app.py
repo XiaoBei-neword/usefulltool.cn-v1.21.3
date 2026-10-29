@@ -37,6 +37,7 @@ AI_MODELS_PATH = BASE_DIR / "config" / "ai_models.json"     # 模型清单（入
 PORTAL_PATH = BASE_DIR / "config" / "portal.json"
 OPT_HIST_PATH = BASE_DIR / "config" / "optimizer_history.json"   # 提示词优化器对话记录（私有，gitignore）
 ADMIN_TOKEN_PATH = BASE_DIR / "config" / "admin_token.txt"       # 只读查账令牌（私有，gitignore）
+ADMIN_USERS_PATH = BASE_DIR / "config" / "admins.txt"            # 有查账权限的站内账号（私有，gitignore）
 
 # 作品上传区：文件落在 uploads/（gitignore、在 static/ 与代码树之外），
 # 原始文件名只存 manifest，磁盘上一律是 <随机id>.<白名单扩展名>。
@@ -443,6 +444,21 @@ def _admin_token():
         return ""
 
 
+def _admin_usernames():
+    """admins.txt 里的站内账号（一行一个，# 开头是注释）。每次请求重读，
+    加人/踢人零重启。文件不在或读不出就是空集——不生成、不猜。"""
+    try:
+        text = ADMIN_USERS_PATH.read_text(encoding="utf-8")
+    except OSError:
+        return set()
+    names = set()
+    for line in text.splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            names.add(line)
+    return names
+
+
 def _admin_throttle_check(ip):
     """返回 (是否封锁, 还要等几秒)。判定在鉴权之前：封锁期内连正确令牌也拒。"""
     now = time.time()
@@ -526,16 +542,20 @@ def _admin_accounts():
 
 @app.route("/api/admin/accounts", methods=["GET"])
 def api_admin_accounts():
-    """只读查账。令牌只认自定义头 X-Admin-Token——不接受 query 参数（会进 access log
-    和浏览器历史）、不接受 cookie、不接受 Authorization。没有登录态要求：
-    cookie 不是通行证，有了会话也得带令牌。"""
+    """只读查账。两条通行证，都从文件来、都能随时删掉关停：
+
+    ① 自定义头 X-Admin-Token（脚本用）——不接受 query 参数（会进 access log 和浏览器
+       历史）、不接受 Authorization；
+    ② 站内登录会话 + config/admins.txt 白名单（桌面端用）——省掉贴令牌那一步。
+
+    两边都没有 = 能力未开启 = 404。只认文件不认环境变量：没有文件就没有这个能力。"""
     expected = _admin_token()
-    if not ADMIN_TOKEN_PATH.exists():
-        # 没有令牌文件 = 能力未开启。与"文件在但是空的"分开报：
-        # 后者多半是老板建文件时截断了，说清楚才好修。
+    admins = _admin_usernames()
+    if not ADMIN_TOKEN_PATH.exists() and not admins:
+        # 令牌文件在但是空的，与"压根没建"分开报：前者多半是建文件时截断了。
         return jsonify({"ok": False, "error": "未找到页面"}), 404
-    if not expected:
-        app.logger.error("admin_token.txt 为空，查账接口拒绝服务")
+    if not expected and not admins:
+        app.logger.error("admin_token.txt 为空且无 admins.txt，查账接口拒绝服务")
         return jsonify({"ok": False, "error": "服务器上的令牌文件是空的，请重新生成"}), 401
     # 将来上了 nginx 反代，remote_addr 会变成 127.0.0.1，节流会退化成全局封锁
     ip = request.remote_addr or "-"
@@ -544,19 +564,41 @@ def api_admin_accounts():
         resp = jsonify({"ok": False, "error": "尝试过于频繁，请 %d 秒后再试" % retry_after})
         resp.headers["Retry-After"] = str(retry_after)
         return resp, 429
+
     supplied = request.headers.get("X-Admin-Token", "")
-    # 必须传 bytes：Werkzeug 按 latin-1 解头，非 ASCII 头传 str 给 compare_digest 会抛
-    # TypeError（500）。编码后比对，错令牌统一走 401。
-    if not hmac.compare_digest(supplied.encode("utf-8", "replace"), expected.encode("utf-8")):
+    viewer = session.get("user") or ""
+    mode = ""
+    if supplied:
+        # 必须传 bytes：Werkzeug 按 latin-1 解头，非 ASCII 头传 str 给 compare_digest 会抛
+        # TypeError（500）。编码后比对，错令牌统一走 401。
+        if not expected:
+            _admin_throttle_fail(ip)
+            app.logger.warning("管理员接口令牌模式未开启 ip=%s", ip)
+            return jsonify({"ok": False, "error": "令牌模式已关闭，请改用站内账号登录"}), 401
+        if not hmac.compare_digest(supplied.encode("utf-8", "replace"), expected.encode("utf-8")):
+            _admin_throttle_fail(ip)
+            app.logger.warning("管理员接口鉴权失败 ip=%s", ip)
+            return jsonify({"ok": False, "error": "令牌不正确"}), 401
+        mode = "token"
+    elif viewer:
+        # 只认白名单，不认"登录了就行"：普通用户也能注册，放进来等于把全站账本公开。
+        if viewer not in admins:
+            _admin_throttle_fail(ip)
+            app.logger.warning("管理员接口越权 user=%s ip=%s", viewer, ip)
+            return jsonify({"ok": False, "error": "这个账号没有查账权限"}), 403
+        mode = "session"
+    else:
         _admin_throttle_fail(ip)
-        app.logger.warning("管理员接口鉴权失败 ip=%s", ip)
-        return jsonify({"ok": False, "error": "令牌不正确"}), 401
+        app.logger.warning("管理员接口未登录 ip=%s", ip)
+        return jsonify({"ok": False, "error": "未登录"}), 401
+
     try:
         data = _admin_accounts()
     except UserStoreError:
         app.logger.error("管理员接口读账本失败 ip=%s", ip)
         return jsonify({"ok": False, "error": "服务器账本暂不可读，请稍后再试"}), 503
-    app.logger.info("管理员接口查账 ip=%s 账号数=%d", ip, len(data["accounts"]))
+    app.logger.info("管理员接口查账 ip=%s 身份=%s 账号数=%d",
+                    ip, viewer if mode == "session" else "-", len(data["accounts"]))
     resp = jsonify(data)
     resp.headers["Cache-Control"] = "no-store"
     return resp

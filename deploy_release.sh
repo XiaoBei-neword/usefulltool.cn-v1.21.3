@@ -20,7 +20,7 @@ if [ ! -f "$REL" ]; then
     exit 4
 fi
 
-if tar -tf "$REL" | grep -qE '(^|/)(users\.json|secret_key\.txt|ai_config\.json|admin_token\.txt)$'; then
+if tar -tf "$REL" | grep -qE '(^|/)(users\.json|secret_key\.txt|ai_config\.json|admin_token\.txt|admins\.txt)$'; then
     echo "REFUSED: package contains private config files"
     exit 3
 fi

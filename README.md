@@ -58,8 +58,8 @@ python app.py
 
 ### 私有配置（不入库，需自行生成）
 
-`config/users.json`、`config/secret_key.txt`、`config/ai_config.json`、`config/admin_token.txt`
-已在 .gitignore 中排除，克隆仓库后按下述方式生成：
+`config/users.json`、`config/secret_key.txt`、`config/ai_config.json`、`config/admin_token.txt`、
+`config/admins.txt` 已在 .gitignore 中排除，克隆仓库后按下述方式生成：
 
 - `config/secret_key.txt`：无需手工创建，首次启动自动生成（也可用环境变量 `SECRET_KEY` 覆盖）。
 - `config/users.json`：复制 `config/users.example.json` 后改用户名，hash 字段用
@@ -72,6 +72,12 @@ python app.py
   `python3 -c "import secrets,os;from pathlib import Path;p=Path('config/admin_token.txt');p.write_text(secrets.token_urlsafe(32));os.chmod(p,0o600)"`。
   换令牌＝重写该文件，接口每次请求都重读，无需重启；临时关停 `chmod 000` 或删文件即可。
   **它不会被 `deploy_release.sh` / `release.ps1` 带进包、也不随包覆盖**，只在服务器上存在。
+  桌面端改走账号登录后，这个文件只留给 curl / 脚本用；不要它就直接删掉（令牌模式随之关闭）。
+- `config/admins.txt`：**有查账权限的站内账号名单**，一行一个，`#` 开头是注释。刻意不自动生成：
+  文件不存在（或只有注释）＝ 会话模式未开启。写谁就有谁，加人踢人都是改这个文件，**不用重启**：
+  `printf '你的用户名\n' > config/admins.txt && chmod 600 config/admins.txt`。
+  账号本身仍要在 `config/users.json` 里（就是网站上能登录的那个账号）；普通用户即使登录也拿不到
+  账本（403）。同样不入库、不随包覆盖。
 
 ## 账号系统（登录/注册门禁）
 
@@ -364,8 +370,10 @@ python app.py
 
 ## API
 
-- `GET /` 认证页（未登录登录页、已登录 302 至 /portal）；`GET /portal` 面板主页；`GET /solver` 模板选择；`GET /simulator` 模拟器；`GET /prompt-optimizer` 提示词优化器；`GET /prompt-optimizer/pricing` 升级方案（套餐页，服务端渲染 config/pricing.json）；`GET /text-tools` 文本处理小工具；`GET /date-tools` 日期换算小工具；`GET /works` 作品交流区；`GET /account` 账户中心，`GET /api/account` 账户概览 JSON（悬停卡与账户页共用一份快照，含点数账本 `quota` 与模型清单 `model_options`）、`POST /api/account/model` 保存本人两个槽的模型选择（`{"vision": id|"", "text": id|""}`，可只传一个槽；`""`＝回到跟随服务器默认）。`GET /api/admin/accounts` 只读查账（全站账号 + 点数账本，**不含密码哈希**；令牌放自定义头
-`X-Admin-Token`，不接受 query/cookie/Authorization；无令牌文件→404、空文件→401、错令牌→401、
+- `GET /` 认证页（未登录登录页、已登录 302 至 /portal）；`GET /portal` 面板主页；`GET /solver` 模板选择；`GET /simulator` 模拟器；`GET /prompt-optimizer` 提示词优化器；`GET /prompt-optimizer/pricing` 升级方案（套餐页，服务端渲染 config/pricing.json）；`GET /text-tools` 文本处理小工具；`GET /date-tools` 日期换算小工具；`GET /works` 作品交流区；`GET /account` 账户中心，`GET /api/account` 账户概览 JSON（悬停卡与账户页共用一份快照，含点数账本 `quota` 与模型清单 `model_options`）、`POST /api/account/model` 保存本人两个槽的模型选择（`{"vision": id|"", "text": id|""}`，可只传一个槽；`""`＝回到跟随服务器默认）。`GET /api/admin/accounts` 只读查账（全站账号 + 点数账本，**不含密码哈希**）。两条通行证，都靠服务器上的文件开关：
+① 自定义头 `X-Admin-Token`（脚本/curl 用，不接受 query/cookie/Authorization）；
+② 站内登录会话 + `config/admins.txt` 白名单（桌面端用，省掉贴令牌）。
+两边都没有→404；令牌文件存在但为空→401；错令牌→401；登录了但不在白名单→403；没登录→401；
 连错 10 次后 600 秒内 429（封锁期内正确令牌也拒）；坏 `users.json`→503；带 `Cache-Control: no-store`）。
 `POST /api/works/upload` 上传、`GET /api/works` 列表、`GET /api/works/<id>/download` 下载（附件）、`DELETE /api/works/<id>` 仅本人删、`POST /api/ai/diagnose` AI 联网侵权初诊。
 - `GET /api/templates` 全部模板元数据 JSON。
@@ -484,23 +492,28 @@ python app.py
 | 68 | 优化器对话式：贴一句提示词发送 → 点澄清气泡里的选项 → 点「生成优化提示词」；再在输入框打「再精简一点，技术栈改成 Vue3」发送；最后点结果气泡的「看对比」 | 页面上**没有 Stepper**；用户气泡在右、AI 气泡在左带千问球；输入条 `position:sticky` 常驻视口底部且随长文自动增高（上限 168px）。第一轮出澄清题（选「其他」才出现自填框）；成稿气泡**只显示优化后**，点「看对比」才展开两栏（窄屏堆叠）。续问出**第 2 版**新气泡（不是覆盖旧的），notes 只写本轮改动；复制/下载对应当前那一版 |
 | 69 | 优化器多轮续问的账与档：连问 3 轮后看 `/account` 点数与「历史对话记录」；A 出稿后 B 抓包带上 A 的 `history_id` 续问；把某条老记录（无 `turns`）拿来续问 | 每轮**只扣一次**且金额等于所选模型扣点（上游 502/超时那几轮一分不扣，`instruction` 缺失/超 2000 字直接 400 且不打上游）；历史列表**一段对话只占一行**，摘要报「共 N 轮」，点开能把整段对话重放回气泡流并可继续改；B 带 A 的 `history_id` 只会另起 B 自己的记录，A 的记录内容与轮次数**一字不变**，B 的列表里看不到 A 的记录；无 `turns` 的老记录续问时自动补出「原始 + 上一版」两段骨架，不报错也不丢历史 |
 | 70 | 档位改名：登录后打开 `/prompt-optimizer/pricing`，再看 `/account` 与点数不足时的 429 文案 | 卡片名是 Pro / Max / Ultra，页面**不含「进阶」「旗舰」**；卡片下有一句「套餐名 Max / Ultra 指点数档位，与模型档 Max 系列无关」；`pricing.json` 的 key 仍是 free/pro/plus/ultra（`users.json` 的 `quota.plan` 不变，`grant_plan.py <用户名> plus` 照样能开通）；已付费用户的档位数字一个没变，429 文案里的档名自动变成「Max 档」 |
-| 71 | 查账接口鉴权：删掉 `config/admin_token.txt` 请求一次；写一个空文件再请求；正确令牌请求；分别用无头、错头、`?token=`、`Authorization: Bearer` 请求；连发 11 次错令牌后再用正确令牌 | 删文件 → 404；空文件 → 401（绝不 200）；正确令牌 → 200 且带 `Cache-Control: no-store`；四种错传法全 401；第 11 次起 429 且**封锁期内正确令牌也拒**（带 `Retry-After`）；响应体里 `"hash"`/`scrypt` 计数为 0，`users.json` 里每个真实 hash 值都不在响应里 |
+| 71 | 查账接口鉴权（令牌模式）：`admin_token.txt` 与 `admins.txt` 都删掉后请求一次；只写一个空的 `admin_token.txt` 再请求；正确令牌请求；分别用无头、错头、`?token=`、`Authorization: Bearer` 请求；连发 11 次错令牌后再用正确令牌 | 两文件都没有 → 404；空文件 → 401（绝不 200）；正确令牌 → 200 且带 `Cache-Control: no-store`；其余传法全 401（无头且无登录态也算 401）；第 11 次起 429 且**封锁期内正确令牌也拒**（带 `Retry-After`）；响应体里 `"hash"`/`scrypt` 计数为 0，`users.json` 里每个真实 hash 值都不在响应里 |
 | 72 | 查账口径：老板双击「查服」看余额 / 今日已扣，同时服务器跑 `python3 deploy/grant_plan.py --list` | 两份逐行一致（同一 `_settle` 的两个出口）；`/account` 页面上某账号的余额与查账接口的 `points` 相等；服务重启后「今日已扣」归零但余额不变（面板与查账接口对这条口径的说明一致） |
 | 73 | 模型设置：`/account` 用 Tab 进两组单选、方向键换选、跳过灰选项；改一项后看按钮与状态字；保存后刷新；断网再保存 | 没有下拉了，是两组原生 radio；非视觉模型在解题槽**可见但灰**且写明「不支持图片…所以这里不可选」；每条显示档位 badge、每次扣点、按余额与今日剩余估的「约 N 次」（两者取小，先到者为准）；改了才亮「保存」，状态字走 灰/琥珀/绿/红 四态；保存后刷新仍是新值；断网保存出红字且可重试 |
-| 74 | 查服故障面：地址写错端口、服务未启动、令牌写错、服务器删掉令牌文件、连错 11 次、服务器 `users.json` 损坏 | ✅ 各给一句人话结论 + 「详情」可展开（含 URL、HTTP 码、响应前 300 字符、异常名）；令牌在任何 Label/状态/复制的详情里都是 `***`；200 但不是 JSON → 点名「多半端口打错被别的网站接走」；200 但缺 `accounts` → 「服务器版本太旧」 |
+| 74 | 查服故障面：地址写错端口、服务未启动、密码打错、账号不在 `admins.txt`、服务器两个文件都没有、票据过期、连错 11 次、服务器 `users.json` 损坏 | ✅ 各给一句人话结论 + 「详情」可展开（含 URL、HTTP 码、响应前 300 字符、异常名）；票据在任何 Label/状态/复制的详情里都是 `***`；401 会自动弹回设置窗让你重登；200 但不是 JSON → 点名「多半端口打错被别的网站接走」；200 但缺 `accounts` → 「服务器版本太旧」 |
+| 75 | 会话模式建权：`admins.txt` 只有 `# 注释` → 请求；写入 `boss` 后用 boss 登录再请求；用普通账号登录再请求；把中文用户名写进去再试；同时在 `admins.txt` 与 `admin_token.txt` 都开着时两种身份各请求一次 | 只有注释 → 401（不把"文件存在"当授权）；boss → 200 且 `no-store`；普通账号 → **403** 且日志记一行 `越权`；中文名照常通过；两种通道并存互不影响；把 `admins.txt` 删掉、令牌文件也不在 → 404 |
 
 ## 查服桌面端（Windows）
 
 `查服/查服.pyw`（**不在本站目录内**，因此不会被打进发布包）是一个 tkinter 单文件小程序：
-双击打开 → 填服务器地址与 `config/admin_token.txt` 的令牌 → 列出全站账号名、套餐、余额、今日已扣、
+双击打开 → 填服务器地址 + 站内账号密码（服务器 `config/admins.txt` 里的那个账号）→ 点「登录并连接」，
+之后每次打开直接刷新，不用再输密码。列表是全站账号名、套餐、余额、今日已扣、
 每日上限、月发、封顶、下次发点与两槽模型选择。**只显示账号名，永不显示密码**（接口本身就不返回哈希）。
-配置存 `%APPDATA%\shuzhou-chafu\config.json`；默认按余额升序（最该看的排最前），点表头可换列排序；
-余额为 0 的行红字、今日打满的行琥珀色；「复制全部」写 Tab 分隔文本，可直接粘进表格。
-取数在后台线程里做，窗口不会「未响应」；任何提示与「详情」里出现的令牌一律显示成 `***`。
+配置存 `%APPDATA%\shuzhou-chafu\config.json`：地址、用户名、**登录票据**（服务端签发的会话 cookie）；
+**密码不落盘**，只在点「登录并连接」那一下 POST `/login` 用一次。票据过期（或服务器删了
+`secret_key.txt` 重签）→ 401 → 自动弹回设置窗重输密码。默认按余额升序（最该看的排最前），
+点表头可换列排序；余额为 0 的行红字、今日打满的行琥珀色；「复制全部」写 Tab 分隔文本，可直接粘进表格。
+取数在后台线程里做，窗口不会「未响应」；任何提示与「详情」里出现的票据一律显示成 `***`。
 
 ## 已知限制
 
-- **查账令牌走明文 HTTP**：`GET /api/admin/accounts` 的令牌在链路上可被中间人看到（看到即可读全站账本只读视图）。按本轮决定先上线，HTTPS + 证书指纹固定留作后续加固批次；令牌可随时 `chmod 000` 或删文件吊销。
+- **两条查账通道都走明文 HTTP**：`GET /api/admin/accounts` 的令牌、以及登录会话 cookie 在链路上都可被中间人看到（看到即可读全站账本只读视图，被看到密码更糟）。按本轮决定先上线，HTTPS + 证书指纹固定留作后续加固批次；令牌可随时 `chmod 000` 或删文件吊销，会话身份随时把用户名从 `admins.txt` 删掉即失效（已签发的会话不会被主动作废，要立刻踢人还得同时换 `secret_key.txt`，代价是所有人重登）。
+- **桌面端的登录票据明文存在 `%APPDATA%\shuzhou-chafu\config.json`**：能读到这个文件的人就能以该账号身份查账。密码不落盘，但票据本身**没有到期时间**（Flask 会话 cookie 的常态）——要作废一张已发出的票据只有换服务器 `secret_key.txt`（全站重登），日常吊销靠 `admins.txt` 删人（此时请求会被 403 挡下，但票据本身仍签得动）。
 - **今日已扣与全站总闸是进程内计数**：服务重启归零（余额是持久的）。查账接口带 `server_date`，桌面端也在汇总行写明这一口径，别把重启后的今日数当账本。
 - **查账节流按 `remote_addr`**：将来上 nginx 反代后 `remote_addr` 变成 `127.0.0.1`，节流会退化为全局封锁，届时要改成读 `X-Forwarded-For`（只信任本机代理）。
 - 折线模板的 θ 限制在 (0°, 90°)：θ=90° 时"自动镜像回轴"会退化成原路折回，故不允许；需要垂直折段时请把 φ 设为手动值。
