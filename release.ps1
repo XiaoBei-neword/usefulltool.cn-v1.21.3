@@ -30,6 +30,17 @@ foreach ($f in $private) {
     }
 }
 
+# shell scripts must be LF. git archive with core.autocrlf=true used to export CRLF here,
+# which makes Linux bash choke on "$'\r': command not found" (silently mis-parses variables).
+$crlf = @()
+Get-ChildItem -Path $OutDir -Recurse -Filter *.sh -File | ForEach-Object {
+    if ((Get-Content -Path $_.FullName -Raw) -match "`r`n") { $crlf += $_.FullName }
+}
+if ($crlf.Count -gt 0) {
+    throw ("gate: CRLF line endings in release tree shell scripts: " + ($crlf -join ", ") + " (see .gitattributes)")
+}
+Write-Host "gate: all .sh are LF"
+
 # --- OPS-C pre-gate: validate the release tree before it may be packed ---
 # 1) syntax gate (AST parse, writes no bytecode into the tree)
 python -c "import ast,sys; ast.parse(open(sys.argv[1],encoding='utf-8').read())" (Join-Path $OutDir "app.py")
