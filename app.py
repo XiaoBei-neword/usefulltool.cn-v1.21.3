@@ -170,7 +170,9 @@ app.secret_key = _load_secret()
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
-    # 不开 SESSION_COOKIE_SECURE：当前公网是 HTTP，开了会直接登不上
+    # SESSION_COOKIE_SECURE 不开在这：它要跟着「这次真的跑没跑 TLS」走，
+    # 由 __main__ 按 _ssl_context() 的实际结果决定。写死 True 的话，纯 HTTP 部署
+    # 浏览器不回传 cookie，谁都登不上；写死 False 则 HTTPS 下票据还能被 http 拽出去。
 )
 
 
@@ -2485,9 +2487,17 @@ def _ssl_context():
 if __name__ == "__main__":
     # 本地默认 127.0.0.1:5000 + debug；生产部署用环境变量覆盖（见 deploy/server_setup.sh）
     # 设了 SSL_CERT/SSL_KEY 即走 https（自签），否则 http。
+    ssl_ctx = _ssl_context()
+    if ssl_ctx:
+        # 证书文件真的在、这次真的会起 TLS，才给会话 cookie 加 Secure。
+        # 证书路径写错时 _ssl_context() 返回 None（回退 http），这里也就不会误开。
+        app.config["SESSION_COOKIE_SECURE"] = True
+        # 走 print 不走 logger：非 debug 下应用日志是 WARNING 级，这条 INFO 会看不见；
+        # print 进 journalctl -u shuzhou-web，出问题时一眼能确认服务是不是真在跑 TLS。
+        print("HTTPS 已启用（会话 cookie 标记为 Secure）：%s" % ssl_ctx[0], flush=True)
     app.run(
         host=os.environ.get("HOST", "127.0.0.1"),
         port=int(os.environ.get("PORT", "5000")),
         debug=os.environ.get("FLASK_DEBUG", "0") == "1",
-        ssl_context=_ssl_context(),
+        ssl_context=ssl_ctx,
     )
