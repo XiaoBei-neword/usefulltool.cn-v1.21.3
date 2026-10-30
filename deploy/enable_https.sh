@@ -51,15 +51,18 @@ if [ "$need_sign" = "1" ]; then
   echo "== [1/4] 签发自签证书 =="
   command -v openssl >/dev/null || { echo "  错误：缺 openssl（apt-get install -y openssl）" >&2; exit 1; }
   mkdir -p "$SSL_DIR"; chmod 700 "$SSL_DIR"
+  # 本机回环和 localhost 总要能连；IP 本身是 127.0.0.1 时不重复写
+  SAN="IP:$IP,DNS:localhost"
+  [ "$IP" = "127.0.0.1" ] || SAN="$SAN,IP:127.0.0.1"
   openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days "$DAYS" \
     -keyout "$KEY" -out "$CRT" \
     -subj "/CN=$IP" \
-    -addext "subjectAltName=IP:$IP,IP:127.0.0.1,DNS:localhost" \
+    -addext "subjectAltName=$SAN" \
     -addext "basicConstraints=critical,CA:FALSE" \
     -addext "keyUsage=critical,digitalSignature,keyEncipherment" \
     -addext "extendedKeyUsage=serverAuth" 2>/dev/null
   chmod 600 "$KEY"; chmod 644 "$CRT"
-  echo "  已签 $CRT / $KEY（SAN=IP:$IP，$DAYS 天）"
+  echo "  已签 $CRT / $KEY（SAN=$SAN，$DAYS 天）"
 fi
 
 # —— 过期与指纹：指纹要拿去和「查服」首次连接弹窗里的那串逐段比对 ——
