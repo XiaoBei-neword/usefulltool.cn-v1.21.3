@@ -1,0 +1,76 @@
+/* static/css/point24.css — 24点计算器页面专用样式（配色一律走 main.css 的 token，
+   这样夜间档不用另写一套；断点与 portal/date-tools 共用 900 / 560） */
+
+#page-point24 { min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
+
+.p24-main {
+  flex: 1; max-width: 1040px; width: 100%; margin: 0 auto;
+  padding: var(--sp-5) var(--sp-6);
+  display: flex; flex-direction: column; gap: var(--sp-4);
+}
+
+.p24-card { padding: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-4); }
+.p24-h { margin: 0; font-size: var(--fs-lg); font-weight: 600; letter-spacing: -.01em; }
+
+/* 四个输入 */
+.p24-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); }
+.p24-field { display: flex; flex-direction: column; gap: 6px; }
+.p24-label { font-size: var(--fs-xs); color: var(--muted); font-weight: 500; }
+.p24-field input {
+  padding: 10px 12px; font-size: var(--fs-xl); text-align: center;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--panel); color: var(--text);
+  transition: border-color .15s, box-shadow .15s;
+}
+.p24-field input::placeholder { color: var(--faint); opacity: .55; font-size: var(--fs-lg); }
+.p24-field input:focus { outline: none; border-color: var(--primary); box-shadow: var(--focus-ring); }
+/* 数字框自带的上下调节箭头在居中排版里像杂点，去掉 */
+.p24-field input::-webkit-outer-spin-button,
+.p24-field input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.p24-field input { -moz-appearance: textfield; appearance: textfield; }
+
+/* 按钮行 */
+.p24-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.p24-actions .btn { padding: 9px 26px; font-size: var(--fs-lg); }
+.p24-hint { font-size: var(--fs-xs); color: var(--faint); }
+
+.p24-err {
+  margin: 0; padding: 8px 12px; font-size: var(--fs-sm);
+  background: var(--err-bg); border: 1px solid var(--err); color: var(--err-ink);
+  border-radius: var(--radius-md);
+}
+
+/* 结果 */
+.p24-count { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+.p24-sols {
+  margin: 0; padding-left: 26px;
+  max-height: 56vh; overflow: auto;
+  counter-reset: none;
+}
+.p24-sols li {
+  padding: 9px 2px; border-bottom: 1px dashed var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.p24-sols li:last-child { border-bottom: 0; }
+.p24-sols code {
+  font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+  font-size: var(--fs-lg); color: var(--text); letter-spacing: .2px;
+}
+.p24-eq { font-size: var(--fs-md); color: var(--primary-ink); font-weight: 600; }
+.p24-none { list-style: none; margin-left: -26px; color: var(--muted); font-size: var(--fs-md); }
+
+/* 响应式 */
+@media (max-width: 900px) {
+  .p24-main { padding: var(--sp-4); }
+  .p24-card { padding: var(--sp-4); }
+}
+
+@media (max-width: 560px) {
+  .p24-card { padding: var(--sp-3); gap: var(--sp-3); }
+  .p24-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+  .p24-actions .btn { flex: 1 1 100%; }
+  .p24-sols { max-height: none; padding-left: 22px; }
+  .p24-sols code { font-size: var(--fs-md); }
+  .p24-none { margin-left: -22px; }
+}

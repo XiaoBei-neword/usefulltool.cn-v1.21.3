@@ -51,6 +51,7 @@ PORTAL_DEFAULT_CARDS = [
     {"name": "提示词优化器", "nav": "提示词优化", "desc": "AI 编程提示词两步润色：提取关键词→澄清→生成 .md", "path": "/prompt-optimizer", "icon": "prompt", "enabled": True, "tier": "mini"},
     {"name": "文本处理", "nav": "文本处理", "desc": "字数/行数统计、去空行、去重、大小写、查找替换、反转、下载", "path": "/text-tools", "icon": "text", "enabled": True, "tier": "mini"},
     {"name": "日期换算", "nav": "日期换算", "desc": "两天相差多少天、年月日拆解、工作日统计、日期加减推算", "path": "/date-tools", "icon": "date", "enabled": True, "tier": "mini"},
+    {"name": "24点计算器", "nav": "24点计算", "desc": "四个数穷举所有凑成 24 的算式，分数精确计算、等价写法自动合并", "path": "/point24", "icon": "calc", "enabled": True, "tier": "mini"},
     {"name": "作品交流区", "nav": "作品交流", "desc": "上传自己的作品包（含压缩包）供站内下载，可发起 AI 联网侵权初诊", "path": "/works", "icon": "works", "enabled": True, "tier": "mini"},
     {"name": "AI膳食管家", "nav": "膳食管家", "desc": "外部项目 · 老服务器 8080，自带登录门", "path": "http://47.116.140.253:8080/", "icon": "meal", "enabled": True, "tier": "mini"},
     {"name": "即将上线", "desc": "未来工具占位", "path": "", "icon": "soon", "enabled": False, "tier": "mini"},
@@ -1213,6 +1214,13 @@ def text_tools():
 def date_tools():
     """日期换算小工具主页面（纯前端 + 原生日历控件，不占 AI 额度）"""
     return render_template("date_tools.html", user=session.get("user"))
+
+
+@app.route("/point24")
+@login_required
+def point24():
+    """24点计算器主页面（穷举求解全在前端 JS 里，后端只发页面，不占 AI 额度）"""
+    return render_template("point24.html", user=session.get("user"))
 
 
 @app.route("/api/templates")
