@@ -235,8 +235,8 @@ PRICING_PATH = BASE_DIR / "config" / "pricing.json"
 # pricing.json 缺失/损坏时的兜底：只留免费档。配置笔误不该让 AI 路由起不来，
 # 也不该让付费用户突然"没有档"——没档就按 free 结算，余额本身还在 users.json 里。
 PLAN_FALLBACK = {
-    "free": {"id": "free", "label": "免费", "monthly_points": 120.0, "daily_points": 60.0,
-             "rollover_cap": 240.0, "price_yuan": 0.0, "blurb": "注册即有，每月自动发放"},
+    "free": {"id": "free", "label": "免费", "monthly_points": 0.0, "daily_points": 60.0,
+             "rollover_cap": 0.0, "price_yuan": 0.0, "blurb": "注册即送 120 点，用完即止"},
 }
 PAYMENT_FALLBACK = {"qr": "", "title": "升级方案", "note": "", "contact": ""}
 
@@ -313,16 +313,16 @@ def _plan_of(username, plans):
 
 
 def _settle(q, ent, month, today):
-    """把账本结算到"现在"：跨月发点（滚存封顶）、跨日清零今日已扣。纯函数不写盘。
+    """把账本结算到"现在"：余额持久不重置，跨日只清今日已扣。纯函数不写盘。
 
-    刻意只算不写：GET /api/account 这类纯读不该落盘。结算是幂等的（同一月份重复
-    结算结果一致），所以真正的写入只在扣点与开通两处发生，晚写不会少发。"""
+    已取消按月自动发点：period 字段保留用于兼容旧账本，但跨月不再加 monthly_points。
+    刻意只算不写：GET /api/account 这类纯读不该落盘。"""
     try:
         points = float(q.get("points", 0) or 0)
     except (TypeError, ValueError):
         points = 0.0
-    if q.get("period") != month:
-        points = min(points + ent["monthly_points"], ent["rollover_cap"])
+    # 旧逻辑：if q.get("period") != month: points = min(points + ent["monthly_points"], ent["rollover_cap"])
+    # 新逻辑：点数一次性发放，不按月续发、不重置、不滚存封顶。
     try:
         day_spent = float(q.get("day_spent", 0) or 0) if q.get("day") == today else 0.0
     except (TypeError, ValueError):
@@ -338,11 +338,8 @@ def _points_state(username):
     ent = plans.get(plan) or plans["free"]
     month, today = time.strftime("%Y-%m"), time.strftime("%Y-%m-%d")
     points, day_spent = _settle(q, ent, month, today)
-    try:
-        y, mo = int(month[:4]), int(month[5:7])
-        grant_at = "%04d-%02d-01" % ((y + 1, 1) if mo == 12 else (y, mo + 1))
-    except ValueError:
-        grant_at = ""
+    # 已取消按月发点，不再显示"下次发点日期"。
+    grant_at = ""
     return {"plan": plan, "label": ent["label"], "plan_label": ent["label"],
             "points": points, "day_spent": day_spent,
             "daily_points": ent["daily_points"], "monthly_points": ent["monthly_points"],
@@ -371,9 +368,7 @@ def _ai_rate_check(username, model_id):
         if st["points"] < pts:
             return jsonify({"ok": False,
                             "error": f"点数不足：本次需要 {pts} 点，余额只剩 {st['points']} 点。"
-                                     f"{st['label']} 档每月 {st['monthly_points']:.0f} 点，"
-                                     f"下月 {time.strftime('%m-%d', time.localtime(time.time() + 86400))} 起重新发放，"
-                                     f"或去账户中心看升级方案"}), 429
+                                     f"去账户中心看升级/充值方案。"}), 429
         if st["daily_points"] and st["day_spent"] + pts > st["daily_points"]:
             return jsonify({"ok": False,
                             "error": f"今日已扣满 {st['daily_points']:.0f} 点（{st['label']} 档每日上限），"
@@ -494,11 +489,8 @@ def _admin_accounts():
     plans, _, pdata = _pricing()
     users = _load_users()
     month, today = time.strftime("%Y-%m"), time.strftime("%Y-%m-%d")
-    try:
-        y, mo = int(month[:4]), int(month[5:7])
-        grant_at = "%04d-%02d-01" % ((y + 1, 1) if mo == 12 else (y, mo + 1))
-    except ValueError:
-        grant_at = ""
+    # 已取消按月发点，查账列表不再显示下次发点日期。
+    grant_at = ""
     rows = []
     for u in users:
         if not isinstance(u, dict):
@@ -884,7 +876,8 @@ def register():
             users = _load_users()
             if any(u["username"] == username for u in users):
                 return redirect(url_for("index", error="exists", tab="register"))
-            users.append({"username": username, "hash": generate_password_hash(password)})
+            users.append({"username": username, "hash": generate_password_hash(password),
+                          "quota": {"plan": "free", "points": 120.0}})
             _save_users(users)
     except UserStoreError:
         return "账号存储暂时不可用，已记录，请联系管理员", 500

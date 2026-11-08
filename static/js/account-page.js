@@ -48,9 +48,11 @@
     var pct = cap > 0 ? Math.min(100, (Number(q.day_spent) || 0) / cap * 100) : 0;
     bar.style.width = pct + '%';
     bar.classList.toggle('is-full', cap > 0 && (Number(q.day_spent) || 0) >= cap);
-    $('acm-monthly').textContent = num(q.monthly_points, ' 点');
+    var monthly = Number(q.monthly_points) || 0;
+    $('acm-monthly').textContent = monthly > 0 ? num(q.monthly_points, ' 点') : '—（已停）';
     $('acm-grant').textContent = q.grant_at || '—';
-    $('acm-cap').textContent = num(q.rollover_cap, ' 点');
+    var cap = Number(q.rollover_cap) || 0;
+    $('acm-cap').textContent = cap > 0 ? num(q.rollover_cap, ' 点') : '—（已停）';
   }
 
   function tierLabel(opts, key) {

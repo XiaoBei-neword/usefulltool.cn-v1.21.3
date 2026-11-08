@@ -56,20 +56,13 @@ def set_plan(username, plan):
         before = q.get("plan") or "free"
         new_ent, old_ent = plans[plan], plans.get(before) or plans["free"]
         q["plan"] = plan
-        # 升级要立刻到账：月中花钱买 Pro 却等到下月 1 号才有额度，是必然被投诉的体验。
-        # 只补差价（新档月发 - 旧档月发），且尊重新档的滚存封顶；降级/平级不补。
-        if new_ent["price_yuan"] > old_ent["price_yuan"]:
-            month, today = time.strftime("%Y-%m"), time.strftime("%Y-%m-%d")
-            points, _spent = m._settle(q, old_ent, month, today)
-            delta = max(0.0, new_ent["monthly_points"] - old_ent["monthly_points"])
-            q["points"] = round(min(points + delta, new_ent["rollover_cap"]), 2)
-            q["period"] = month
-            print("[补点] 升级补发 %s 点（%s → %s 的月发差额）" % (delta, old_ent["label"], new_ent["label"]))
+        # 已取消按月自动发点与滚存封顶。开通/升级只改档位（影响每日上限），
+        # 如需一次性充点，请直接改 users.json 的 quota.points 或另写充点脚本。
         hit["quota"] = q
         m._save_users(users)
     st = m._points_state(username)
-    print("[OK] %s：%s → %s；当前余额 %s 点，每月按 %s 点发放（滚存封顶 %s 点）"
-          % (username, before, plan, st["points"], st["monthly_points"], st["rollover_cap"]))
+    print("[OK] %s：%s → %s；当前余额 %s 点，每日上限 %s 点"
+          % (username, before, plan, st["points"], st["daily_points"]))
     return 0
 
 
