@@ -75,6 +75,14 @@
     </button>
   </div>
 
+  {# 透明度旋钮只在选中「液态玻璃」时出现：另外两套没有这个维度，摆着空转只会让人以为能调 #}
+  <div class="tp-tune" id="tp-tune" hidden>
+    <label class="tp-tune-name" for="tp-alpha">玻璃透明度</label>
+    <input type="range" id="tp-alpha" class="tp-tune-slider" min="20" max="80" step="2" aria-describedby="tp-alpha-val">
+    <output class="tp-tune-val" id="tp-alpha-val" for="tp-alpha">—</output>
+    <button class="btn tp-tune-reset" type="button" id="tp-alpha-reset">回到默认</button>
+  </div>
+
   <p class="tp-foot">
     <button class="btn" type="button" id="tp-reset">恢复默认</button>
     <span class="tp-note">默认态＝只有主页与登录页用新拟态，其余内页是平面风格。偏好存在这台浏览器，换设备不同步。</span>

@@ -103,6 +103,25 @@
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
   margin: 0; padding-top: 4px;
 }
+
+/* 透明度旋钮：贴着卡片区下方一条，不另起一张卡。
+   [hidden] 必须显式写死——本类的 display:flex 优先级不低于 UA 的 [hidden]，只靠属性会漏出来。 */
+.tp-tune {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin: 0 0 20px; padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
+}
+.tp-tune[hidden] { display: none; }
+.tp-tune-name { font-size: var(--fs-md); font-weight: 600; color: var(--text); }
+.tp-tune-slider { flex: 1; min-width: 180px; max-width: 360px; accent-color: var(--primary); cursor: pointer; }
+.tp-tune-val {
+  min-width: 44px; font-size: var(--fs-sm); color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.tp-tune-reset { font-size: var(--fs-sm); padding: 5px 10px; }
 .tp-note { color: var(--muted); font-size: var(--fs-sm); line-height: 1.6; }
 
 @media (max-width: 900px) {

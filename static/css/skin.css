@@ -330,8 +330,13 @@
      .62 的白只会把卡渲染成"白卡加投影"——玻璃感必须靠底色透上来才看得见。
      对比度靠把底层做亮做淡来保（见 --gl-base 与 --gl-mesh 的 alpha），不靠加回表面白。 */
   --gl-base: #f2f4fd;
-  --gl-surface: rgba(255, 255, 255, .44);
-  --gl-surface-2: rgba(255, 255, 255, .30);
+  /* 表面拆成「色相 + alpha」两支：滑块只写 --gl-a，浅/夜各自保留自己的底色（--gl-rgb），
+     所以调透明度不会把夜间的深色玻璃调成白雾。--gl-a2 是小表面（输入槽/次按钮）的同比例值。 */
+  --gl-rgb: 255, 255, 255;
+  --gl-a: .44;
+  --gl-a2: .30;
+  --gl-surface: rgba(var(--gl-rgb), var(--gl-a));
+  --gl-surface-2: rgba(var(--gl-rgb), var(--gl-a2));
   --gl-line: rgba(255, 255, 255, .80);
   --gl-line-strong: rgba(31, 41, 55, .16);
   --gl-ink: #171a22;
@@ -388,8 +393,11 @@
 [data-theme="dark"][data-skin="glass"],
 [data-theme="dark"] [data-skin="glass"] {
   --gl-base: #0f1117;
-  --gl-surface: rgba(38, 42, 54, .50);
-  --gl-surface-2: rgba(46, 51, 66, .36);
+  --gl-rgb: 38, 42, 54;
+  --gl-a: .50;
+  --gl-a2: .36;
+  --gl-surface: rgba(var(--gl-rgb), var(--gl-a));
+  --gl-surface-2: rgba(var(--gl-rgb), var(--gl-a2));
   --gl-line: rgba(255, 255, 255, .16);
   --gl-line-strong: rgba(255, 255, 255, .24);
   --gl-ink: #e9ecf3;
