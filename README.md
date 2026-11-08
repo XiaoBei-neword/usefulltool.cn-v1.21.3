@@ -9,7 +9,11 @@
 
 > 服务器布局已迁移到嵌套路径 `/opt/实用的工具_web/数轴动点_web`（旧路径 `/opt/shuzhou_web`）。
 > 首次迁移在服务器上执行一次：`mkdir -p /opt/实用的工具_web && mv /opt/shuzhou_web /opt/实用的工具_web/数轴动点_web`
-> ，再按下节更新 systemd（`.venv` 随目录整体搬迁，其解释器为绝对软链，mv 后仍可用）。
+> ，再按下节更新 systemd。`.venv` 跟着目录整体搬迁后**解释器仍可用**（`bin/python*` 是指向系统 python 的软链，
+> 靠同目录的 `pyvenv.cfg` 定位自己），但 **`bin/pip`、`bin/gunicorn` 这类入口脚本的 shebang 写死了旧的绝对路径**，
+> mv 后一调就 `bad interpreter: /opt/shuzhou_web/.venv/bin/python3`。在服务器上修一次即可：
+> `"/opt/实用的工具_web/数轴动点_web/.venv/bin/python" -m pip install --upgrade pip`
+> （走 `python -m pip` 不读 shebang，重装会把 `bin/pip` 的 shebang 改回当前路径）。
 
 1. 本地打包（在 `数轴动点_web` 目录内，见「OPS」节 `release.ps1`）→ 上传（父目录路径）：
    `scp <release.tar> root@<公网IP>:/root/`

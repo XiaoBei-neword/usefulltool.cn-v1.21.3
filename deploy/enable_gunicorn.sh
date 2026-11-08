@@ -27,16 +27,19 @@ CERT="${SSL_CERT:-$APP_DIR/ssl/selfsigned.crt}"
 KEY="${SSL_KEY:-$APP_DIR/ssl/selfsigned.key}"
 DROPIN_DIR="/etc/systemd/system/${SERVICE}.service.d"
 DROPIN="$DROPIN_DIR/gunicorn.conf"
-PIP="$APP_DIR/.venv/bin/pip"
+PY="$APP_DIR/.venv/bin/python"
 GUNICORN="$APP_DIR/.venv/bin/gunicorn"
 
-[ -x "$PIP" ] || { echo "REFUSED: venv pip not found: $PIP" >&2; exit 2; }
+[ -x "$PY" ] || { echo "REFUSED: venv python not found: $PY" >&2; exit 2; }
 [ -f "$CERT" ] || { echo "REFUSED: cert not found: $CERT（先跑 deploy/enable_https.sh）" >&2; exit 3; }
 [ -f "$KEY" ] || { echo "REFUSED: key not found: $KEY" >&2; exit 3; }
 
 echo "== [1/4] 安装 gunicorn 到项目 venv =="
 if [ ! -x "$GUNICORN" ]; then
-    "$PIP" install -q 'gunicorn>=21.2,<24'
+    # 走 python -m pip，不直接调 .venv/bin/pip：venv 目录被 mv 过（旧路径 /opt/shuzhou_web），
+    # 入口脚本的 shebang 还指着早已不存在的旧解释器，直接调会 bad interpreter。
+    # --upgrade pip 会顺带把 pip 自己的 shebang 重写成当前路径，之后 .venv/bin/pip 才可用。
+    "$PY" -m pip install -q --upgrade pip 'gunicorn>=21.2,<24'
 fi
 "$GUNICORN" --version
 
