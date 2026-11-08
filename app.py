@@ -2485,20 +2485,24 @@ def _ssl_context():
     return (cert, key)
 
 
+# TLS 开关放在模块级：gunicorn 只 import app、不执行 __main__，
+# 但 cookie 的 Secure 标记必须照样跟着「这次真的跑没跑 TLS」走。
+_SSL_CONTEXT = _ssl_context()
+if _SSL_CONTEXT:
+    # 证书文件真的在、这次真的会起 TLS，才给会话 cookie 加 Secure。
+    # 证书路径写错时 _ssl_context() 返回 None（回退 http），这里也就不会误开。
+    app.config["SESSION_COOKIE_SECURE"] = True
+    # 走 print 不走 logger：非 debug 下应用日志是 WARNING 级，这条 INFO 会看不见；
+    # print 进 journalctl -u shuzhou-web，出问题时一眼能确认服务是不是真在跑 TLS。
+    print("HTTPS 已启用（会话 cookie 标记为 Secure）：%s" % _SSL_CONTEXT[0], flush=True)
+
 if __name__ == "__main__":
-    # 本地默认 127.0.0.1:5000 + debug；生产部署用环境变量覆盖（见 deploy/server_setup.sh）
-    # 设了 SSL_CERT/SSL_KEY 即走 https（自签），否则 http。
-    ssl_ctx = _ssl_context()
-    if ssl_ctx:
-        # 证书文件真的在、这次真的会起 TLS，才给会话 cookie 加 Secure。
-        # 证书路径写错时 _ssl_context() 返回 None（回退 http），这里也就不会误开。
-        app.config["SESSION_COOKIE_SECURE"] = True
-        # 走 print 不走 logger：非 debug 下应用日志是 WARNING 级，这条 INFO 会看不见；
-        # print 进 journalctl -u shuzhou-web，出问题时一眼能确认服务是不是真在跑 TLS。
-        print("HTTPS 已启用（会话 cookie 标记为 Secure）：%s" % ssl_ctx[0], flush=True)
+    # 本地默认 127.0.0.1:5000 + debug；生产部署用环境变量覆盖（见 deploy/server_setup.sh）。
+    # 生产建议 gunicorn（deploy/enable_gunicorn.sh）：TLS 握手改在请求线程里做，
+    # 半开连接不会再堵死整个 accept 循环。
     app.run(
         host=os.environ.get("HOST", "127.0.0.1"),
         port=int(os.environ.get("PORT", "5000")),
         debug=os.environ.get("FLASK_DEBUG", "0") == "1",
-        ssl_context=ssl_ctx,
+        ssl_context=_SSL_CONTEXT,
     )

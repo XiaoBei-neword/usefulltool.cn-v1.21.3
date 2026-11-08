@@ -22,8 +22,12 @@
 4. 迁移后需刷新一次单元路径：编辑 `/etc/systemd/system/shuzhou-web.service` 的 `WorkingDirectory=`/`ExecStart=`
    为 `/opt/实用的工具_web/数轴动点_web`（见 `deploy/shuzhou-web.service`），再 `systemctl daemon-reload && systemctl restart shuzhou-web`。
 5. 阿里云轻量服务器控制台 → 防火墙 → 放行 **TCP 5000**（控制台防火墙独立于 ufw）。
-6. 访问 `https://<公网IP>:5000/`（浏览器首访点「高级 → 继续访问」），先注册账号再使用。
-- 生产环境用 Flask 自带服务器（本项目零额外依赖取向）；如需并发更高可自行换 gunicorn。
+6. 访问 `https://<公网IP>/`（默认 443；早期部署若仍是 `:5000` 就带端口），先注册账号再使用。
+- **生产进程用 gunicorn**（`deploy/enable_gunicorn.sh`，1 worker + 16 线程 + gthread），
+  不再用 Flask 自带服务器：Werkzeug 的 TLS 握手是在 accept 线程里同步做的、没有超时，
+  一个半开连接就能把整个站点堵成 `ERR_TIMED_OUT`（2026-11-08 实际故障）。
+- 再装一层本地看门狗（`deploy/install_watchdog.sh`）：每 20 秒 curl 本机 443，连续 2 次
+  非 200 自动重启，进程「假活」也能在 1 分钟内恢复。
 - 查看日志：`journalctl -u shuzhou-web -f`；重启：`systemctl restart shuzhou-web`。
 
 ### HTTPS（自签，2026-10-30 起为默认形态）
@@ -65,6 +69,44 @@ rm -f /etc/systemd/system/shuzhou-web.service.d/https.conf && systemctl daemon-r
 
 日后再拿到已备案域名，可换 Let's Encrypt/阿里云受信证书；那时才值得上 nginx 反代做 80→443 跳转
 （届时查账节流的 `remote_addr` 要改读本机代理给的 `X-Forwarded-For`）。
+
+### 生产进程守护（gunicorn + 看门狗，2026-11-08 起）
+
+Flask 自带的 Werkzeug 服务器把 `ssl_context` 直接包在**监听 socket** 上，TLS 握手在
+accept 线程里同步执行且没有超时。线上出现过「systemd active、443 在 listen，但外网
+TCP 连不上」的假活：一个只建 TCP、不完成握手的连接就能把 accept 循环堵死，backlog
+满了以后所有请求都是 `ERR_TIMED_OUT`；`Restart=on-failure` 抓不到，因为进程没退出。
+
+一条命令切到 gunicorn（服务器上 root）：
+
+```bash
+bash /opt/实用的工具_web/数轴动点_web/deploy/enable_gunicorn.sh
+```
+
+- `--workers 1 --worker-class gthread --threads 16`：**必须是单 worker**，因为
+  `users.json`、点数扣费、限流计数、优化器记录都用进程内锁（当前实现按单进程设计），
+  多 worker 会串账；并发靠线程解决。
+- 不传 `--do-handshake-on-connect`：gunicorn 默认 `False`，握手推迟到请求线程，
+  主循环继续 accept 并给 arbiter 发心跳；worker 真卡死时按 `--timeout 15` 杀掉重拉。
+- 脚本写 drop-in `/etc/systemd/system/shuzhou-web.service.d/gunicorn.conf`，
+  保留已有的 `https.conf` / `port443.conf` / `aimodel.conf`；自检失败时打印回滚命令。
+
+再装看门狗（服务器上 root）：
+
+```bash
+bash /opt/实用的工具_web/数轴动点_web/deploy/install_watchdog.sh
+```
+
+- 每 20 秒 `curl -k https://127.0.0.1/`，连续 2 次非 200 → `systemctl restart shuzhou-web`
+- 失败与重启记录：`/var/log/shuzhou-web-health.log`
+- 查看定时器：`systemctl list-timers shuzhou-web-health.timer --no-pager`
+
+回滚到 Flask 自带服务器：
+
+```bash
+rm -f /etc/systemd/system/shuzhou-web.service.d/gunicorn.conf \
+  && systemctl daemon-reload && systemctl restart shuzhou-web
+```
 
 ## 安装与运行
 

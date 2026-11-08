@@ -1,2 +1,5 @@
 # 数轴动点模拟器依赖
 flask>=2.2,<3.0
+# 生产进程服务器：默认 do_handshake_on_connect=False，TLS 握手在请求线程里做，
+# 半开连接不会堵死 accept 循环（见 deploy/enable_gunicorn.sh）
+gunicorn>=21.2,<24
