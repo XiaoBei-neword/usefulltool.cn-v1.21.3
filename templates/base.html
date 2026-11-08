@@ -6,13 +6,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script>(function(){try{var s=localStorage.getItem('sz_theme');var d=s?s===('dark'):!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+  <script>(function(){try{var e=document.documentElement;var s=localStorage.getItem('sz_theme');var d=s?s===('dark'):!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)e.dataset.theme='dark';var k=localStorage.getItem('sz_skin');if(k==='neu'||k==='claude'||k==='glass')e.dataset.skin=k;}catch(x){}})();</script>
   <title>{% block title %}那些实用工具们{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v=build_tag) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/shell.css', v=build_tag) }}">
   {# 悬停账户卡（account.js）全站都在用，所以这份样式跟着壳走，内页不再各引一次 #}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/account.css', v=build_tag) }}">
   {% block head %}{% endblock %}
+  {# 皮肤层排在页内样式之后：它只按 [data-skin] 覆盖，未选皮肤时一条都不生效；
+     同优先级由它胜出，所以 neu.css 在主页/登录页的元素级声明不用为夜间档再重写一遍。 #}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/skin.css', v=build_tag) }}">
 </head>
 <body id="{% block body_id %}page-shell{% endblock %}" class="has-side">
   {% from "_icons.html" import tool_icon, brand_mark with context %}
@@ -53,6 +56,11 @@
     </nav>
 
     <div class="shell-foot">
+      {# 皮肤入口归在底部集群最上方：它是「看站点长什么样」的偏好，不是某个工具的用法 #}
+      <a class="shell-link{% if cur == '/theme' %} is-active{% endif %}"
+         href="{{ url_for('theme_page') }}"{% if cur == '/theme' %} aria-current="page"{% endif %}>
+        {{ tool_icon('palette', 18) }}<span>主题</span>
+      </a>
       <a class="shell-link{% if cur == '/account' %} is-active{% endif %}"
          href="{{ url_for('account') }}"{% if cur == '/account' %} aria-current="page"{% endif %}>
         {{ tool_icon('user', 18) }}<span>账户中心</span>
@@ -81,6 +89,7 @@
 
   {% block content %}{% endblock %}
 
+  <script src="{{ url_for('static', filename='js/skin.js', v=build_tag) }}"></script>
   <script src="{{ url_for('static', filename='js/theme.js', v=build_tag) }}"></script>
   <script src="{{ url_for('static', filename='js/account.js', v=build_tag) }}"></script>
   <script src="{{ url_for('static', filename='js/shell.js', v=build_tag) }}"></script>

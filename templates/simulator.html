@@ -4,10 +4,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script>(function(){try{var s=localStorage.getItem('sz_theme');var d=s?s===('dark'):!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+  <script>(function(){try{var e=document.documentElement;var s=localStorage.getItem('sz_theme');var d=s?s===('dark'):!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)e.dataset.theme='dark';var k=localStorage.getItem('sz_skin');if(k==='neu'||k==='claude'||k==='glass')e.dataset.skin=k;}catch(x){}})();</script>
   <title>那些实用工具们 — 模拟器</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v=build_tag) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/ai-helper.css', v=build_tag) }}">
+  {# 模拟器不套侧栏壳，但皮肤照样要跟上：画布底色/网格线由各皮肤的 --canvas-bg 与 --ax-* 供给，
+     Renderer 经 themePalette() 读 CSS 变量，所以这行样式缺失时工作台会停在默认浅色。 #}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/skin.css', v=build_tag) }}">
 </head>
 <body id="page-simulator">
 

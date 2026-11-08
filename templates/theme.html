@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+<!-- templates/theme.html — 主题页：一屏选完整站 UI 皮肤，点一下立刻生效。
+     预览卡里的 .tp-mock 自带 data-skin，直接复用 static/css/skin.css 的 token 作用域，
+     所以预览画的就是真皮肤，不是照着皮肤另画一张示意图（皮肤改了预览自动跟着变）。 -->
+{% block title %}那些实用工具们 — 主题{% endblock %}
+{% block body_id %}page-theme{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/theme-page.css', v=build_tag) }}">
+{% endblock %}
+
+{% block content %}
+<main class="shell-main tp-main">
+  <header class="page-head">
+    <h1>主题</h1>
+    <p>选一套界面皮肤，全站立刻生效。与左下「夜间」各管各的：皮肤管材质与字形，夜间管明暗。</p>
+  </header>
+
+  <div class="tp-grid" id="tp-grid" role="radiogroup" aria-label="界面皮肤">
+    <button class="tp-card" type="button" role="radio" aria-checked="false" data-skin-value="neu">
+      <span class="tp-mock" data-skin="neu" aria-hidden="true">
+        <span class="tp-mock-side"><i></i><i></i><i></i></span>
+        <span class="tp-mock-body">
+          <span class="tp-title">今天想做点什么</span>
+          <span class="tp-slot"></span>
+          <span class="tp-row">
+            <span class="btn btn-primary tp-fake">开始</span>
+            <span class="tp-chip"></span>
+          </span>
+        </span>
+      </span>
+      <span class="tp-meta">
+        <span class="tp-name">新拟态</span>
+        <span class="tp-desc">单一软底，层次靠双向阴影，控件像从板面上挤出或按下。</span>
+      </span>
+      <span class="tp-flag">使用中</span>
+    </button>
+
+    <button class="tp-card" type="button" role="radio" aria-checked="false" data-skin-value="claude">
+      <span class="tp-mock" data-skin="claude" aria-hidden="true">
+        <span class="tp-mock-side"><i></i><i></i><i></i></span>
+        <span class="tp-mock-body">
+          <span class="tp-title">今天想做点什么</span>
+          <span class="tp-slot"></span>
+          <span class="tp-row">
+            <span class="btn btn-primary tp-fake">开始</span>
+            <span class="tp-chip"></span>
+          </span>
+        </span>
+      </span>
+      <span class="tp-meta">
+        <span class="tp-name">Claude 风</span>
+        <span class="tp-desc">羊皮纸底 + 衬线标题 + 赤陶强调，像文学沙龙而不是控制台。</span>
+      </span>
+      <span class="tp-flag">使用中</span>
+    </button>
+
+    <button class="tp-card" type="button" role="radio" aria-checked="false" data-skin-value="glass">
+      <span class="tp-mock" data-skin="glass" aria-hidden="true">
+        <span class="tp-mock-side"><i></i><i></i><i></i></span>
+        <span class="tp-mock-body">
+          <span class="tp-title">今天想做点什么</span>
+          <span class="tp-slot"></span>
+          <span class="tp-row">
+            <span class="btn btn-primary tp-fake">开始</span>
+            <span class="tp-chip"></span>
+          </span>
+        </span>
+      </span>
+      <span class="tp-meta">
+        <span class="tp-name">液态玻璃</span>
+        <span class="tp-desc">半透表面 + 背景模糊 + 虹彩底层；最好看，也最吃显卡。</span>
+      </span>
+      <span class="tp-flag">使用中</span>
+    </button>
+  </div>
+
+  <p class="tp-foot">
+    <button class="btn" type="button" id="tp-reset">恢复默认</button>
+    <span class="tp-note">默认态＝只有主页与登录页用新拟态，其余内页是平面风格。偏好存在这台浏览器，换设备不同步。</span>
+  </p>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/theme-page.js', v=build_tag) }}"></script>
+{% endblock %}

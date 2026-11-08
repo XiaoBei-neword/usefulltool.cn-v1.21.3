@@ -4,10 +4,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script>(function(){try{var s=localStorage.getItem('sz_theme');var d=s?s===('dark'):!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+  <script>(function(){try{var e=document.documentElement;var s=localStorage.getItem('sz_theme');var d=s?s===('dark'):!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)e.dataset.theme='dark';var k=localStorage.getItem('sz_skin');if(k==='neu'||k==='claude'||k==='glass')e.dataset.skin=k;}catch(x){}})();</script>
   <title>那些实用工具们 — 登录</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v=build_tag) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/neu.css', v=build_tag) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/skin.css', v=build_tag) }}">
 </head>
 <body id="page-login">
   <div class="login-wrap">

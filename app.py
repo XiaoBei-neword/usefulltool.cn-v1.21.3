@@ -1216,6 +1216,15 @@ def point24():
     return render_template("point24.html", user=session.get("user"))
 
 
+@app.route("/theme")
+@login_required
+def theme_page():
+    """主题页：切换全站 UI 皮肤（新拟态 / Claude 风 / 液态玻璃）。
+    偏好只存浏览器 localStorage('sz_skin')，后端不参与——皮肤是纯样式层的事，
+    为它加一张用户字段表不值得，代价是换设备不同步（见 README「主题与皮肤」节）。"""
+    return render_template("theme.html", user=session.get("user"))
+
+
 @app.route("/api/templates")
 @login_required
 def api_templates():

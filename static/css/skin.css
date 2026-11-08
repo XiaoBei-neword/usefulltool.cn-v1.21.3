@@ -1,0 +1,551 @@
+/* static/css/skin.css — 全站 UI 皮肤层（/theme 页可切换，偏好存 localStorage('sz_skin')）
+ *
+ * 机制：皮肤只挂在 data-skin 上（neu / claude / glass）。未设置时本文件一条规则都不生效——
+ * 站点保持 2026-11-08 之前的原样（主页+登录页新拟态、其余内页 DeepTutor 平面）。皮肤是
+ * 「加一层可选覆盖」，不是「改一遍全站样式」，所以默认态零回归。
+ *
+ * 写法约定（重要）：
+ *   1) 选择器一律写成 [data-skin="x"] 而不是 html[data-skin="x"]：主题页的预览卡就是
+ *      一个带 data-skin 的 div，靠同一条规则把该皮肤的 token 套到自己子树上，预览=真皮肤。
+ *   2) 优先重映射 token，不逐条改组件。main.css 把颜色/圆角/阴影全走 var()，皮肤换
+ *      --bg / --panel / --primary / --radius-* / --shadow-* 就能整站变色。
+ *   3) neu.css 的作用域是 #page-portal / #page-login，元素级自定义属性会盖掉从 html 继承的
+ *      同名值，所以要改主页/登录页的表面必须同样按元素级覆盖它的 --neu-*（见各皮肤末尾那段）。
+ *      本文件在模板里排在页内样式之后加载，同优先级由皮肤层胜出，夜间档不必重写一遍。
+ *   4) 兼容红线沿用 main.css：不用 color-mix()、不用 CSS 嵌套（Chromium<111 / Safari<16.2 掉色）。
+ *      backdrop-filter 是 glass 的核心，因此单独配一段 @supports 实色降级。
+ *   5) 昼夜与皮肤正交：data-theme 管明暗，data-skin 管材质与字形，各自成档。
+ */
+
+/* ============================================================
+ * §1 新拟态（Neumorphism）——把 neu.css 只覆盖主页/登录页的立体感扩到全站
+ * 依据 Desktop/DESIGN.md §1：单一基色 + 双向阴影，层次靠「凸/凹」而不是靠颜色。
+ * ============================================================ */
+[data-skin="neu"] {
+  --neu-bg: #e8e8e8;
+  --neu-light: #ffffff;
+  --neu-dark: #c6c6c6;
+  --neu-text: #333333;
+  --neu-muted: #5c6268;
+  --neu-edge: rgba(31, 41, 55, .12);
+  --neu-focus: #2f6fb0;
+  --neu-out: -5px -5px 15px var(--neu-light), 5px 5px 15px var(--neu-dark);
+  --neu-out-sm: -3px -3px 8px var(--neu-light), 3px 3px 8px var(--neu-dark);
+  --neu-in: inset -4px -4px 10px var(--neu-light), inset 4px 4px 10px var(--neu-dark);
+  --neu-in-sm: inset -2px -2px 6px var(--neu-light), inset 2px 2px 6px var(--neu-dark);
+
+  /* 全站只有一个基色：面板=页面底，边框退成发丝线，卡片的「立体」全部由阴影承担 */
+  --bg: var(--neu-bg);
+  --panel: var(--neu-bg);
+  --surface-2: var(--neu-bg);
+  --border: var(--neu-edge);
+  --border-strong: var(--neu-edge);
+  --text: var(--neu-text);
+  --muted: var(--neu-muted);
+  --faint: var(--neu-muted);
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
+  --shadow-card: var(--neu-out-sm);
+  --shadow-soft: var(--neu-out-sm);
+  --shadow-pop: var(--neu-out);
+  --shadow-float: var(--neu-out);
+  --focus-ring: 0 0 0 3px rgba(47, 111, 176, .38);
+  --canvas-bg: var(--neu-bg);
+  --describe-bg: var(--neu-bg);
+  --inset-bg: var(--neu-bg);
+  --inset-border: var(--neu-edge);
+  --side-hover: transparent;
+  --side-active: transparent;
+  /* 模拟器画布：底色一换，原来的浅蓝网格线就贴在新底上看不见了（实测对比 1.05:1）。
+     画布是工作台，不跟着做「单一软底」——留一块略亮的板面，网格压深到能读。 */
+  --canvas-bg: #f4f4f4;
+  --ax-grid: #d8d8d8;
+  --ax-node-ring: #f4f4f4;
+  --ax-unit: #7a7a7a;
+}
+[data-theme="dark"][data-skin="neu"],
+[data-theme="dark"] [data-skin="neu"] {
+  --neu-bg: #252525;
+  --neu-light: #2e2e2e;
+  --neu-dark: #141414;
+  --neu-text: #e8e8e8;
+  --neu-muted: #a8a8a8;
+  --neu-edge: rgba(255, 255, 255, .10);
+  --neu-focus: #8fbaff;
+  --canvas-bg: #2b2b2b;
+  --ax-grid: #3d3d3d;
+  --ax-node-ring: #2b2b2b;
+}
+
+/* 侧栏/顶栏：同一块软材料。悬停转凸、激活转凹（neu.css 在主页已这么做，这里补全站） */
+[data-skin="neu"] .shell-side,
+[data-skin="neu"] .shell-topbar {
+  background: var(--neu-bg);
+  border-color: var(--neu-edge);
+}
+[data-skin="neu"] .shell-link:hover { background: transparent; box-shadow: var(--neu-out-sm); }
+[data-skin="neu"] .shell-link.is-active { background: transparent; box-shadow: var(--neu-in-sm); }
+[data-skin="neu"] .shell-foot { border-top-color: var(--neu-edge); }
+
+[data-skin="neu"] .glass-card,
+[data-skin="neu"] .tpl-card,
+[data-skin="neu"] .selection-bar,
+[data-skin="neu"] .hint-bar {
+  background: var(--neu-bg);
+  border: 1px solid var(--neu-edge);
+  box-shadow: var(--neu-out-sm);
+}
+[data-skin="neu"] .tpl-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--neu-out);
+  border-color: var(--neu-edge);
+}
+[data-skin="neu"] .tpl-card.selected { box-shadow: var(--neu-in-sm); }
+[data-skin="neu"] .tags span,
+[data-skin="neu"] .grade { box-shadow: var(--neu-in-sm); border-radius: 8px; }
+
+[data-skin="neu"] .btn {
+  background: var(--neu-bg);
+  border-color: var(--neu-edge);
+  box-shadow: var(--neu-out-sm);
+}
+[data-skin="neu"] .btn:hover {
+  background: var(--neu-bg);
+  border-color: var(--neu-edge);
+  box-shadow: var(--neu-out);
+}
+[data-skin="neu"] .btn:active { box-shadow: var(--neu-in-sm); }
+[data-skin="neu"] .btn-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  box-shadow: 0 5px 12px rgba(37, 99, 235, .32), inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+[data-skin="neu"] .btn-primary:hover {
+  box-shadow: 0 8px 18px rgba(37, 99, 235, .38), inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+
+/* 输入类控件：凹进基色，像从板面上挖出来的槽 */
+[data-skin="neu"] input:not([type=checkbox]):not([type=radio]):not([type=range]),
+[data-skin="neu"] select,
+[data-skin="neu"] textarea {
+  background: var(--neu-bg);
+  border: 1px solid var(--neu-edge);
+  box-shadow: var(--neu-in-sm);
+}
+
+/* 模拟器工作台：三块面板同色，只靠阴影分界 */
+[data-skin="neu"] #toolbar,
+[data-skin="neu"] #timeline-bar,
+[data-skin="neu"] #left-panel,
+[data-skin="neu"] #right-panel,
+[data-skin="neu"] .site-header {
+  background: var(--neu-bg);
+  border-color: var(--neu-edge);
+}
+
+/* ============================================================
+ * §2 Claude 风——羊皮纸画布 + 衬线标题 + 赤陶强调色
+ * 参照 Anthropic 官网：像文学沙龙而非控制台。标题衬线（书卷气），UI 仍无衬线。
+ * 没有 Anthropic Serif，用同族 Georgia 兜底，中文落到 Noto Serif SC / Songti SC。
+ * ============================================================ */
+[data-skin="claude"] {
+  --cl-canvas: #f5f4ed;
+  --cl-paper: #faf9f5;
+  --cl-paper-2: #efece3;
+  --cl-line: #e3e0d5;
+  --cl-line-strong: #d3cec0;
+  --cl-ink: #33322e;
+  --cl-muted: #6b6a63;
+  --cl-clay: #c96442;          /* 品牌赤陶：只做图形/描边/悬停，不做白字底 */
+  --cl-clay-btn: #b04f30;      /* 按钮档压深一级：白字实测 5.2:1，过 AA 红线 */
+  --cl-clay-ink: #a44a2c;
+  --cl-serif: Georgia, "Times New Roman", "Noto Serif SC", "Songti SC", "SimSun", serif;
+
+  --bg: var(--cl-canvas);
+  --panel: var(--cl-paper);
+  --surface-2: var(--cl-paper-2);
+  --border: var(--cl-line);
+  --border-strong: var(--cl-line-strong);
+  --text: var(--cl-ink);
+  --muted: var(--cl-muted);
+  /* faint 只比 muted 浅一档就会掉到 4.0:1（AA 红线 4.5），这里让它贴住 muted */
+  --faint: #71706a;
+  --primary: var(--cl-clay-btn);
+  --primary-deep: #9c4526;
+  --primary-ink: var(--cl-clay-ink);
+  --primary-wash: #f6ece6;
+  --primary-line: #e8cbbb;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --shadow-card: 0 1px 2px rgba(60, 45, 30, .05), 0 8px 24px -18px rgba(60, 45, 30, .32);
+  --shadow-soft: 0 1px 2px rgba(60, 45, 30, .04);
+  --shadow-pop: 0 2px 6px rgba(60, 45, 30, .07), 0 18px 44px -26px rgba(60, 45, 30, .45);
+  --shadow-float: 0 12px 40px -20px rgba(60, 45, 30, .40);
+  --focus-ring: 0 0 0 3px rgba(201, 100, 66, .38);
+  --canvas-bg: var(--cl-paper);
+  /* 羊皮纸上原浅蓝网格会消失（1.06:1），换成同族暖灰线；主轴/刻度仍用冷墨保证读得清 */
+  --ax-grid: #e2ded1;
+  --ax-node-ring: var(--cl-paper);
+  --ax-unit: #8a8578;
+  --describe-bg: var(--cl-paper-2);
+  --skeleton-bg: var(--cl-paper-2);
+  --inset-bg: var(--cl-paper-2);
+  --inset-border: var(--cl-line);
+  --code-bg: #efe9df;
+  --bubble-bg: var(--cl-paper-2);
+  --hl-bg: #f7ecd9;
+  --hl-ink: #8a5a1f;
+  --side-hover: rgba(107, 94, 70, .08);
+  --side-active: rgba(107, 94, 70, .13);
+  /* 图标底板整体往暖灰靠：冷白卡在羊皮纸上像贴了张复印纸 */
+  --tile-amber-bg: #f6ead9;  --tile-amber-ink: #8f5a26;
+  --tile-violet-bg: #efe9ef; --tile-violet-ink: #6b5270;
+  --tile-green-bg: #e9efe2;  --tile-green-ink: #4c6b45;
+  --tile-blue-bg: #e7ecf0;   --tile-blue-ink: #40607d;
+  --tile-rose-bg: #f6e6e0;   --tile-rose-ink: #9b5140;
+}
+[data-theme="dark"][data-skin="claude"],
+[data-theme="dark"] [data-skin="claude"] {
+  --cl-canvas: #23211d;
+  --cl-paper: #2b2924;
+  --cl-paper-2: #343129;
+  --cl-line: #3e3a32;
+  --cl-line-strong: #4d473d;
+  --cl-ink: #ece9e1;
+  --cl-muted: #b4ada0;
+  --cl-clay: #e08a63;
+  --cl-clay-btn: #a94d2e;      /* 夜间仍要压深：#c96442 上白字只有 3.9:1，不过 AA */
+  --cl-clay-ink: #f0ab8c;
+  --faint: #9c958a;
+  --primary-wash: #3a2c25;
+  --primary-line: #6a4634;
+  --canvas-bg: #2b2924;
+  --ax-grid: #3d3a32;
+  --ax-node-ring: #2b2924;
+  --describe-bg: #343129;
+  --skeleton-bg: #343129;
+  --inset-bg: #343129;
+  --code-bg: #3a362d;
+  --bubble-bg: #343129;
+  --hl-bg: #3d3323;
+  --hl-ink: #e2b64a;
+  --side-hover: rgba(236, 233, 225, .06);
+  --side-active: rgba(236, 233, 225, .10);
+  --tile-amber-bg: #3b2f21;  --tile-amber-ink: #e9bd8d;
+  --tile-violet-bg: #352f38; --tile-violet-ink: #d6c2e0;
+  --tile-green-bg: #2c3529;  --tile-green-ink: #b6d3a8;
+  --tile-blue-bg: #27313a;   --tile-blue-ink: #a8c6dd;
+  --tile-rose-bg: #3b2a25;   --tile-rose-ink: #f0b39c;
+}
+
+/* 标题走衬线：行高收到 1.22，字距归零（衬线自带书卷气，负字距会把它挤成一团）。
+   .tp-title 是主题页预览卡里的迷你标题——预览要是不换字形，这套皮肤最显眼的特征就白演示了。 */
+[data-skin="claude"] h1,
+[data-skin="claude"] h2,
+[data-skin="claude"] h3,
+[data-skin="claude"] .home-title,
+[data-skin="claude"] .tp-title,
+[data-skin="claude"] .shell-brand {
+  font-family: var(--cl-serif);
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.22;
+}
+[data-skin="claude"] .page-head p,
+[data-skin="claude"] .home-sub { line-height: 1.65; }
+
+[data-skin="claude"] .shell-side,
+[data-skin="claude"] .shell-topbar { border-color: var(--cl-line); }
+[data-skin="claude"] .shell-link.is-active { color: var(--cl-clay-ink); }
+[data-skin="claude"] .shell-brand { color: var(--cl-ink); }
+[data-skin="claude"] .shell-brand svg { color: var(--cl-clay); }
+
+/* 卡片：羊皮纸上摊一张略白的纸，靠细边与极柔投影立起来，不靠厚阴影 */
+[data-skin="claude"] .glass-card,
+[data-skin="claude"] .tpl-card,
+[data-skin="claude"] .login-card {
+  background: var(--cl-paper);
+  border-color: var(--cl-line);
+  box-shadow: var(--shadow-card);
+}
+[data-skin="claude"] .btn {
+  background: var(--cl-paper);
+  border: 1px solid var(--cl-line-strong);
+  border-radius: 8px;
+  color: var(--cl-ink);
+}
+[data-skin="claude"] .btn:hover { background: var(--cl-paper-2); border-color: var(--cl-clay); }
+[data-skin="claude"] .btn-primary {
+  background: var(--cl-clay-btn);
+  border-color: var(--cl-clay-btn);
+  color: var(--on-accent);   /* 走 token 不写死白：夜间档要能翻成深墨 */
+}
+[data-skin="claude"] .btn-primary:hover { background: var(--primary-deep); border-color: var(--primary-deep); }
+
+/* 主页/登录页：把 neu.css 的双向阴影调成「无墨」（transparent），立体感自动退场，
+   剩下的边框与底色就跟着本皮肤走。见文件头约定 3。 */
+[data-skin="claude"] #page-portal,
+[data-skin="claude"] #page-login {
+  --neu-bg: var(--cl-canvas);
+  --neu-light: transparent;
+  --neu-dark: transparent;
+  --neu-text: var(--cl-ink);
+  --neu-muted: var(--cl-muted);
+  --neu-edge: var(--cl-line);
+  --neu-focus: var(--cl-clay);
+  background: var(--cl-canvas);
+  color: var(--cl-ink);
+}
+[data-skin="claude"] #page-portal .ask,
+[data-skin="claude"] #page-portal .home-card,
+[data-skin="claude"] #page-portal .home-start,
+[data-skin="claude"] #page-login .login-card,
+[data-skin="claude"] #page-login .btn {
+  background: var(--cl-paper);
+  border: 1px solid var(--cl-line);
+  box-shadow: var(--shadow-card);
+}
+[data-skin="claude"] #page-portal .ask:focus-within,
+[data-skin="claude"] #page-portal .home-card:hover {
+  border-color: var(--cl-clay);
+  box-shadow: var(--shadow-pop);
+}
+[data-skin="claude"] #page-portal .ask-chip,
+[data-skin="claude"] #page-login .auth-form input {
+  background: var(--cl-paper-2);
+  border: 1px solid var(--cl-line);
+  box-shadow: none;
+}
+[data-skin="claude"] #page-portal .tile { box-shadow: none; }
+
+/* ============================================================
+ * §3 液态玻璃（Liquid Glass）——半透表面 + 背景模糊 + 虹彩底层
+ * 定位：高级 SaaS / 品牌体验。代价写在 README：backdrop-filter 有渲染成本，
+ * 文本对比度靠提高表面不透明度换回来，下面的 alpha 都是按 AA 实测定的。
+ * ============================================================ */
+[data-skin="glass"] {
+  --gl-base: #eceefb;
+  --gl-surface: rgba(255, 255, 255, .62);
+  --gl-surface-2: rgba(255, 255, 255, .42);
+  --gl-line: rgba(255, 255, 255, .72);
+  --gl-line-strong: rgba(31, 41, 55, .16);
+  --gl-ink: #171a22;
+  --gl-muted: #4b5162;
+  --gl-accent: #4f46e5;
+  --gl-blur: blur(18px) saturate(165%);
+  /* 镜面高光：从左上打下来的一道反射，叠在半透底色上当 background-image 用 */
+  --gl-sheen: linear-gradient(135deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, 0) 58%);
+  /* 虹彩底层：页面用 fixed 层缓慢漂移，预览卡用同一支变量但不动——三张卡同时动画既费 GPU 也晃眼 */
+  --gl-mesh: radial-gradient(38% 34% at 18% 22%, rgba(126, 214, 255, .55), rgba(126, 214, 255, 0) 70%),
+             radial-gradient(34% 32% at 82% 18%, rgba(255, 176, 220, .50), rgba(255, 176, 220, 0) 72%),
+             radial-gradient(42% 40% at 62% 84%, rgba(178, 156, 255, .50), rgba(178, 156, 255, 0) 74%);
+  --gl-dur: 420ms;
+  --gl-ease: cubic-bezier(.22, .61, .36, 1);
+
+  --bg: var(--gl-base);
+  --panel: var(--gl-surface);
+  --surface-2: var(--gl-surface-2);
+  --border: var(--gl-line);
+  --border-strong: var(--gl-line-strong);
+  --text: var(--gl-ink);
+  --muted: var(--gl-muted);
+  --faint: #5a6072;
+  --primary: var(--gl-accent);
+  --primary-deep: #4338ca;
+  --primary-ink: #3f37b8;
+  --primary-wash: rgba(79, 70, 229, .10);
+  --primary-line: rgba(79, 70, 229, .28);
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --shadow-card: 0 4px 20px -10px rgba(31, 41, 55, .28), inset 0 1px 0 rgba(255, 255, 255, .80);
+  --shadow-soft: 0 2px 10px -6px rgba(31, 41, 55, .30), inset 0 1px 0 rgba(255, 255, 255, .70);
+  --shadow-pop: 0 12px 34px -14px rgba(31, 41, 55, .38), inset 0 1px 0 rgba(255, 255, 255, .85);
+  --shadow-float: 0 20px 54px -22px rgba(31, 41, 55, .45);
+  --focus-ring: 0 0 0 3px rgba(79, 70, 229, .45);
+  --canvas-bg: #f7f8fe;
+  --ax-grid: #dcdff0;
+  --ax-node-ring: #f7f8fe;
+  --describe-bg: rgba(255, 255, 255, .50);
+  --skeleton-bg: rgba(255, 255, 255, .55);
+  --inset-bg: rgba(255, 255, 255, .45);
+  --inset-border: rgba(255, 255, 255, .60);
+  --side-hover: rgba(255, 255, 255, .55);
+  --side-active: rgba(255, 255, 255, .70);
+}
+[data-theme="dark"][data-skin="glass"],
+[data-theme="dark"] [data-skin="glass"] {
+  --gl-base: #0f1117;
+  --gl-surface: rgba(38, 42, 54, .58);
+  --gl-surface-2: rgba(46, 51, 66, .46);
+  --gl-line: rgba(255, 255, 255, .14);
+  --gl-line-strong: rgba(255, 255, 255, .24);
+  --gl-ink: #e9ecf3;
+  --gl-muted: #aab2c2;
+  --gl-accent: #8f8bff;
+  /* 夜间主色是浅紫，白字只有 2.9:1；把「强调面上的字」翻成深墨紫，实测 6.4:1 */
+  --on-accent: #14102e;
+  --gl-blur: blur(18px) saturate(150%);
+  --gl-sheen: linear-gradient(135deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, 0) 58%);
+  --gl-mesh: radial-gradient(38% 34% at 18% 22%, rgba(56, 132, 196, .50), rgba(56, 132, 196, 0) 70%),
+             radial-gradient(34% 32% at 82% 18%, rgba(168, 62, 132, .42), rgba(168, 62, 132, 0) 72%),
+             radial-gradient(42% 40% at 62% 84%, rgba(96, 78, 196, .50), rgba(96, 78, 196, 0) 74%);
+  --faint: #8f97a8;
+  --primary-deep: #7a75ff;
+  --primary-ink: #b6b2ff;
+  --primary-wash: rgba(143, 139, 255, .16);
+  --primary-line: rgba(143, 139, 255, .34);
+  --canvas-bg: #14161d;
+  --ax-grid: #2a2f3d;
+  --ax-node-ring: #14161d;
+  --describe-bg: rgba(38, 42, 54, .50);
+  --skeleton-bg: rgba(46, 51, 66, .60);
+  --inset-bg: rgba(46, 51, 66, .50);
+  --inset-border: rgba(255, 255, 255, .14);
+  --side-hover: rgba(255, 255, 255, .08);
+  --side-active: rgba(255, 255, 255, .12);
+}
+
+/* 底色与虹彩层只在页面级出现（预览卡自己用 var(--gl-mesh) 画在卡内）。
+   这里用 background-color 而不是 background 简写：简写会把预览卡叠上去的虹彩图层清掉。 */
+[data-skin="glass"] { background-color: var(--gl-base); }
+html[data-skin="glass"] body { background: transparent; }
+html[data-skin="glass"] body::before {
+  content: '';
+  position: fixed;
+  inset: -12%;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--gl-mesh);
+  filter: blur(2px);
+  animation: gl-drift 26s var(--gl-ease) infinite alternate;
+}
+@keyframes gl-drift {
+  from { transform: translate3d(-2%, -1%, 0) scale(1); }
+  to   { transform: translate3d(3%, 2%, 0) scale(1.08); }
+}
+
+/* 玻璃表面：半透 + 模糊 + 镜面高光 + 细亮边。过渡统一 400–600ms 曲线（风格摘要里的「流体」） */
+[data-skin="glass"] .shell-side,
+[data-skin="glass"] .shell-topbar,
+[data-skin="glass"] .glass-card,
+[data-skin="glass"] .tpl-card,
+[data-skin="glass"] .selection-bar,
+[data-skin="glass"] #toolbar,
+[data-skin="glass"] #timeline-bar,
+[data-skin="glass"] #left-panel,
+[data-skin="glass"] #right-panel,
+[data-skin="glass"] .site-header {
+  background-color: var(--gl-surface);
+  background-image: var(--gl-sheen);
+  border-color: var(--gl-line);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: var(--gl-blur);
+  -webkit-backdrop-filter: var(--gl-blur);
+  transition: box-shadow var(--gl-dur) var(--gl-ease),
+              background-color var(--gl-dur) var(--gl-ease),
+              border-color var(--gl-dur) var(--gl-ease),
+              transform var(--gl-dur) var(--gl-ease);
+}
+[data-skin="glass"] .shell-side,
+[data-skin="glass"] .shell-topbar { background-image: none; }
+[data-skin="glass"] .tpl-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-pop); }
+[data-skin="glass"] .shell-link {
+  transition: background var(--gl-dur) var(--gl-ease), color var(--gl-dur) var(--gl-ease);
+}
+[data-skin="glass"] .shell-link.is-active { font-weight: 600; border: 1px solid var(--gl-line); }
+
+/* 按钮：主按钮保持实心（半透主色上白字过不了对比），次按钮做成磨砂小片 */
+[data-skin="glass"] .btn {
+  background-color: var(--gl-surface-2);
+  background-image: var(--gl-sheen);
+  border: 1px solid var(--gl-line);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(10px) saturate(150%);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
+  transition: box-shadow var(--gl-dur) var(--gl-ease), transform var(--gl-dur) var(--gl-ease);
+}
+[data-skin="glass"] .btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-pop); }
+[data-skin="glass"] .btn-primary {
+  background-color: var(--gl-accent);
+  background-image: none;
+  border-color: transparent;
+  color: var(--on-accent);   /* 同上：夜间浅紫底要用深墨字才过 AA */
+  box-shadow: 0 8px 22px -10px rgba(79, 70, 229, .70);
+}
+[data-skin="glass"] .btn-primary:hover { background-color: var(--primary-deep); }
+
+[data-skin="glass"] input:not([type=checkbox]):not([type=radio]):not([type=range]),
+[data-skin="glass"] select,
+[data-skin="glass"] textarea {
+  background-color: var(--gl-surface-2);
+  border: 1px solid var(--gl-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .60);
+}
+
+/* 主页/登录页同 §2：按元素级重映射 --neu-*，把软浮雕换成玻璃 */
+[data-skin="glass"] #page-portal,
+[data-skin="glass"] #page-login {
+  --neu-bg: var(--gl-surface);
+  --neu-light: rgba(255, 255, 255, .55);
+  --neu-dark: rgba(31, 41, 55, .10);
+  --neu-text: var(--gl-ink);
+  --neu-muted: var(--gl-muted);
+  --neu-edge: var(--gl-line);
+  --neu-focus: var(--gl-accent);
+  background: transparent;
+  color: var(--gl-ink);
+}
+[data-skin="glass"] #page-portal .ask,
+[data-skin="glass"] #page-portal .home-card,
+[data-skin="glass"] #page-portal .home-start,
+[data-skin="glass"] #page-login .login-card {
+  background-color: var(--gl-surface);
+  background-image: var(--gl-sheen);
+  border: 1px solid var(--gl-line);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: var(--gl-blur);
+  -webkit-backdrop-filter: var(--gl-blur);
+  transition: box-shadow var(--gl-dur) var(--gl-ease), transform var(--gl-dur) var(--gl-ease);
+}
+[data-skin="glass"] #page-portal .home-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-pop); }
+[data-skin="glass"] #page-portal .ask-chip,
+[data-skin="glass"] #page-login .auth-form input {
+  background-color: var(--gl-surface-2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .50);
+}
+[data-skin="glass"] #page-login .sz-theme-toggle {
+  background-color: var(--gl-surface);
+  background-image: var(--gl-sheen);
+  border: 1px solid var(--gl-line);
+  backdrop-filter: var(--gl-blur);
+  -webkit-backdrop-filter: var(--gl-blur);
+}
+
+/* 不支持 backdrop-filter 时（老 WebKit / Firefox<103）：玻璃退成实色。
+   宁可失去通透感，也不能让文字被底下的图糊掉对比。 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-skin="glass"] {
+    --gl-surface: #f4f5fc;
+    --gl-surface-2: #eceef8;
+    --gl-line: #dcdff0;
+  }
+  [data-theme="dark"][data-skin="glass"],
+  [data-theme="dark"] [data-skin="glass"] {
+    --gl-surface: #22252f;
+    --gl-surface-2: #2a2e3a;
+    --gl-line: #3a3f4d;
+  }
+  html[data-skin="glass"] body::before { display: none; }
+}
+
+/* 动效降级：液态玻璃的漂移与位移是「风格」不是「功能」，前庭敏感用户一律关掉 */
+@media (prefers-reduced-motion: reduce) {
+  html[data-skin="glass"] body::before { animation: none; }
+  [data-skin="glass"] .tpl-card:hover,
+  [data-skin="glass"] .btn:hover,
+  [data-skin="glass"] #page-portal .home-card:hover { transform: none; }
+  [data-skin="glass"] * { transition-duration: .01ms !important; }
+}
