@@ -326,21 +326,31 @@
  * 文本对比度靠提高表面不透明度换回来，下面的 alpha 都是按 AA 实测定的。
  * ============================================================ */
 [data-skin="glass"] {
-  --gl-base: #eceefb;
-  --gl-surface: rgba(255, 255, 255, .62);
-  --gl-surface-2: rgba(255, 255, 255, .42);
-  --gl-line: rgba(255, 255, 255, .72);
+  /* 表面不透明度定在 .44 而不是 .62：底下若是平滑渐变，模糊不会改变任何像素，
+     .62 的白只会把卡渲染成"白卡加投影"——玻璃感必须靠底色透上来才看得见。
+     对比度靠把底层做亮做淡来保（见 --gl-base 与 --gl-mesh 的 alpha），不靠加回表面白。 */
+  --gl-base: #f2f4fd;
+  --gl-surface: rgba(255, 255, 255, .44);
+  --gl-surface-2: rgba(255, 255, 255, .30);
+  --gl-line: rgba(255, 255, 255, .80);
   --gl-line-strong: rgba(31, 41, 55, .16);
   --gl-ink: #171a22;
   --gl-muted: #4b5162;
   --gl-accent: #4f46e5;
-  --gl-blur: blur(18px) saturate(165%);
-  /* 镜面高光：从左上打下来的一道反射，叠在半透底色上当 background-image 用 */
-  --gl-sheen: linear-gradient(135deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, 0) 58%);
-  /* 虹彩底层：页面用 fixed 层缓慢漂移，预览卡用同一支变量但不动——三张卡同时动画既费 GPU 也晃眼 */
-  --gl-mesh: radial-gradient(38% 34% at 18% 22%, rgba(126, 214, 255, .55), rgba(126, 214, 255, 0) 70%),
-             radial-gradient(34% 32% at 82% 18%, rgba(255, 176, 220, .50), rgba(255, 176, 220, 0) 72%),
-             radial-gradient(42% 40% at 62% 84%, rgba(178, 156, 255, .50), rgba(178, 156, 255, 0) 74%);
+  /* 模糊半径按卡片尺度定：18px 在 22px 高的输入槽上等于把它冲成一片白，读不出"玻璃" */
+  --gl-blur: blur(14px) saturate(190%) brightness(1.03);
+  --gl-blur-sm: blur(7px) saturate(180%) brightness(1.03);
+  /* 镜面高光：从左上打下来的一道反射 + 下沿一道折射亮边，叠在半透底色上当 background-image 用 */
+  --gl-sheen: linear-gradient(135deg, rgba(255, 255, 255, .72), rgba(255, 255, 255, 0) 46%),
+              linear-gradient(0deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, 0) 22%);
+  /* 虹彩底层：页面用 fixed 层缓慢漂移，预览卡用同一支变量但不动——三张卡同时动画既费 GPU 也晃眼。
+     最上面那层细斜纹是给 backdrop-filter 的「可糊之物」：底下只有平滑渐变时，模糊前后像素几乎不变，
+     半透表面就退化成白卡；有了高频纹理，磨砂那层质感才真的看得见。alpha 压到 .045，不糊字。 */
+  --gl-mesh: repeating-linear-gradient(115deg, rgba(31, 41, 55, .045) 0 1px, rgba(31, 41, 55, 0) 1px 8px),
+             radial-gradient(38% 34% at 18% 22%, rgba(126, 214, 255, .62), rgba(126, 214, 255, 0) 70%),
+             radial-gradient(34% 32% at 82% 18%, rgba(255, 176, 220, .56), rgba(255, 176, 220, 0) 72%),
+             radial-gradient(42% 40% at 62% 84%, rgba(178, 156, 255, .58), rgba(178, 156, 255, 0) 74%),
+             radial-gradient(30% 28% at 34% 56%, rgba(167, 240, 214, .50), rgba(167, 240, 214, 0) 72%);
   --gl-dur: 420ms;
   --gl-ease: cubic-bezier(.22, .61, .36, 1);
 
@@ -378,20 +388,24 @@
 [data-theme="dark"][data-skin="glass"],
 [data-theme="dark"] [data-skin="glass"] {
   --gl-base: #0f1117;
-  --gl-surface: rgba(38, 42, 54, .58);
-  --gl-surface-2: rgba(46, 51, 66, .46);
-  --gl-line: rgba(255, 255, 255, .14);
+  --gl-surface: rgba(38, 42, 54, .50);
+  --gl-surface-2: rgba(46, 51, 66, .36);
+  --gl-line: rgba(255, 255, 255, .16);
   --gl-line-strong: rgba(255, 255, 255, .24);
   --gl-ink: #e9ecf3;
   --gl-muted: #aab2c2;
   --gl-accent: #8f8bff;
   /* 夜间主色是浅紫，白字只有 2.9:1；把「强调面上的字」翻成深墨紫，实测 6.4:1 */
   --on-accent: #14102e;
-  --gl-blur: blur(18px) saturate(150%);
-  --gl-sheen: linear-gradient(135deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, 0) 58%);
-  --gl-mesh: radial-gradient(38% 34% at 18% 22%, rgba(56, 132, 196, .50), rgba(56, 132, 196, 0) 70%),
-             radial-gradient(34% 32% at 82% 18%, rgba(168, 62, 132, .42), rgba(168, 62, 132, 0) 72%),
-             radial-gradient(42% 40% at 62% 84%, rgba(96, 78, 196, .50), rgba(96, 78, 196, 0) 74%);
+  --gl-blur: blur(14px) saturate(190%) brightness(1.06);
+  --gl-blur-sm: blur(7px) saturate(185%) brightness(1.06);
+  --gl-sheen: linear-gradient(135deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, 0) 46%),
+              linear-gradient(0deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0) 22%);
+  --gl-mesh: repeating-linear-gradient(115deg, rgba(255, 255, 255, .05) 0 1px, rgba(255, 255, 255, 0) 1px 8px),
+             radial-gradient(38% 34% at 18% 22%, rgba(56, 132, 196, .58), rgba(56, 132, 196, 0) 70%),
+             radial-gradient(34% 32% at 82% 18%, rgba(168, 62, 132, .50), rgba(168, 62, 132, 0) 72%),
+             radial-gradient(42% 40% at 62% 84%, rgba(96, 78, 196, .58), rgba(96, 78, 196, 0) 74%),
+             radial-gradient(30% 28% at 34% 56%, rgba(52, 148, 128, .48), rgba(52, 148, 128, 0) 72%);
   --faint: #8f97a8;
   --primary-deep: #7a75ff;
   --primary-ink: #b6b2ff;
@@ -463,8 +477,8 @@ html[data-skin="glass"] body::before {
   background-image: var(--gl-sheen);
   border: 1px solid var(--gl-line);
   box-shadow: var(--shadow-soft);
-  backdrop-filter: blur(10px) saturate(150%);
-  -webkit-backdrop-filter: blur(10px) saturate(150%);
+  backdrop-filter: var(--gl-blur-sm);
+  -webkit-backdrop-filter: var(--gl-blur-sm);
   transition: box-shadow var(--gl-dur) var(--gl-ease), transform var(--gl-dur) var(--gl-ease);
 }
 [data-skin="glass"] .btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-pop); }
@@ -477,6 +491,7 @@ html[data-skin="glass"] body::before {
 }
 [data-skin="glass"] .btn-primary:hover { background-color: var(--primary-deep); }
 
+/* 输入类：小面积上再叠一层模糊会把字糊掉，只给半透底色 + 一道内高光，读起来仍是"嵌在玻璃里" */
 [data-skin="glass"] input:not([type=checkbox]):not([type=radio]):not([type=range]),
 [data-skin="glass"] select,
 [data-skin="glass"] textarea {
