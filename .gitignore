@@ -24,3 +24,6 @@ uploads/
 ssl/
 *.key
 *.crt
+
+# 本地出包工作树（release.ps1 的产物，随时可重建，不入库）
+release_tree/
