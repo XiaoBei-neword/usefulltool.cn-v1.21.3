@@ -1485,6 +1485,32 @@ def _model_options(username, settings):
     }
 
 
+UPSTREAM_HINTS = (
+    # 上游错误码 → 一句能照着做的中文提示。原始 code 仍然带在文案里，方便排查。
+    ("AllocationQuota.FreeTierOnly",
+     "该模型的免费额度已用完，且账号开启了「免费额度用完即停」。请到阿里云百炼控制台 → 免费额度 → "
+     "找到本模型 → 关闭该开关（转为按量付费），或在「账户中心 → 模型设置」改用仍有免费额度的模型"),
+    ("Arrearage", "阿里云账户欠费，即使还有免费额度也无法调用，请先在费用中心充值"),
+    ("InvalidApiKey", "API Key 无效或已删除，请检查 config/ai_config.json 里的 apiKey"),
+    ("Throttling", "模型服务限流，请稍后再试"),
+)
+
+
+def _upstream_error(code, body):
+    """把上游错误体翻成人话：原样甩 JSON 的话，用户只会以为程序坏了。"""
+    hint = ""
+    for key, text in UPSTREAM_HINTS:
+        if key in body:
+            hint = text
+            break
+    if not hint and code == 403:
+        hint = "没有调用该模型的权限，请确认模型已在百炼控制台开通、Key 属于同一账号"
+    if not hint and code == 404:
+        hint = "模型 id 不存在，请检查 config/ai_models.json 或 ai_config.json 里的 model"
+    tail = "" if hint else "：" + body[:200]
+    return "模型服务返回 %s%s%s" % (code, ("（%s）" % hint if hint else ""), tail)
+
+
 def _chat_completion(base, api_key, payload, timeout):
     """调用 OpenAI 兼容 /chat/completions；成功返回 (content, None)，失败返回 (None, 响应元组)"""
     req = urllib.request.Request(
@@ -1501,7 +1527,7 @@ def _chat_completion(base, api_key, payload, timeout):
             raw = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")[:400]
-        return None, (jsonify({"ok": False, "error": f"模型服务返回 {e.code}：{body}"}), 502)
+        return None, (jsonify({"ok": False, "error": _upstream_error(e.code, body)}), 502)
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         return None, (jsonify({"ok": False, "error": f"无法连接模型服务：{e}"}), 502)
     try:
