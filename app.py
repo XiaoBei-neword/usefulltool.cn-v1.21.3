@@ -23,6 +23,8 @@ from flask import Flask, Response, g, jsonify, redirect, render_template, reques
 from jinja2 import TemplateNotFound
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from filebox import bp as filebox_bp
+
 BASE_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = BASE_DIR / "config" / "templates.json"
 AI_PROMPT_PATH = BASE_DIR / "config" / "ai_system_prompt.md"
@@ -148,6 +150,7 @@ MAX_SLOTS = 26                              # 条目数上限；t_meet 占本槽
 EPS = 1e-9
 
 app = Flask(__name__)
+app.register_blueprint(filebox_bp)
 
 
 # ---------------------------------------------------------------------------
@@ -213,12 +216,28 @@ def _inject_globals():
     return {"build_tag": BUILD_TAG, "nav_cards": nav_cards}
 
 
-# 题目图片以 base64 放在 JSON body 里，单请求上限 12MB（前端已有客户端压缩兜底）
-app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024
+# 题目图片以 base64 放在 JSON body 里，单请求上限 12MB（前端已有客户端压缩兜底）。
+# 文件处理器要收 200MB 的大包，而 Flask 2.x 的 MAX_CONTENT_LENGTH 只能按应用设、不能按路由设，
+# 所以全局放宽到 220MB，再用 before_request 把其余接口按回 12MB——顺序是"先放行再收紧"，
+# 而不是把整站都放开。
+FILEBOX_BODY_BYTES = 220 * 1024 * 1024
+LEGACY_BODY_BYTES = 12 * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = FILEBOX_BODY_BYTES
+
+
+@app.before_request
+def _body_size_guard():
+    if (request.endpoint or "").startswith("filebox."):
+        return None
+    if (request.content_length or 0) > LEGACY_BODY_BYTES:
+        return jsonify({"ok": False, "error": "请求体过大（超过 12MB），请压缩图片后重试"}), 413
+    return None
 
 
 @app.errorhandler(413)
 def _payload_too_large(_e):
+    if request.path.startswith("/api/filebox/"):
+        return jsonify({"ok": False, "error": "单次上传不能超过 200MB"}), 413
     return jsonify({"ok": False, "error": "请求体过大（超过 12MB），请压缩图片后重试"}), 413
 
 

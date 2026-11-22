@@ -27,6 +27,15 @@
       "tier": "mini"
     },
     {
+      "name": "文件处理器",
+      "nav": "文件处理",
+      "desc": "拖拽上传任意文件或文件夹：压缩包自动解压、多文件自动打包，历史保留 30 天",
+      "path": "/filebox",
+      "icon": "folder",
+      "enabled": true,
+      "tier": "mini"
+    },
+    {
       "name": "日期换算",
       "desc": "两天相差多少天、年月日拆解、工作日统计、日期加减推算",
       "path": "/date-tools",

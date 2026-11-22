@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+<!-- templates/filebox.html — 文件处理器：拖拽上传文件/文件夹，压缩包自动解压，其余自动打包 -->
+{% block title %}那些实用工具们 — 文件处理器{% endblock %}
+{% block body_id %}page-filebox{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/filebox.css', v=build_tag) }}">
+{% endblock %}
+
+{% block content %}
+<main class="fb-main">
+  <header class="page-head">
+    <h1>文件处理器</h1>
+    <p>把文件或文件夹拖进来——单个压缩包自动解压成文件夹，其余自动打包成 zip，结果一键下载</p>
+  </header>
+
+  <section class="fb-card glass-card">
+    <div class="fb-drop" id="fb-drop" role="button" tabindex="0"
+         data-max-files="{{ max_files }}" data-max-file-mb="{{ max_file_mb }}"
+         data-max-upload-mb="{{ max_upload_mb }}"
+         aria-label="拖入文件或文件夹，或使用下方按钮选择">
+      <span class="fb-drop-icon" aria-hidden="true">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 16V4"/><path d="M7 9l5-5 5 5"/>
+          <path d="M4 16v2.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V16"/>
+        </svg>
+      </span>
+      <p class="fb-drop-main">拖到这里，或点下面的按钮</p>
+      <p class="fb-drop-sub">
+        任意格式都可上传。zip / tar / tar.gz / gz / bz2 / xz 自动解压；rar、7z 等按普通文件打包
+      </p>
+      <div class="fb-pick">
+        <button class="btn" type="button" id="fb-pick-files">选择文件</button>
+        <button class="btn" type="button" id="fb-pick-dir">选择文件夹</button>
+      </div>
+      <input type="file" id="fb-input-files" multiple hidden>
+      <input type="file" id="fb-input-dir" webkitdirectory directory multiple hidden>
+    </div>
+
+    <div class="fb-picked" id="fb-picked" hidden>
+      <div class="fb-picked-head">
+        <span class="fb-picked-sum" id="fb-picked-sum">—</span>
+        <div class="fb-picked-actions">
+          <button class="btn btn-primary" type="button" id="fb-start">开始处理</button>
+          <button class="btn" type="button" id="fb-clear">清空</button>
+        </div>
+      </div>
+      <ul class="fb-picked-list" id="fb-picked-list"></ul>
+      <p class="fb-hint">单文件上限 {{ max_file_mb }} MB，单次合计上限 {{ max_upload_mb }} MB</p>
+    </div>
+
+    <div class="fb-progress" id="fb-progress" hidden>
+      <div class="fb-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+        <i id="fb-bar"></i>
+      </div>
+      <span class="fb-progress-text" id="fb-progress-text">0%</span>
+    </div>
+
+    <p class="fb-error" id="fb-error" hidden role="alert"></p>
+
+    <div class="fb-result" id="fb-result" hidden>
+      <div class="fb-result-head">
+        <div class="fb-result-title">
+          <span class="fb-badge" id="fb-res-kind">—</span>
+          <b id="fb-res-name">—</b>
+        </div>
+        <a class="btn btn-primary" id="fb-res-download" href="#" download>下载</a>
+      </div>
+      <p class="fb-result-meta" id="fb-res-meta">—</p>
+      <details class="fb-tree" id="fb-tree">
+        <summary>查看内容</summary>
+        <ul class="fb-tree-list" id="fb-tree-list"></ul>
+      </details>
+    </div>
+  </section>
+
+  <section class="fb-history" aria-labelledby="fb-history-h" data-retention-days="{{ retention_days }}">
+    <header class="fb-history-head">
+      <div>
+        <h2 id="fb-history-h">历史记录</h2>
+        <p>只保留 {{ retention_days }} 天，到期自动清除；你的空间上限 {{ quota_mb }} MB</p>
+      </div>
+      <span class="fb-quota" id="fb-quota">—</span>
+    </header>
+    <ul class="fb-list" id="fb-list"></ul>
+    <p class="fb-empty" id="fb-empty">还没有记录，先拖一个文件进来。</p>
+  </section>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/filebox.js', v=build_tag) }}"></script>
+{% endblock %}
