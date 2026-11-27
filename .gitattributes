@@ -1,3 +1,6 @@
 # Shell scripts must ship with LF: CRLF makes Linux bash fail ("$'\r': command not found").
 # core.autocrlf=true on Windows was turning these into CRLF inside git archive output.
 *.sh text eol=lf
+
+# 部署包仓库内可见，但出包（git archive）时不要卷进新包，否则包套包无限膨胀
+deploypkg/ export-ignore
