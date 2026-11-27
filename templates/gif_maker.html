@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+<!-- templates/gif_maker.html — GIF 动图制作器：导入视频 → 侧栏调时长/清晰度/帧率 →
+     时间轴双柄滑块裁段 → 浏览器本地抽帧编码导出 GIF。不走后端、不占 AI 点数。 -->
+{% block title %}那些实用工具们 — 动图制作器{% endblock %}
+{% block body_id %}page-gif-maker{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/gif_maker.css', v=build_tag) }}">
+{% endblock %}
+
+{% block content %}
+<main class="gm-main">
+  <header class="page-head">
+    <h1>动图制作器</h1>
+    <p>导入一段视频，裁出想要的那几秒，调好清晰度与帧率，导出 GIF——全程在你浏览器里完成，视频不上传</p>
+  </header>
+
+  <div class="gm-grid">
+    <div class="gm-left">
+      <section class="gm-card gm-import" id="gm-import">
+        <div class="gm-drop" id="gm-drop" tabindex="0" role="button"
+             aria-label="导入视频：拖入或点击选择" data-max-mb="{{ max_video_mb }}">
+          <span class="gm-drop-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/><path d="M10.6 9.6l4.2 2.4-4.2 2.4z" fill="currentColor" stroke="none"/></svg>
+          </span>
+          <b>把视频拖到这里，或点击选择</b>
+          <span class="gm-drop-sub">mp4 / webm / mov 等浏览器能播的格式 · 单个不超过 {{ max_video_mb }} MB</span>
+          <span class="gm-drop-btns">
+            <button type="button" class="btn btn-primary" id="gm-pick">选择视频</button>
+          </span>
+        </div>
+        <input type="file" id="gm-input" accept="video/*,.mp4,.m4v,.webm,.mov,.mkv,.avi,.ogv" hidden>
+        <p class="gm-error" id="gm-import-error" hidden role="alert"></p>
+      </section>
+
+      <section class="gm-card gm-stage" id="gm-stage" hidden>
+        <div class="gm-stage-head">
+          <div class="gm-meta" id="gm-meta"></div>
+          <button type="button" class="btn" id="gm-replace">换一个视频</button>
+        </div>
+        <div class="gm-video-wrap">
+          <video id="gm-video" controls playsinline preload="auto"></video>
+        </div>
+
+        <div class="gm-trim">
+          <div class="gm-trim-head">
+            <span class="gm-trim-title">截取区间</span>
+            <span class="gm-trim-read" id="gm-trim-read">—</span>
+          </div>
+          <div class="gm-track" id="gm-track">
+            <div class="gm-ticks" id="gm-ticks" aria-hidden="true"></div>
+            <div class="gm-window" id="gm-window" tabindex="0" role="slider"
+                 aria-label="截取区间（左右方向键整体移动）" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span class="gm-handle gm-handle-l" id="gm-handle-l" tabindex="0" role="slider"
+                    aria-label="区间起点" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></span>
+              <span class="gm-handle gm-handle-r" id="gm-handle-r" tabindex="0" role="slider"
+                    aria-label="区间终点" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></span>
+            </div>
+            <div class="gm-playhead" id="gm-playhead" aria-hidden="true"></div>
+          </div>
+          <div class="gm-ruler"><span id="gm-ruler-0">0:00</span><span id="gm-ruler-1">—</span></div>
+          <p class="gm-hint">拖动白色窗口整体平移；拖两端把手改起止点（时长会跟着变）；点轨道空白处把窗口移过去</p>
+        </div>
+      </section>
+
+      <section class="gm-card gm-result" id="gm-result" hidden>
+        <div class="gm-result-head">
+          <h2>导出结果</h2>
+          <span class="gm-badge" id="gm-res-size">—</span>
+        </div>
+        <div class="gm-result-body">
+          <img id="gm-res-img" alt="制作完成的 GIF 预览">
+          <div class="gm-result-side">
+            <p class="gm-res-meta" id="gm-res-meta">—</p>
+            <a class="btn btn-primary" id="gm-res-download" href="#" download>下载 GIF</a>
+            <button type="button" class="btn" id="gm-again">调整后再做一张</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="gm-card gm-side" id="gm-side" aria-label="动图参数">
+      <h2 class="gm-side-title">动图参数</h2>
+      <p class="gm-side-note" id="gm-side-note">先导入视频，上限会按源视频自动给出</p>
+
+      <div class="gm-field" id="gm-field-dur">
+        <div class="gm-field-head"><label for="gm-dur">动图时长</label><output id="gm-dur-out">—</output></div>
+        <input type="range" id="gm-dur" min="0.5" max="10" step="0.1" value="3" disabled>
+        <div class="gm-field-scale"><span>0.5s</span><span id="gm-dur-max">—</span></div>
+      </div>
+
+      <div class="gm-field" id="gm-field-scale">
+        <div class="gm-field-head"><label for="gm-scale">清晰度</label><output id="gm-scale-out">—</output></div>
+        <input type="range" id="gm-scale" min="10" max="100" step="5" value="50" disabled>
+        <div class="gm-field-scale"><span>10%</span><span>100%（源尺寸）</span></div>
+      </div>
+
+      <div class="gm-field" id="gm-field-fps">
+        <div class="gm-field-head"><label for="gm-fps">帧率</label><output id="gm-fps-out">—</output></div>
+        <input type="range" id="gm-fps" min="1" max="30" step="1" value="12" disabled>
+        <div class="gm-field-scale"><span>1 fps</span><span id="gm-fps-max">—</span></div>
+      </div>
+
+      <div class="gm-summary" id="gm-summary">
+        <div><span>输出尺寸</span><b id="gm-sum-dim">—</b></div>
+        <div><span>总帧数</span><b id="gm-sum-frames">—</b></div>
+        <div><span>循环</span><b>无限循环</b></div>
+      </div>
+      <p class="gm-warn" id="gm-warn" hidden role="alert"></p>
+
+      <label class="gm-name">
+        <span>文件名</span>
+        <input type="text" id="gm-name" value="my.gif" maxlength="80" disabled>
+      </label>
+
+      <button type="button" class="btn btn-primary gm-make" id="gm-make" disabled>制作并导出 GIF</button>
+
+      <div class="gm-progress" id="gm-progress" hidden>
+        <div class="gm-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="gm-bar-wrap"><i id="gm-bar"></i></div>
+        <div class="gm-progress-row">
+          <span id="gm-progress-text">准备中…</span>
+          <button type="button" class="btn gm-cancel" id="gm-cancel">取消</button>
+        </div>
+      </div>
+      <p class="gm-error" id="gm-error" hidden role="alert"></p>
+    </aside>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/gif_maker.js', v=build_tag) }}"></script>
+{% endblock %}

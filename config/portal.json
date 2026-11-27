@@ -36,6 +36,15 @@
       "tier": "mini"
     },
     {
+      "name": "动图制作器",
+      "nav": "动图制作",
+      "desc": "导入视频裁一段做 GIF：时长/清晰度/帧率随源视频设上限，浏览器本地编码导出",
+      "path": "/gif-maker",
+      "icon": "film",
+      "enabled": true,
+      "tier": "mini"
+    },
+    {
       "name": "日期换算",
       "desc": "两天相差多少天、年月日拆解、工作日统计、日期加减推算",
       "path": "/date-tools",

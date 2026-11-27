@@ -52,6 +52,8 @@ PORTAL_DEFAULT_CARDS = [
     {"name": "数轴动点解题器", "nav": "数轴动点", "desc": "数轴动点题模板建模，进入模拟器验证", "path": "/solver", "icon": "axis", "enabled": True, "tier": "hero"},
     {"name": "提示词优化器", "nav": "提示词优化", "desc": "AI 编程提示词两步润色：提取关键词→澄清→生成 .md", "path": "/prompt-optimizer", "icon": "prompt", "enabled": True, "tier": "mini"},
     {"name": "文本处理", "nav": "文本处理", "desc": "字数/行数统计、去空行、去重、大小写、查找替换、反转、下载", "path": "/text-tools", "icon": "text", "enabled": True, "tier": "mini"},
+    {"name": "文件处理器", "nav": "文件处理", "desc": "拖拽上传任意文件或文件夹：压缩包自动解压、多文件自动打包，历史保留 30 天", "path": "/filebox", "icon": "folder", "enabled": True, "tier": "mini"},
+    {"name": "动图制作器", "nav": "动图制作", "desc": "导入视频裁一段做 GIF：时长/清晰度/帧率随源视频设上限，浏览器本地编码导出", "path": "/gif-maker", "icon": "film", "enabled": True, "tier": "mini"},
     {"name": "日期换算", "nav": "日期换算", "desc": "两天相差多少天、年月日拆解、工作日统计、日期加减推算", "path": "/date-tools", "icon": "date", "enabled": True, "tier": "mini"},
     {"name": "24点计算器", "nav": "24点计算", "desc": "四个数穷举所有凑成 24 的算式，分数精确计算、等价写法自动合并", "path": "/point24", "icon": "calc", "enabled": True, "tier": "mini"},
     {"name": "作品交流区", "nav": "作品交流", "desc": "上传自己的作品包（含压缩包）供站内下载，可发起 AI 联网侵权初诊", "path": "/works", "icon": "works", "enabled": True, "tier": "mini"},
@@ -1233,6 +1235,13 @@ def date_tools():
 def point24():
     """24点计算器主页面（穷举求解全在前端 JS 里，后端只发页面，不占 AI 额度）"""
     return render_template("point24.html", user=session.get("user"))
+
+
+@app.route("/gif-maker")
+@login_required
+def gif_maker():
+    """GIF 动图制作器（视频解码/抽帧/编码全在浏览器，后端只发页面与限额，不占 AI 额度）"""
+    return render_template("gif_maker.html", user=session.get("user"), max_video_mb=200)
 
 
 @app.route("/theme")
