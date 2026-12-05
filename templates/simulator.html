@@ -1,65 +1,81 @@
 <!DOCTYPE html>
-<!-- templates/simulator.html — 模拟器主页面 -->
+<!-- templates/simulator.html — 数轴动点模拟器工作台（整屏布局，不套侧栏外壳） -->
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script>(function(){try{var e=document.documentElement;var s=localStorage.getItem('sz_theme');var d=s?s===('dark'):!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)e.dataset.theme='dark';var k=localStorage.getItem('sz_skin');if(k==='neu'||k==='claude'||k==='glass')e.dataset.skin=k;var g=parseFloat(localStorage.getItem('sz_glass_a'));if(g>=.2&&g<=.8){e.style.setProperty('--gl-a',g);e.style.setProperty('--gl-a2',(g*.7).toFixed(3));}}catch(x){}})();</script>
+  <script>(function(){try{var s=localStorage.getItem('sz_theme');var d=s?s==='dark':!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.dataset.theme='dark';}catch(x){}})();</script>
   <title>那些实用工具们 — 模拟器</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v=build_tag) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/simulator.css', v=build_tag) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/ai-helper.css', v=build_tag) }}">
-  {# 模拟器不套侧栏壳，但皮肤照样要跟上：画布底色/网格线由各皮肤的 --canvas-bg 与 --ax-* 供给，
-     Renderer 经 themePalette() 读 CSS 变量，所以这行样式缺失时工作台会停在默认浅色。 #}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/skin.css', v=build_tag) }}">
 </head>
 <body id="page-simulator">
 
-  <!-- 顶部工具栏 -->
+  <!-- 顶部工作台工具栏（theme.js 会把昼夜切换按钮追加到 #toolbar 末尾） -->
   <header id="toolbar">
-    <a class="btn sim-back" href="{{ url_for('portal') }}" title="返回主页">← 主页</a>
-    <button id="btn-play" class="btn btn-primary">▶ 播放</button>
-    <button id="btn-step-back" class="btn">⏮ 单步后退</button>
-    <button id="btn-step-fwd" class="btn">单步前进 ⏭</button>
-    <label class="tb-item">倍速
-      <select id="sel-speed">
-        <option value="0.25">0.25×</option>
-        <option value="0.5">0.5×</option>
-        <option value="1" selected>1×</option>
-        <option value="2">2×</option>
-        <option value="4">4×</option>
-      </select>
-    </label>
-    <label class="tb-item">步长
-      <select id="sel-step">
-        <option value="0.1">0.1s</option>
-        <option value="0.5" selected>0.5s</option>
-        <option value="1">1s</option>
-      </select>
-    </label>
-    <label class="tb-item"><input type="checkbox" id="chk-loop"> 循环</label>
-    <label class="tb-item">总时长 <input type="number" id="inp-T" min="1" max="600" step="1" value="10"> 秒</label>
+    <a class="btn btn-sm btn-ghost sim-back" href="{{ url_for('portal') }}" title="返回主页">← 主页</a>
+    <span class="tb-divider" aria-hidden="true"></span>
+
+    <div class="tb-group">
+      <button id="btn-play" class="btn btn-sm btn-primary" type="button">▶ 播放</button>
+      <button id="btn-step-back" class="btn btn-sm" type="button" title="单步后退">⏮ 单步后退</button>
+      <button id="btn-step-fwd" class="btn btn-sm" type="button" title="单步前进">单步前进 ⏭</button>
+    </div>
+
+    <span class="tb-divider" aria-hidden="true"></span>
+
+    <div class="tb-group">
+      <label class="tb-item">倍速
+        <select id="sel-speed">
+          <option value="0.25">0.25×</option>
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+      </label>
+      <label class="tb-item">步长
+        <select id="sel-step">
+          <option value="0.1">0.1s</option>
+          <option value="0.5" selected>0.5s</option>
+          <option value="1">1s</option>
+        </select>
+      </label>
+      <label class="tb-item tb-check"><input type="checkbox" id="chk-loop"> 循环</label>
+      <label class="tb-item">总时长 <input type="number" id="inp-T" min="1" max="600" step="1" value="10"> 秒</label>
+    </div>
+
     <span class="tb-sep"></span>
-    <button id="btn-autofit" class="btn">自适应</button>
-    <button id="btn-reset-view" class="btn">重置视图</button>
-    <button id="btn-export" class="btn">导出 JSON</button>
-    <label class="tb-item"><input type="checkbox" id="chk-trail" checked> 轨迹</label>
-    <label class="tb-item"><input type="checkbox" id="chk-grid" checked> 网格</label>
-    <label class="tb-item"><input type="checkbox" id="chk-labels" checked> 字母+坐标</label>
-    <label class="tb-item"><input type="checkbox" id="chk-dist"> 距离/中点</label>
-    <label class="tb-item"><input type="checkbox" id="chk-origin"> 原点距离</label>
-    <label class="tb-item"><input type="checkbox" id="chk-fold"> 折线刻度</label>
+
+    <div class="tb-group">
+      <button id="btn-autofit" class="btn btn-sm" type="button">自适应</button>
+      <button id="btn-reset-view" class="btn btn-sm" type="button">重置视图</button>
+      <button id="btn-export" class="btn btn-sm" type="button">导出 JSON</button>
+    </div>
+
+    <span class="tb-divider" aria-hidden="true"></span>
+
+    <div class="tb-group tb-toggles">
+      <label class="tb-item tb-check"><input type="checkbox" id="chk-trail" checked> 轨迹</label>
+      <label class="tb-item tb-check"><input type="checkbox" id="chk-grid" checked> 网格</label>
+      <label class="tb-item tb-check"><input type="checkbox" id="chk-labels" checked> 字母+坐标</label>
+      <label class="tb-item tb-check"><input type="checkbox" id="chk-dist"> 距离/中点</label>
+      <label class="tb-item tb-check"><input type="checkbox" id="chk-origin"> 原点距离</label>
+      <label class="tb-item tb-check"><input type="checkbox" id="chk-fold"> 折线刻度</label>
+    </div>
   </header>
 
   <!-- 时间轴 -->
   <div id="timeline-bar">
-    <input type="range" id="timeline" min="0" max="10000" step="1" value="0">
+    <input type="range" id="timeline" min="0" max="10000" step="1" value="0" aria-label="时间轴">
     <span id="lbl-t">t = 0.00 / 10.00 s</span>
   </div>
 
-  <!-- 主体三栏 -->
+  <!-- 主体三栏工作台 -->
   <main id="simulator-main">
     <aside id="left-panel">
-      <h2>融合栈</h2>
+      <h2 class="panel-title">融合栈</h2>
       <p class="fusion-rules">
         融合规则：每个模板绑定一个动点槽位（A–Z，t_meet 占本槽与下一字母两点）。
         同一槽位上，<b>起始时刻 ≤ 当前 t 的最后一个模板接管该点</b>：
@@ -72,13 +88,13 @@
 
     <section id="canvas-wrap">
       <canvas id="main-canvas"></canvas>
-      <div id="canvas-hint" hidden>按住 ` 键并拖动紫色方块 = 移动折点 c（整数处自动吸附并短暂停顿）</div>
+      <div id="canvas-hint" hidden>按住 <kbd>`</kbd> 键并拖动紫色方块 = 移动折点 c（整数处自动吸附并短暂停顿）</div>
     </section>
 
     <aside id="right-panel">
-      <h2>实时数据</h2>
+      <h2 class="panel-title">实时数据</h2>
       <div id="data-panel">加载中…</div>
-      <h2>事件日志</h2>
+      <h2 class="panel-title">事件日志</h2>
       <ul id="event-log"></ul>
     </aside>
   </main>
@@ -86,17 +102,17 @@
   <!-- 千问讲解：交叉验证 / 关键帧巡演 / 教学步骤 / 答案 / 讲解 / 追问问答 -->
   <section id="ai-teach" hidden>
     <div class="ai-teach-head">
-      <span data-qwen-icon="30"></span>
+      <span data-qwen-icon="28"></span>
       <h2>千问讲解</h2>
       <span class="ai-note">AI 服务由服务器共用 Key 提供（{{ ai_model }}）</span>
       <span class="spacer"></span>
-      <a class="btn" href="/solver">换一题</a>
+      <a class="btn btn-sm" href="/solver">换一题</a>
     </div>
     <div id="tour-bar" hidden>
-      <button id="tour-prev" class="btn"> 上一帧</button>
-      <button id="tour-next" class="btn">下一帧 ⏭</button>
-      <button id="tour-auto" class="btn">▶ 自动巡演</button>
-      <button id="tour-exit" class="btn">退出巡演</button>
+      <button id="tour-prev" class="btn btn-sm" type="button">⏮ 上一帧</button>
+      <button id="tour-next" class="btn btn-sm" type="button">下一帧 ⏭</button>
+      <button id="tour-auto" class="btn btn-sm" type="button">▶ 自动巡演</button>
+      <button id="tour-exit" class="btn btn-sm btn-ghost" type="button">退出巡演</button>
       <span id="tour-desc"></span>
       <span id="tour-count"></span>
     </div>
@@ -109,12 +125,12 @@
       <div class="tutor-messages" id="tutor-messages"></div>
       <div class="tutor-input-row">
         <input type="text" id="tutor-input" class="tutor-input" placeholder="输入你的问题或回答…" autocomplete="off">
-        <button id="tutor-send" class="btn btn-primary tutor-send">发送</button>
+        <button id="tutor-send" class="btn btn-primary tutor-send" type="button">发送</button>
       </div>
     </div>
   </section>
 
-  <!-- 底部文字讲解区 -->
+  <!-- 底部文字讲解条 -->
   <footer id="describe-box">加载中…</footer>
 
   <div id="error-overlay" hidden>

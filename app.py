@@ -49,15 +49,15 @@ WORKS_MANIFEST_PATH = WORKS_DIR / "manifest.json"
 
 # 面板主页卡片兜底（config/portal.json 缺失或损坏时用，内容与入库默认一致）
 PORTAL_DEFAULT_CARDS = [
-    {"name": "数轴动点解题器", "nav": "数轴动点", "desc": "数轴动点题模板建模，进入模拟器验证", "path": "/solver", "icon": "axis", "enabled": True, "tier": "hero"},
-    {"name": "提示词优化器", "nav": "提示词优化", "desc": "AI 编程提示词两步润色：提取关键词→澄清→生成 .md", "path": "/prompt-optimizer", "icon": "prompt", "enabled": True, "tier": "mini"},
-    {"name": "文本处理", "nav": "文本处理", "desc": "字数/行数统计、去空行、去重、大小写、查找替换、反转、下载", "path": "/text-tools", "icon": "text", "enabled": True, "tier": "mini"},
-    {"name": "文件处理器", "nav": "文件处理", "desc": "拖拽上传任意文件或文件夹：压缩包自动解压、多文件自动打包，历史保留 30 天", "path": "/filebox", "icon": "folder", "enabled": True, "tier": "mini"},
-    {"name": "动图制作器", "nav": "动图制作", "desc": "导入视频裁一段做 GIF：时长/清晰度/帧率随源视频设上限，浏览器本地编码导出", "path": "/gif-maker", "icon": "film", "enabled": True, "tier": "mini"},
-    {"name": "日期换算", "nav": "日期换算", "desc": "两天相差多少天、年月日拆解、工作日统计、日期加减推算", "path": "/date-tools", "icon": "date", "enabled": True, "tier": "mini"},
-    {"name": "24点计算器", "nav": "24点计算", "desc": "四个数穷举所有凑成 24 的算式，分数精确计算、等价写法自动合并", "path": "/point24", "icon": "calc", "enabled": True, "tier": "mini"},
-    {"name": "作品交流区", "nav": "作品交流", "desc": "上传自己的作品包（含压缩包）供站内下载，可发起 AI 联网侵权初诊", "path": "/works", "icon": "works", "enabled": True, "tier": "mini"},
-    {"name": "AI膳食管家", "nav": "膳食管家", "desc": "外部项目 · 老服务器 8080，自带登录门", "path": "http://47.116.140.253:8080/", "icon": "meal", "enabled": True, "tier": "mini"},
+    {"name": "数轴动点解题器", "nav": "数轴动点", "desc": "拍题或贴题，AI 搭出数轴动画，播放、单步、追问", "path": "/solver", "icon": "axis", "enabled": True, "tier": "hero", "group": "学习"},
+    {"name": "24点计算器", "nav": "24点计算", "desc": "四个数穷举所有凑成 24 的算式，分数精确计算", "path": "/point24", "icon": "calc", "enabled": True, "tier": "mini", "group": "学习"},
+    {"name": "提示词优化器", "nav": "提示词优化", "desc": "把模糊的想法问清楚，产出结构化的 AI 编程提示词", "path": "/prompt-optimizer", "icon": "prompt", "enabled": True, "tier": "mini", "group": "AI"},
+    {"name": "文本处理", "nav": "文本处理", "desc": "字数统计、去空行、去重、大小写、查找替换", "path": "/text-tools", "icon": "text", "enabled": True, "tier": "mini", "group": "效率"},
+    {"name": "文件处理器", "nav": "文件处理", "desc": "压缩包自动解压，多文件自动打包，历史保留 30 天", "path": "/filebox", "icon": "folder", "enabled": True, "tier": "mini", "group": "效率"},
+    {"name": "动图制作器", "nav": "动图制作", "desc": "导入视频裁一段做成 GIF，全程在浏览器本地完成", "path": "/gif-maker", "icon": "film", "enabled": True, "tier": "mini", "group": "效率"},
+    {"name": "日期换算", "nav": "日期换算", "desc": "相差天数、工作日统计、日期加减推算", "path": "/date-tools", "icon": "date", "enabled": True, "tier": "mini", "group": "效率"},
+    {"name": "作品交流区", "nav": "作品交流", "desc": "上传作品供站内下载，可发起 AI 联网侵权初诊", "path": "/works", "icon": "works", "enabled": True, "tier": "mini", "group": "社区"},
+    {"name": "AI膳食管家", "nav": "膳食管家", "desc": "外部项目 · 老服务器 8080，自带登录门", "path": "http://47.116.140.253:8080/", "icon": "meal", "enabled": True, "tier": "mini", "group": "外部"},
     {"name": "即将上线", "desc": "未来工具占位", "path": "", "icon": "soon", "enabled": False, "tier": "mini"},
 ]
 
@@ -215,7 +215,21 @@ def _inject_globals():
                      if c.get("enabled") and (c.get("path") or "").strip()]
     except Exception:      # 配置坏掉不能连累登录页/内页渲染
         nav_cards = []
-    return {"build_tag": BUILD_TAG, "nav_cards": nav_cards}
+    return {"build_tag": BUILD_TAG, "nav_cards": nav_cards, "nav_groups": _group_cards(nav_cards)}
+
+
+def _group_cards(cards):
+    """按卡片的 group 字段分组，组顺序 = 在 portal.json 里第一次出现的顺序（不按字母排）。
+    外链卡没写 group 时归「外部」，其余归「工具」。侧栏与主页共用这一份分组。"""
+    groups, index = [], {}
+    for c in cards:
+        ext = str(c.get("path") or "").startswith("http")
+        name = (c.get("group") or ("外部" if ext else "工具")).strip()
+        if name not in index:
+            index[name] = {"name": name, "items": []}
+            groups.append(index[name])
+        index[name]["items"].append(c)
+    return groups
 
 
 # 题目图片以 base64 放在 JSON body 里，单请求上限 12MB（前端已有客户端压缩兜底）。
@@ -1247,10 +1261,9 @@ def gif_maker():
 @app.route("/theme")
 @login_required
 def theme_page():
-    """主题页：切换全站 UI 皮肤（新拟态 / Claude 风 / 液态玻璃）。
-    偏好只存浏览器 localStorage('sz_skin')，后端不参与——皮肤是纯样式层的事，
-    为它加一张用户字段表不值得，代价是换设备不同步（见 README「主题与皮肤」节）。"""
-    return render_template("theme.html", user=session.get("user"))
+    """旧主题页（三套皮肤）已在 2026-12 改版中下线：全站只保留一套外观 + 日/夜切换，
+    切换入口在侧栏底部的账户菜单里。保留路由只为旧书签不 404，直接回账户中心。"""
+    return redirect(url_for("account"))
 
 
 @app.route("/api/templates")

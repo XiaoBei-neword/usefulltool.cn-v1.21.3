@@ -1,72 +1,272 @@
-/* static/css/pricing.css — 升级方案页（点数套餐 + 收款码人工开通） */
+/* static/css/pricing.css — /prompt-optimizer/pricing 升级方案页
+ * 复用 main.css 的 .shell-main / .page-head / .card / .badge / .table / .portal-empty。
+ */
 
-#page-pricing { min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
 .prc-main {
-  flex: 1; max-width: 1040px; width: 100%; margin: 0 auto;
-  padding: var(--sp-5) var(--sp-6);
-  display: flex; flex-direction: column; gap: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
 }
-.prc-h { margin: 0 0 var(--sp-2); font-size: var(--fs-lg); font-weight: 600; }
-.prc-note { margin: var(--sp-2) 0 0; font-size: var(--fs-xs); color: var(--muted); line-height: 1.7; }
+.prc-main .page-head { margin-bottom: 0; }
+.prc-head-acts { display: flex; align-items: center; gap: var(--sp-2); }
+
+.prc-card-hd { margin-bottom: var(--sp-3); flex-wrap: wrap; }
+.prc-note {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  line-height: 1.65;
+}
 .prc-note--wide { grid-column: 1 / -1; margin-top: 0; }
-.prc-note b { color: var(--text); }
-.prc-foot { margin: 0; font-size: var(--fs-xs); color: var(--faint); line-height: 1.7; }
+.prc-note b { color: var(--text); font-weight: 600; }
+.prc-foot {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--faint);
+  line-height: 1.65;
+}
 
-/* 我的点数条 */
-.prc-mine { padding: var(--sp-4) var(--sp-5); display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-6); }
-.prc-mine-item { display: flex; flex-direction: column; gap: 2px; min-width: 92px; }
-.prc-mine-item b { font-size: var(--fs-2xl); font-weight: 600; color: var(--primary-ink); font-variant-numeric: tabular-nums; }
-.prc-mine-item span { font-size: var(--fs-xs); color: var(--muted); }
-.prc-mine .prc-note { flex-basis: 100%; }
+/* ---------- 当前余额与套餐摘要条 ---------- */
+.prc-mine { padding: 0; overflow: hidden; }
+.prc-mine-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border);
+}
+.prc-mine-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 20px;
+  background: var(--panel);
+  min-width: 0;
+}
+.prc-mine-k {
+  font-size: var(--fs-xs);
+  color: var(--faint);
+  line-height: 1.3;
+}
+.prc-mine-v {
+  font-size: var(--fs-xl);
+  font-weight: 650;
+  letter-spacing: -.02em;
+  color: var(--text);
+  line-height: 1.2;
+}
+.prc-mine-v--accent { color: var(--primary-ink); }
+.prc-mine-note {
+  margin: 0;
+  padding: 10px 20px;
+  background: var(--surface-2);
+  border-top: 1px solid var(--border);
+}
 
-/* 套餐卡 */
-.prc-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-3); }
-.prc-card { padding: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-2); position: relative; }
-.prc-card.is-current { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-wash); }
-.prc-name { margin: 0; font-size: var(--fs-lg); letter-spacing: .01em; }
-/* 档名配色按老板 2026-10-24 指定：Pro 橙黄 / Max(plus) 橙加粗 / Ultra(ultra) 红加粗斜体。
-   类名跟 plan key 走，不跟展示名走——改展示名不用碰这里。 */
-.prc-name--pro { color: #d99100; font-weight: 500; }
-.prc-name--plus { color: #ea7317; font-weight: 700; }
-.prc-name--ultra { color: #d13c3c; font-weight: 700; font-style: italic; }
+/* ---------- 3 列套餐卡 ---------- */
+.prc-plans {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+.prc-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  position: relative;
+  transition: border-color .14s var(--ease), box-shadow .14s var(--ease);
+}
+.prc-card:hover { border-color: var(--border-strong); }
+.prc-card.is-current {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary), var(--shadow-card);
+}
+.prc-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.prc-name { margin: 0; font-size: var(--fs-lg); letter-spacing: -.01em; }
+/* 档名配色：Pro 琥珀 / Max(plus) 橙加粗 / Ultra(ultra) 红加粗斜体 */
+.prc-name--pro { color: #b45309; font-weight: 600; }
+.prc-name--plus { color: #c2410c; font-weight: 700; }
+.prc-name--ultra { color: #dc2626; font-weight: 700; font-style: italic; }
 [data-theme="dark"] .prc-name--pro { color: #f0b429; }
 [data-theme="dark"] .prc-name--plus { color: #ff9142; }
 [data-theme="dark"] .prc-name--ultra { color: #ff6b6b; }
-.prc-price { margin: 0; }
-.prc-price b { font-size: 30px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
-.prc-price span { font-size: var(--fs-sm); color: var(--muted); }
-.prc-points { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--primary-ink); }
-.prc-blurb { margin: 0; font-size: var(--fs-sm); color: var(--muted); line-height: 1.6; min-height: 2.4em; }
-.prc-facts { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.prc-facts li { font-size: var(--fs-xs); color: var(--muted); padding-left: 16px; position: relative; }
-.prc-facts li::before { content: ''; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; border-radius: 50%; background: var(--primary); opacity: .55; }
+
+.prc-price {
+  margin: var(--sp-1) 0 0;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.prc-price b {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -.03em;
+  color: var(--text);
+  line-height: 1.1;
+}
+.prc-price span { font-size: var(--fs-sm); color: var(--faint); }
+
+.prc-points {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--primary-ink);
+}
+.prc-blurb {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  line-height: 1.55;
+  min-height: 2.6em;
+}
+
+.prc-facts {
+  list-style: none;
+  margin: var(--sp-2) 0 0;
+  padding: var(--sp-3) 0 0;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.prc-facts li {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  padding-left: 16px;
+  position: relative;
+  line-height: 1.45;
+}
+.prc-facts li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
 .prc-current-tag {
-  margin: var(--sp-2) 0 0; font-size: var(--fs-xs); text-align: center;
-  padding: 3px 8px; border-radius: var(--radius-sm);
-  background: var(--primary-wash); color: var(--primary-ink); border: 1px solid var(--primary-line);
+  margin: auto 0 0;
+  padding: 6px 10px;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  text-align: center;
+  border-radius: var(--radius-md);
+  background: var(--primary-wash);
+  color: var(--primary-ink);
+  border: 1px solid var(--primary-line);
 }
 
-/* 购买方式 */
-.prc-buy { padding: var(--sp-5); }
-.prc-buy-body { display: flex; flex-wrap: wrap; gap: var(--sp-5); align-items: flex-start; }
+/* ---------- 微信收款码卡片 ---------- */
+.prc-buy-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-5);
+  align-items: flex-start;
+}
+.prc-qr-box {
+  flex: none;
+  padding: 8px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: #ffffff;
+  box-shadow: var(--shadow-soft);
+}
 .prc-qr {
-  flex: none; width: 200px; height: auto; border-radius: var(--radius-md);
-  border: 1px solid var(--border); background: #fff; padding: 6px;
+  display: block;
+  width: 196px;
+  height: auto;
+  border-radius: 4px;
 }
-.prc-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: var(--sp-2); flex: 1 1 320px; }
-.prc-steps li { font-size: var(--fs-sm); line-height: 1.7; color: var(--text); }
-.prc-steps code { padding: 1px 6px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); font-size: var(--fs-xs); }
+.prc-buy-info {
+  flex: 1 1 300px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.prc-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: prc-step;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.prc-steps li {
+  counter-increment: prc-step;
+  position: relative;
+  padding-left: 30px;
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+  color: var(--text);
+}
+.prc-steps li::before {
+  content: counter(prc-step);
+  position: absolute;
+  left: 0;
+  top: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--primary-wash);
+  border: 1px solid var(--primary-line);
+  color: var(--primary-ink);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  display: inline-grid;
+  place-items: center;
+}
+.prc-user-code {
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.prc-buy-notes {
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--border);
+}
+.prc-buy-notes .prc-note:first-child { margin-top: 0; }
 
-/* 扣点表 */
-.prc-table { padding: var(--sp-5); }
-.prc-tbl { width: 100%; border-collapse: collapse; margin-top: var(--sp-3); font-size: var(--fs-sm); }
-.prc-tbl th, .prc-tbl td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); }
-.prc-tbl th { font-size: var(--fs-xs); color: var(--muted); font-weight: 600; }
-.prc-tbl td:last-child, .prc-tbl th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
-.prc-tbl tbody tr:last-child td { border-bottom: none; }
+/* ---------- 模型扣点表 ---------- */
+.prc-table-lead { margin: 0 0 var(--sp-3); }
+.prc-tbl-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.prc-tbl { min-width: 420px; }
+.prc-model-name { font-weight: 500; color: var(--text); }
+.prc-model-pts { font-weight: 600; color: var(--text); }
 
+/* ---------- 响应式 ---------- */
+@media (max-width: 820px) {
+  .prc-plans { grid-template-columns: 1fr; }
+  .prc-blurb { min-height: 0; }
+}
+@media (max-width: 680px) {
+  .prc-mine-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 560px) {
-  .prc-main { padding: var(--sp-4); }
-  .prc-mine, .prc-buy, .prc-table { padding: var(--sp-4); }
-  .prc-qr { width: 168px; margin: 0 auto; }
+  .prc-card, .prc-buy, .prc-table { padding: var(--sp-3); }
+  .prc-mine-item { padding: 12px 14px; }
+  .prc-mine-note { padding: 10px 14px; }
+  .prc-buy-body { gap: var(--sp-4); }
+  .prc-qr-box { margin: 0 auto; }
+  .prc-qr { width: 176px; }
 }

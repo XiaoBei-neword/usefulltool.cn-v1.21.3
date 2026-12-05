@@ -1,86 +1,70 @@
 {% extends "base.html" %}
 {% from "_icons.html" import tool_icon, icon_arrow_out, icon_arrow_up with context %}
-<!-- templates/portal.html — 主页（2026-10-25 按 DeepTutor 参考改版）：
-     居中提问卡 + 柔和图标卡网格 + 虚线起手卡。卡片清单仍由 config/portal.json 驱动：
-     tier=hero 的进「起手卡」，其余按内链/外链分到网格与外部站点一行。 -->
+<!-- templates/portal.html — 主页（2026-12 重写）：简洁提问框 + 分组工具网格 -->
 {% block title %}那些实用工具们 — 主页{% endblock %}
 {% block body_id %}page-portal{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css', v=build_tag) }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/neu.css', v=build_tag) }}">
 {% endblock %}
 
 {% block content %}
 {%- set enabled = cards | selectattr('enabled', 'equalto', true) | list -%}
-{%- set heroes = enabled | selectattr('tier', 'equalto', 'hero') | list -%}
-{%- set minis = enabled | rejectattr('tier', 'equalto', 'hero') | list -%}
-{%- set externals = minis | selectattr('path', 'external') | list -%}
-{%- set locals = minis | rejectattr('path', 'external') | list -%}
+{%- set externals = enabled | selectattr('path', 'external') | list -%}
+{%- set local_groups = nav_groups | rejectattr('name', 'equalto', '外部') | list -%}
 
-<main class="portal-main">
+<main class="shell-main portal-main">
   {% if enabled %}
   <section class="home-hero">
-    <h1 class="home-title">今天想做点什么？</h1>
-    <p class="home-sub">贴一道数轴动点题，或从下面的工具开始。</p>
+    <h1 class="home-title">今天想做什么？</h1>
+    <p class="home-sub">贴一道数轴动点题直接让 AI 搭演示，或从下方工具开始。</p>
 
     <form class="ask" id="home-ask" method="get" action="{{ url_for('solver') }}">
       <label class="visually-hidden" for="home-ask-text">题目内容</label>
       <textarea id="home-ask-text" rows="2"
-                placeholder="把题目贴进来，例如：点 A 从 −3 出发，以每秒 2 个单位向右运动…"></textarea>
+                placeholder="输入数轴动点题目，例如：点 A 从 −3 出发，以每秒 2 个单位向右运动…"></textarea>
       <div class="ask-bar">
-        <span class="ask-chip">{{ tool_icon('axis', 15) }}AI 解题</span>
-        <span class="ask-hint">文字或截图都行 · 按模型扣点</span>
-        <button class="ask-send" type="submit" aria-label="带着这道题去解题">
-          {{ icon_arrow_up(18) }}
+        <span class="badge badge-ai">{{ tool_icon('axis', 13) }}AI 解题</span>
+        <span class="ask-hint">文字或截图均可 · 按模型扣点</span>
+        <button class="ask-send btn btn-primary btn-sm" type="submit" aria-label="带着这道题去解题">
+          <span>去解题</span>{{ icon_arrow_up(14) }}
         </button>
       </div>
     </form>
-    <p class="ask-note">按下发送后：AI 会读出条件、搭出数轴演示，随后可以在模拟器里播放、单步和追问。</p>
   </section>
 
-  {% if locals %}
+  {%- for grp in local_groups %}
   <section class="home-sec">
-    <h2 class="home-cap">工具</h2>
+    <h2 class="section-title">{{ grp['name'] }}</h2>
     <div class="home-grid">
-      {%- for c in locals %}
-      <a class="home-card" href="{{ c.path }}">
-        <span class="tile tile--{{ c.icon }}">{{ tool_icon(c.icon, 20) }}</span>
-        <span class="home-card-go" aria-hidden="true">{{ icon_arrow_out(15) }}</span>
+      {%- for c in grp['items'] %}
+      <a class="home-card{% if c.tier == 'hero' %} is-featured{% endif %}" href="{{ c.path }}">
+        <div class="home-card-top">
+          <span class="tile tile--{{ c.icon }}">{{ tool_icon(c.icon, 18) }}</span>
+          <span class="home-card-go" aria-hidden="true">{{ icon_arrow_out(14) }}</span>
+        </div>
         <h3>{{ c.name }}</h3>
         <p>{{ c.desc }}</p>
       </a>
       {%- endfor %}
     </div>
   </section>
-  {% endif %}
-
-  {% if heroes %}
-  <section class="home-sec">
-    <a class="home-start" href="{{ heroes[0].path }}">
-      <span class="tile tile--{{ heroes[0].icon }}">{{ tool_icon(heroes[0].icon, 20) }}</span>
-      <span class="home-start-body">
-        <b>从这里开始：{{ heroes[0].name }}</b>
-        <span>{{ heroes[0].desc }}</span>
-      </span>
-      <span class="home-start-go">进入 {{ icon_arrow_out(13) }}</span>
-    </a>
-  </section>
-  {% endif %}
+  {%- endfor %}
 
   {% if externals %}
-  <p class="home-ext">
-    <span>外部站点</span>
+  <footer class="home-ext">
+    <span class="home-ext-label">外部站点</span>
     {%- for c in externals %}
-    <a href="{{ c.path }}" target="_blank" rel="noopener">{{ c.name }} {{ icon_arrow_out(12) }}</a>
+    <a class="home-ext-link" href="{{ c.path }}" target="_blank" rel="noopener">
+      {{ tool_icon(c.icon, 14) }}<span>{{ c.name }}</span>{{ icon_arrow_out(12) }}
+    </a>
     {%- endfor %}
-  </p>
+  </footer>
   {% endif %}
   {% else %}
-  <div class="portal-empty">
-    <svg width="56" height="40" viewBox="0 0 56 40" fill="none" stroke="currentColor" stroke-width="1.7"
-         stroke-linecap="round" role="img" aria-label="空状态：一条没有动点的数轴与一个虚线卡片轮廓">
-      <title>暂无可用功能</title>
+  <div class="portal-empty card">
+    <svg width="52" height="36" viewBox="0 0 56 40" fill="none" stroke="currentColor" stroke-width="1.6"
+         stroke-linecap="round" role="img" aria-label="暂无可用功能">
       <rect x="1" y="1" width="54" height="38" rx="8" stroke-dasharray="5 5"/>
       <path d="M10 24h36"/><path d="M46 24l-5-2.5v5z" fill="currentColor"/>
       <circle cx="28" cy="24" r="3" stroke-dasharray="2 3"/>
@@ -88,7 +72,7 @@
     <h3>还没有可用功能</h3>
     <p>面板的功能由 config/portal.json 决定，当前没有任何一项处于开启状态。</p>
     <div class="acts">
-      <a class="btn" href="{{ url_for('portal') }}">刷新页面</a>
+      <a class="btn btn-primary" href="{{ url_for('portal') }}">刷新页面</a>
     </div>
   </div>
   {% endif %}

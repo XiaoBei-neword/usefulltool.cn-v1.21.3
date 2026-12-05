@@ -9,42 +9,55 @@
 {% endblock %}
 
 {% block content %}
-<main class="p24-main">
+<main class="shell-main is-narrow p24-main">
   <header class="page-head">
-    <h1>24点计算器</h1>
-    <p>填四个数字，列出所有能凑成 24 的算式——每个数字恰好用一次，加减乘除与括号随意组合</p>
+    <div class="page-head-row">
+      <div>
+        <h1>24点计算器</h1>
+        <p>填入四个数字，列出所有能凑成 24 的算式——每个数字恰好用一次，加减乘除与括号自由组合</p>
+      </div>
+      <span class="badge">精确分数求解</span>
+    </div>
   </header>
 
-  <section class="p24-card glass-card">
-    <h2 class="p24-h">四个数字</h2>
+  <section class="card p24-card">
+    <div class="card-hd p24-card-hd">
+      <h2 class="p24-h">四个数字</h2>
+      <span class="p24-sub">支持整数与小数</span>
+    </div>
+
     <div class="p24-fields">
       <label class="p24-field">
         <span class="p24-label">数字 1</span>
-        <input type="number" step="any" inputmode="decimal" id="p24-n0" placeholder="如 3" aria-label="数字 1">
+        <input type="number" step="any" inputmode="decimal" id="p24-n0" placeholder="3" aria-label="数字 1">
       </label>
       <label class="p24-field">
         <span class="p24-label">数字 2</span>
-        <input type="number" step="any" inputmode="decimal" id="p24-n1" placeholder="如 3" aria-label="数字 2">
+        <input type="number" step="any" inputmode="decimal" id="p24-n1" placeholder="3" aria-label="数字 2">
       </label>
       <label class="p24-field">
         <span class="p24-label">数字 3</span>
-        <input type="number" step="any" inputmode="decimal" id="p24-n2" placeholder="如 8" aria-label="数字 3">
+        <input type="number" step="any" inputmode="decimal" id="p24-n2" placeholder="8" aria-label="数字 3">
       </label>
       <label class="p24-field">
         <span class="p24-label">数字 4</span>
-        <input type="number" step="any" inputmode="decimal" id="p24-n3" placeholder="如 8" aria-label="数字 4">
+        <input type="number" step="any" inputmode="decimal" id="p24-n3" placeholder="8" aria-label="数字 4">
       </label>
     </div>
+
     <div class="p24-actions">
-      <button class="btn btn-primary" id="p24-calc" type="button">计算</button>
-      <span class="p24-hint">支持整数与小数；输入后按回车等同于点计算</span>
+      <button class="btn btn-primary btn-lg" id="p24-calc" type="button">计算 24 点</button>
+      <span class="p24-hint">输入后按 <kbd>Enter</kbd> 直接计算</span>
     </div>
+
     <p class="p24-err" id="p24-msg" role="alert" hidden></p>
   </section>
 
-  <section class="p24-card glass-card" id="p24-result" hidden>
-    <h2 class="p24-h">算式</h2>
-    <p class="p24-count" id="p24-count"></p>
+  <section class="card p24-card p24-result-card" id="p24-result" hidden>
+    <div class="p24-res-hd">
+      <h2 class="p24-h">解法列表</h2>
+      <p class="p24-count" id="p24-count"></p>
+    </div>
     <ol class="p24-sols" id="p24-sols"></ol>
   </section>
 </main>

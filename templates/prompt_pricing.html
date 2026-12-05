@@ -6,19 +6,23 @@
 {% block body_id %}page-pricing{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css', v=build_tag) }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pricing.css', v=build_tag) }}">
 {% endblock %}
 
 {% block content %}
-<main class="prc-main">
-  <header class="page-head">
-    <h1>升级方案</h1>
-    <p>买的是点数，不是功能开关：所有工具都开放，点数只决定你能调用多少次 AI</p>
+<main class="shell-main prc-main">
+  <header class="page-head page-head-row">
+    <div>
+      <h1>升级方案</h1>
+      <p>买的是点数，不是功能开关：所有工具都开放，点数只决定你能调用多少次 AI</p>
+    </div>
+    <div class="prc-head-acts">
+      <a class="btn btn-sm" href="{{ url_for('account') }}">返回账户中心</a>
+    </div>
   </header>
 
   {% if not purchasable %}
-  <div class="portal-empty glass-card">
+  <div class="portal-empty card">
     <svg width="56" height="40" viewBox="0 0 56 40" fill="none" stroke="currentColor" stroke-width="1.7"
          stroke-linecap="round" role="img" aria-label="空状态：一个空白的价格卡轮廓">
       <title>内容待补充</title>
@@ -33,39 +37,53 @@
   </div>
   {% else %}
 
-  <!-- 我的点数 -->
-  <section class="prc-mine glass-card">
-    <div class="prc-mine-item">
-      <b>{{ '%.1f' % points.points }}</b><span>当前余额（点）</span>
+  <!-- 当前余额与套餐摘要 -->
+  <section class="card prc-mine" aria-label="当前账户点数摘要">
+    <div class="prc-mine-grid">
+      <div class="prc-mine-item">
+        <span class="prc-mine-k">当前余额（点）</span>
+        <b class="prc-mine-v prc-mine-v--accent num">{{ '%.1f' % points.points }}</b>
+      </div>
+      <div class="prc-mine-item">
+        <span class="prc-mine-k">当前套餐</span>
+        <b class="prc-mine-v">{{ points.plan_label }}</b>
+      </div>
+      <div class="prc-mine-item">
+        {% if points.monthly_points > 0 %}
+        <span class="prc-mine-k">每月发放</span>
+        <b class="prc-mine-v num">{{ '%.0f' % points.monthly_points }}</b>
+        {% else %}
+        <span class="prc-mine-k">每月发放（已停）</span>
+        <b class="prc-mine-v num">—</b>
+        {% endif %}
+      </div>
+      <div class="prc-mine-item">
+        <span class="prc-mine-k">今日已扣</span>
+        <b class="prc-mine-v num">{{ '%.1f' % points.day_spent }}</b>
+      </div>
     </div>
-    <div class="prc-mine-item">
-      <b>{{ points.plan_label }}</b><span>当前套餐</span>
-    </div>
-    <div class="prc-mine-item">
-      {% if points.monthly_points > 0 %}
-      <b>{{ '%.0f' % points.monthly_points }}</b><span>每月发放</span>
-      {% else %}
-      <b>—</b><span>每月发放（已停）</span>
-      {% endif %}
-    </div>
-    <div class="prc-mine-item">
-      <b>{{ '%.1f' % points.day_spent }}</b><span>今日已扣</span>
-    </div>
-    <p class="prc-note">点数<b>一次性发放，用完即止</b>；不按月续发、不重置、不滚存封顶。
-      今日已扣满 <b>{{ '%.0f' % points.daily_points }}</b> 点时会暂停，明天恢复。</p>
+    <p class="prc-note prc-mine-note">点数<b>一次性发放，用完即止</b>；不按月续发、不重置、不滚存封顶。
+      今日已扣满 <b class="num">{{ '%.0f' % points.daily_points }}</b> 点时会暂停，明天恢复。</p>
   </section>
 
-  <!-- 套餐 -->
-  <section class="prc-plans">
+  <!-- 套餐方案 -->
+  <section class="prc-plans" aria-label="点数套餐">
     {% for p in plans %}
-    <article class="prc-card glass-card{% if p.id == points.plan %} is-current{% endif %}">
-      <h2 class="prc-name prc-name--{{ p.id }}">{{ p.label }}</h2>
-      <p class="prc-price"><b>¥{{ '%g' % p.price_yuan }}</b><span>/ 月</span></p>
-      <p class="prc-points">{% if p.monthly_points > 0 %}{{ '%.0f' % p.monthly_points }} 点 / 月{% else %}按需人工充点{% endif %}</p>
+    <article class="card prc-card{% if p.id == points.plan %} is-current{% endif %}">
+      <div class="prc-card-top">
+        <h2 class="prc-name prc-name--{{ p.id }}">{{ p.label }}</h2>
+        {% if p.id == points.plan %}
+        <span class="badge badge-primary">当前套餐</span>
+        {% endif %}
+      </div>
+      <p class="prc-price">
+        <b class="num">¥{{ '%g' % p.price_yuan }}</b><span>/ 月</span>
+      </p>
+      <p class="prc-points num">{% if p.monthly_points > 0 %}{{ '%.0f' % p.monthly_points }} 点 / 月{% else %}按需人工充点{% endif %}</p>
       <p class="prc-blurb">{{ p.blurb }}</p>
       <ul class="prc-facts">
-        <li>每日最多扣 {{ '%.0f' % p.daily_points }} 点</li>
-        {% if p.rollover_cap > 0 %}<li>滚存封顶 {{ '%.0f' % p.rollover_cap }} 点</li>{% else %}<li>不滚存、不按月重置</li>{% endif %}
+        <li>每日最多扣 <span class="num">{{ '%.0f' % p.daily_points }}</span> 点</li>
+        {% if p.rollover_cap > 0 %}<li>滚存封顶 <span class="num">{{ '%.0f' % p.rollover_cap }}</span> 点</li>{% else %}<li>不滚存、不按月重置</li>{% endif %}
         <li>含全部工具与两个模型槽自选</li>
       </ul>
       {% if p.id == points.plan %}
@@ -76,37 +94,62 @@
     <p class="prc-note prc-note--wide">套餐名 Max / Ultra 指<b>点数档位</b>（主要影响每日扣点上限与可充点额度），与下面扣点表里的模型档「Max 系列」不是一回事。</p>
   </section>
 
-  <!-- 怎么开通 -->
-  <section class="prc-buy glass-card">
-    <h2 class="prc-h">{{ payment.title }}</h2>
-    <div class="prc-buy-body">
-      <img class="prc-qr" src="{{ payment.qr }}" alt="收款码：扫码后请在备注里填写你的站内用户名" width="220" height="300">
-      <ol class="prc-steps">
-        <li>看清套餐与价格，按对应金额扫码付款。</li>
-        <li><b>付款备注写上你的站内用户名</b>：<code>{{ user }}</code>（开通全靠它对上号，没写就要来回问）。</li>
-        <li>人工开通，通常当天完成；开通后余额立刻在账户中心可见。</li>
-      </ol>
+  <!-- 微信收款码人工开通 -->
+  <section class="card prc-buy">
+    <div class="card-hd prc-card-hd">
+      <h2>{{ payment.title }}</h2>
+      <span class="badge">人工审核 · 当天到账</span>
     </div>
-    <p class="prc-note">{{ payment.note }}</p>
-    {% if payment.contact %}<p class="prc-note">对账或开票：<b>{{ payment.contact }}</b></p>{% endif %}
+    <div class="prc-buy-body">
+      <div class="prc-qr-box">
+        <img class="prc-qr" src="{{ payment.qr }}" alt="收款码：扫码后请在备注里填写你的站内用户名" width="220" height="300">
+      </div>
+      <div class="prc-buy-info">
+        <ol class="prc-steps">
+          <li>看清上方套餐与价格，按对应金额扫码付款。</li>
+          <li><b>付款备注写上你的站内用户名</b>：<code class="prc-user-code">{{ user }}</code>（开通全靠它对上号，没写就要来回问）。</li>
+          <li>人工开通，通常当天完成；开通后余额立刻在账户中心可见。</li>
+        </ol>
+        <div class="prc-buy-notes">
+          <p class="prc-note">{{ payment.note }}</p>
+          {% if payment.contact %}<p class="prc-note">对账或开票：<b>{{ payment.contact }}</b></p>{% endif %}
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- 扣点表：把"1 点是什么"摊开说 -->
-  <section class="prc-table glass-card">
-    <h2 class="prc-h">每次调用扣几点</h2>
-    <p class="prc-note">
+  <section class="card prc-table">
+    <div class="card-hd prc-card-hd">
+      <h2>每次调用扣几点</h2>
+      <span class="badge badge-ai">按所选模型计费</span>
+    </div>
+    <p class="prc-note prc-table-lead">
       点数按<b>模型</b>扣，不按功能扣——同一个「AI 解题」，选 Max 系列的模型就贵。
-      1 点 ≈ 标准档一次调用 ≈ <b>{{ '%.4f' % points.point_value_yuan }}</b> 元，所以点数余额可以直接换算成"还能做多少次"。
+      1 点 ≈ 标准档一次调用 ≈ <b class="num">{{ '%.4f' % points.point_value_yuan }}</b> 元，所以点数余额可以直接换算成"还能做多少次"。
     </p>
-    <table class="prc-tbl">
-      <thead><tr><th>模型</th><th>可用于</th><th>档位</th><th>每次扣点</th></tr></thead>
-      <tbody>
-      {% for m in model_points %}
-        <tr><td>{{ m.name }}</td><td>{{ '解题 / 讲解 / 优化' if m.vision else '讲解 / 优化 / 初诊' }}</td>
-            <td>{{ m.tier_label }}</td><td>{{ '%.2f' % m.points }}</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
+    <div class="prc-tbl-wrap">
+      <table class="table prc-tbl">
+        <thead>
+          <tr>
+            <th>模型</th>
+            <th>可用于</th>
+            <th>档位</th>
+            <th class="num">每次扣点</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for m in model_points %}
+          <tr>
+            <td class="prc-model-name">{{ m.name }}</td>
+            <td class="muted">{{ '解题 / 讲解 / 优化' if m.vision else '讲解 / 优化 / 初诊' }}</td>
+            <td><span class="badge{% if m.tier == 'premium' %} badge-ai{% endif %}">{{ m.tier_label }}</span></td>
+            <td class="num prc-model-pts">{{ '%.2f' % m.points }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
     <p class="prc-note">侵权初诊走服务器配置的联网模型，也按上表扣点。</p>
   </section>
 

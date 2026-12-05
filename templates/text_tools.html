@@ -8,60 +8,92 @@
 {% endblock %}
 
 {% block content %}
-<main class="tt-main">
+<main class="shell-main is-wide tt-main">
   <header class="page-head">
-    <h1>文本处理</h1>
-    <p>字数统计、格式清理、查找替换、行处理——全部在浏览器本地完成</p>
+    <div class="page-head-row">
+      <div>
+        <h1>文本处理</h1>
+        <p>字数统计、格式清理、查找替换与行处理——全部在浏览器本地即时完成</p>
+      </div>
+      <span class="badge">本地运行</span>
+    </div>
   </header>
 
-  <section class="tt-card glass-card">
+  <section class="card tt-card">
     <div class="tt-stats" id="tt-stats" aria-live="polite">
-      <span class="tt-stat"><b id="st-chars">0</b> 字符</span>
-      <span class="tt-stat"><b id="st-words">0</b> 词（按空白切）</span>
-      <span class="tt-stat"><b id="st-lines">0</b> 行</span>
-      <span class="tt-stat"><b id="st-noblank">0</b> 非空行</span>
-    </div>
-
-    <div class="tt-panes">
-      <div class="tt-pane">
-        <label class="tt-label" for="tt-input">输入</label>
-        <textarea id="tt-input" class="tt-area" placeholder="把要处理的文本贴到这里…" spellcheck="false"></textarea>
+      <div class="tt-stat">
+        <span class="tt-stat-label">字符</span>
+        <b class="tt-stat-val num" id="st-chars">0</b>
       </div>
-      <div class="tt-pane">
-        <label class="tt-label" for="tt-output">结果</label>
-        <textarea id="tt-output" class="tt-area" readonly placeholder="处理后的文本会显示在这里" spellcheck="false"></textarea>
+      <div class="tt-stat">
+        <span class="tt-stat-label">词（按空白切）</span>
+        <b class="tt-stat-val num" id="st-words">0</b>
+      </div>
+      <div class="tt-stat">
+        <span class="tt-stat-label">行数</span>
+        <b class="tt-stat-val num" id="st-lines">0</b>
+      </div>
+      <div class="tt-stat">
+        <span class="tt-stat-label">非空行</span>
+        <b class="tt-stat-val num" id="st-noblank">0</b>
       </div>
     </div>
 
     <div class="tt-tools">
       <div class="tt-tool-group">
         <span class="tt-group-label">格式清理</span>
-        <button class="btn" type="button" data-act="trim">首尾去空</button>
-        <button class="btn" type="button" data-act="collapse">折叠连续空行</button>
-        <button class="btn" type="button" data-act="remove-blank">删除空行</button>
-        <button class="btn" type="button" data-act="dedupe">去重行</button>
-        <button class="btn" type="button" data-act="sort">行排序</button>
-        <button class="btn" type="button" data-act="sort-desc">行降序</button>
+        <div class="tt-btn-row">
+          <button class="btn btn-sm" type="button" data-act="trim">首尾去空</button>
+          <button class="btn btn-sm" type="button" data-act="collapse">折叠连续空行</button>
+          <button class="btn btn-sm" type="button" data-act="remove-blank">删除空行</button>
+          <button class="btn btn-sm" type="button" data-act="dedupe">去重行</button>
+          <button class="btn btn-sm" type="button" data-act="sort">行排序</button>
+          <button class="btn btn-sm" type="button" data-act="sort-desc">行降序</button>
+        </div>
       </div>
+
       <div class="tt-tool-group">
         <span class="tt-group-label">大小写 / 反转</span>
-        <button class="btn" type="button" data-act="upper">全大写</button>
-        <button class="btn" type="button" data-act="lower">全小写</button>
-        <button class="btn" type="button" data-act="cap">首字母大写</button>
-        <button class="btn" type="button" data-act="reverse">文本反转</button>
+        <div class="tt-btn-row">
+          <button class="btn btn-sm" type="button" data-act="upper">全大写</button>
+          <button class="btn btn-sm" type="button" data-act="lower">全小写</button>
+          <button class="btn btn-sm" type="button" data-act="cap">首字母大写</button>
+          <button class="btn btn-sm" type="button" data-act="reverse">文本反转</button>
+        </div>
       </div>
+
       <div class="tt-tool-group tt-find">
         <span class="tt-group-label">查找替换</span>
-        <input type="text" id="tt-find" placeholder="查找">
-        <input type="text" id="tt-replace" placeholder="替换为">
-        <button class="btn btn-primary" type="button" data-act="replace">替换全部</button>
+        <div class="tt-find-inputs">
+          <input type="text" id="tt-find" placeholder="查找内容">
+          <input type="text" id="tt-replace" placeholder="替换为">
+          <button class="btn btn-primary btn-sm" type="button" data-act="replace">替换全部</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="tt-panes">
+      <div class="tt-pane">
+        <div class="tt-pane-hd">
+          <label class="tt-label" for="tt-input">输入原文</label>
+        </div>
+        <textarea id="tt-input" class="tt-area" placeholder="把要处理的文本粘贴到这里…" spellcheck="false"></textarea>
+      </div>
+      <div class="tt-pane">
+        <div class="tt-pane-hd">
+          <label class="tt-label" for="tt-output">处理结果</label>
+          <span class="tt-pane-tag">只读</span>
+        </div>
+        <textarea id="tt-output" class="tt-area" readonly placeholder="点击上方任意操作后，结果会显示在这里" spellcheck="false"></textarea>
       </div>
     </div>
 
     <div class="tt-actions">
-      <button class="btn" type="button" id="tt-copy">复制结果</button>
-      <button class="btn btn-primary" type="button" id="tt-download">下载 .txt</button>
-      <button class="btn danger" type="button" id="tt-clear">清空</button>
+      <button class="btn btn-ghost danger" type="button" id="tt-clear">清空</button>
+      <div class="tt-actions-right">
+        <button class="btn" type="button" id="tt-copy">复制结果</button>
+        <button class="btn btn-primary" type="button" id="tt-download">下载 .txt</button>
+      </div>
     </div>
   </section>
 </main>

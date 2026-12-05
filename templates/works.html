@@ -9,33 +9,40 @@
 {% endblock %}
 
 {% block content %}
-<main class="wk-main">
+<main class="shell-main wk-main">
   <header class="page-head">
     <h1>作品交流区</h1>
-    <p>上传自己的作品包，站内互相下载；可发起 AI 联网侵权初诊</p>
+    <p>上传自己的作品包，站内互相下载；可对任意作品发起 AI 联网侵权初诊。</p>
   </header>
 
   <!-- 上传 -->
-  <section class="wk-card glass-card">
-    <h2 class="wk-h">上传作品</h2>
+  <section class="card wk-card" aria-label="上传作品">
+    <div class="card-hd wk-head">
+      <h2 class="wk-h">上传作品</h2>
+      <span class="badge wk-quota num" id="wk-quota">—</span>
+    </div>
+
     <div class="wk-drop" id="wk-drop" tabindex="0" role="button" aria-label="选择或拖入作品文件">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 16V4M8 8l4-4 4 4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>
-      </svg>
-      <span class="wk-drop-text">点击选择文件，或把文件拖到这里</span>
+      <span class="wk-drop-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 16V4M8 8l4-4 4 4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>
+        </svg>
+      </span>
+      <span class="wk-drop-text">点击选择文件，或将文件拖放到此处</span>
       <span class="wk-drop-file" id="wk-file">未选择文件</span>
       <input type="file" id="wk-input" hidden>
     </div>
 
     <div class="wk-form">
-      <label class="wk-field">
-        <span class="wk-label">作品标题</span>
-        <input type="text" id="wk-title" maxlength="120" placeholder="留空则用文件名">
+      <label class="field wk-field">
+        <span class="field-label wk-label">作品标题</span>
+        <input class="input" type="text" id="wk-title" maxlength="120" placeholder="留空则使用文件名">
       </label>
-      <label class="wk-field wk-field-wide">
-        <span class="wk-label">简介（会用于侵权诊断，写清题材与原创点更好判）</span>
-        <textarea id="wk-desc" rows="3" maxlength="2000" placeholder="这件作品是什么、包含哪些内容、参考了哪些资料"></textarea>
+      <label class="field wk-field wk-field-wide">
+        <span class="field-label wk-label">作品简介</span>
+        <textarea class="input" id="wk-desc" rows="3" maxlength="2000"
+          placeholder="介绍作品内容、题材与原创点、参考资料（将用于 AI 侵权初诊）"></textarea>
       </label>
     </div>
 
@@ -43,30 +50,30 @@
     <div class="wk-progress" id="wk-progress" hidden><div class="wk-progress-bar" id="wk-progress-bar"></div></div>
 
     <div class="wk-row">
-      <button class="btn btn-primary" type="button" id="wk-submit">上传</button>
-      <span class="wk-quota" id="wk-quota">—</span>
+      <button class="btn btn-primary" type="button" id="wk-submit">上传作品</button>
+      <span class="wk-row-hint">单文件上限 <b id="wk-max-mb">5</b> MB，每人累计 <b id="wk-quota-mb">50</b> MB</span>
     </div>
+
     <div class="wk-note">
-      <p>单文件上限 <b id="wk-max-mb">5</b> MB，每人累计 <b id="wk-quota-mb">50</b> MB。</p>
       <details class="wk-exts">
-        <summary>接受的格式</summary>
+        <summary>查看允许上传的文件格式</summary>
         <code id="wk-exts">加载中…</code>
-        <span class="wk-note-sub">清单由服务端下发，此处只是展示。</span>
+        <span class="wk-note-sub">清单由服务端下发，此处仅作展示。</span>
       </details>
-      <p>不收 <code>html htm svg exe dll msi bat</code> 等——前三种浏览器会当文档渲染，是存储型 XSS 载体。</p>
-      <p>zip 容器类（<code>zip jar docx xlsx pptx epub apk</code> 等）在服务器上<b>永不解压</b>，只做结构体检（压缩炸弹、越界路径、符号链接会拒收）。</p>
+      <p>不接受 <code>html htm svg exe dll msi bat</code> 等可执行或可渲染文档格式，以防范存储型 XSS。</p>
+      <p>zip 容器类（<code>zip jar docx xlsx pptx epub apk</code> 等）在服务端<b>永不解压</b>，仅做结构体检（压缩炸弹、越界路径、符号链接将被拒收）。</p>
     </div>
   </section>
 
   <!-- 列表 -->
-  <section class="wk-card glass-card">
-    <div class="wk-head">
+  <section class="card wk-card" aria-label="站内作品列表">
+    <div class="card-hd wk-head">
       <h2 class="wk-h">站内作品</h2>
-      <button class="btn" type="button" id="wk-refresh">刷新</button>
+      <button class="btn btn-sm" type="button" id="wk-refresh">刷新</button>
     </div>
     <p class="wk-err" id="wk-list-err" role="alert" hidden></p>
     <ul class="wk-list" id="wk-list"><li class="wk-empty">加载中…</li></ul>
-    <p class="wk-note">下载需要登录；只有上传者本人能删除自己的作品。</p>
+    <p class="wk-foot-note">下载需登录；仅上传者本人可删除自己的作品。</p>
   </section>
 </main>
 {% endblock %}

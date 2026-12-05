@@ -3,11 +3,12 @@
    独立成宏是为了侧栏（base.html）和卡片（portal.html）画同一套图标，不各写一份。 #}
 
 {% macro brand_mark(size=22) -%}
-<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-     stroke-linecap="round" role="img" aria-label="那些实用工具们：一条带刻度的数轴与一个动点">
+<svg class="brand-mark" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" role="img"
+     aria-label="那些实用工具们：一条带刻度的数轴与一个动点">
   <title>品牌标：数轴 + 动点</title>
-  <path d="M2 12h20"/><path d="M5 12v3M9 12v4M13 12v3M17 12v4M21 12v3"/>
-  <circle cx="9" cy="8" r="2.4" fill="currentColor" stroke="none"/>
+  <rect width="24" height="24" rx="6.5" fill="var(--primary)"/>
+  <path d="M5 14.5h14M8 14.5v2M12 14.5v2.6M16 14.5v2" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>
+  <circle cx="10" cy="9.2" r="2.3" fill="#fff"/>
 </svg>
 {%- endmacro %}
 
@@ -49,6 +50,14 @@
     <circle cx="8.2" cy="10.2" r="1.1" fill="currentColor" stroke="none"/>
     <circle cx="12" cy="7.4" r="1.1" fill="currentColor" stroke="none"/>
     <circle cx="15.6" cy="10.2" r="1.1" fill="currentColor" stroke="none"/>
+  {%- elif key == 'logout' -%}
+    <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/>
+  {%- elif key == 'chevrons' -%}
+    <path d="M8 9l4-4 4 4"/><path d="M8 15l4 4 4-4"/>
+  {%- elif key == 'external' -%}
+    <path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>
+  {%- elif key == 'image' -%}
+    <rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 9"/>
   {%- else -%}
     <rect x="3" y="5" width="18" height="14" rx="2" stroke-dasharray="4 4"/><path d="M12 9v4l2.5 1.5"/>
   {%- endif -%}

@@ -1,61 +1,88 @@
 <!DOCTYPE html>
-<!-- templates/login.html — 首页登录/注册页 -->
+<!-- templates/login.html — 登录 / 注册页（2026-12 重写） -->
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script>(function(){try{var e=document.documentElement;var s=localStorage.getItem('sz_theme');var d=s?s===('dark'):!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)e.dataset.theme='dark';var k=localStorage.getItem('sz_skin');if(k==='neu'||k==='claude'||k==='glass')e.dataset.skin=k;var g=parseFloat(localStorage.getItem('sz_glass_a'));if(g>=.2&&g<=.8){e.style.setProperty('--gl-a',g);e.style.setProperty('--gl-a2',(g*.7).toFixed(3));}}catch(x){}})();</script>
+  <script>(function(){try{var s=localStorage.getItem('sz_theme');var d=s?s==='dark':!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.dataset.theme='dark';}catch(x){}})();</script>
   <title>那些实用工具们 — 登录</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v=build_tag) }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/neu.css', v=build_tag) }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/skin.css', v=build_tag) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/login.css', v=build_tag) }}">
 </head>
 <body id="page-login">
-  <div class="login-wrap">
-    <div class="login-card">
-      <svg class="login-brand" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.7" stroke-linecap="round" aria-hidden="true" style="display:block;margin:0 auto 10px;color:var(--primary-ink)">
-        <path d="M2 12h20"/><path d="M5 12v3M9 12v4M13 12v3M17 12v4M21 12v3"/>
-        <circle cx="9" cy="8" r="2.4" fill="currentColor" stroke="none"/>
-      </svg>
+  {% from "_icons.html" import brand_mark with context %}
+  <main class="login-wrap">
+    <div class="login-brand">
+      {{ brand_mark(34) }}
       <h1>那些实用工具们</h1>
-      <p class="login-sub">那些有可能解决你真实问题的工具</p>
+      <p>数学教学与日常效率小工具集合</p>
+    </div>
+
+    <div class="login-card card">
+      <div class="seg login-tabs" role="tablist" aria-label="登录或注册">
+        <button type="button" role="tab" id="btn-to-login"
+                aria-selected="{{ 'false' if tab == 'register' else 'true' }}"
+                class="{{ '' if tab == 'register' else 'is-active' }}">登录</button>
+        <button type="button" role="tab" id="btn-to-register"
+                aria-selected="{{ 'true' if tab == 'register' else 'false' }}"
+                class="{{ 'is-active' if tab == 'register' else '' }}">注册账号</button>
+      </div>
 
       {% if error %}
-      <div class="err-line">{{ error }}</div>
+      <div class="err-line" role="alert">{{ error }}</div>
       {% endif %}
 
-      <!-- 登录表单 -->
-      <form id="form-login" class="auth-form {% if tab == 'register' %}hidden{% endif %}"
+      <form id="form-login" class="auth-form{% if tab == 'register' %} hidden{% endif %}"
             method="post" action="{{ url_for('login') }}">
-        <label>用户名<input name="username" required autocomplete="username"></label>
-        <label>密码<input name="password" type="password" required autocomplete="current-password"></label>
-        <button class="btn btn-primary" type="submit">登 录</button>
-        <button class="btn" type="button" id="btn-to-register">注册账号</button>
+        <div class="field">
+          <label for="login-user">用户名</label>
+          <input class="input" id="login-user" name="username" required autocomplete="username" placeholder="输入用户名">
+        </div>
+        <div class="field">
+          <label for="login-pass">密码</label>
+          <input class="input" id="login-pass" name="password" type="password" required autocomplete="current-password" placeholder="输入密码">
+        </div>
+        <button class="btn btn-primary btn-lg btn-block" type="submit">登录</button>
       </form>
 
-      <!-- 注册表单 -->
-      <form id="form-register" class="auth-form {% if tab != 'register' %}hidden{% endif %}"
+      <form id="form-register" class="auth-form{% if tab != 'register' %} hidden{% endif %}"
             method="post" action="{{ url_for('register') }}">
-        <label>用户名（2~20 字符）<input name="username" required autocomplete="username"></label>
-        <label>密码（至少 6 位）<input name="password" type="password" required autocomplete="new-password"></label>
-        <label>确认密码<input name="confirm" type="password" required autocomplete="new-password"></label>
-        <button class="btn btn-primary" type="submit">注册并登录</button>
-        <button class="btn" type="button" id="btn-to-login">返回登录</button>
+        <div class="field">
+          <label for="reg-user">用户名</label>
+          <input class="input" id="reg-user" name="username" required autocomplete="username" placeholder="2~20 位，不含空白">
+        </div>
+        <div class="field">
+          <label for="reg-pass">密码</label>
+          <input class="input" id="reg-pass" name="password" type="password" required autocomplete="new-password" placeholder="至少 6 位">
+        </div>
+        <div class="field">
+          <label for="reg-confirm">确认密码</label>
+          <input class="input" id="reg-confirm" name="confirm" type="password" required autocomplete="new-password" placeholder="再次输入密码">
+        </div>
+        <button class="btn btn-primary btn-lg btn-block" type="submit">注册并登录</button>
+        <p class="login-perk">新账号注册即送 120 点 AI 体验额度，纯前端工具不消耗点数。</p>
       </form>
     </div>
-  </div>
+  </main>
+
   <script src="{{ url_for('static', filename='js/theme.js', v=build_tag) }}"></script>
   <script>
-    // 登录 / 注册表单切换
-    const fl = document.getElementById('form-login');
-    const fr = document.getElementById('form-register');
-    document.getElementById('btn-to-register').addEventListener('click', () => {
-      fl.classList.add('hidden'); fr.classList.remove('hidden');
-    });
-    document.getElementById('btn-to-login').addEventListener('click', () => {
-      fr.classList.add('hidden'); fl.classList.remove('hidden');
-    });
+    (function () {
+      var fl = document.getElementById('form-login');
+      var fr = document.getElementById('form-register');
+      var bl = document.getElementById('btn-to-login');
+      var br = document.getElementById('btn-to-register');
+      function setTab(isReg) {
+        fl.classList.toggle('hidden', isReg);
+        fr.classList.toggle('hidden', !isReg);
+        bl.classList.toggle('is-active', !isReg);
+        br.classList.toggle('is-active', isReg);
+        bl.setAttribute('aria-selected', isReg ? 'false' : 'true');
+        br.setAttribute('aria-selected', isReg ? 'true' : 'false');
+      }
+      bl.addEventListener('click', function () { setTab(false); });
+      br.addEventListener('click', function () { setTab(true); });
+    })();
   </script>
 </body>
 </html>

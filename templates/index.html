@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-<!-- templates/index.html — 数轴动点：模板选择 + AI 读题面板（2026-10-25 接入左侧栏外壳） -->
+<!-- templates/index.html — 数轴动点：模板选择 + AI 读题面板 -->
 {% block title %}那些实用工具们 — 数轴动点{% endblock %}
 {% block body_id %}page-index{% endblock %}
 
 {% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/solver.css', v=build_tag) }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ai-helper.css', v=build_tag) }}">
 {% endblock %}
 
@@ -16,15 +17,15 @@
 
   <div class="hint-bar">
     单击卡片 = 单选并进入模拟器；
-    <b>按住 ALT 键单击 = 追加选中（多选）</b>，多个模板可融合成复合运动，融合顺序即执行顺序；
-    再次按住 ALT 单击可取消该卡片。
+    <b>按住 <kbd>Alt</kbd> 键单击 = 追加选中（多选）</b>，多个模板可融合成复合运动，融合顺序即执行顺序；
+    再次按住 <kbd>Alt</kbd> 单击可取消该卡片。
   </div>
 
   <div class="selection-bar" id="selection-bar">
     <span id="sel-text">已选 0 个模板</span>
     <span class="spacer"></span>
-    <button id="btn-clear" class="btn">清空</button>
-    <a id="btn-enter" class="btn btn-primary" href="/simulator">进入模拟器</a>
+    <button id="btn-clear" class="btn btn-sm" type="button">清空</button>
+    <a id="btn-enter" class="btn btn-primary btn-sm" href="/simulator">进入模拟器</a>
   </div>
 
   <div class="cards" id="template-cards">
@@ -54,22 +55,22 @@
   <!-- 千问解题帮手：模板卡片正下方 -->
   <section id="ai-home">
     <div class="ai-home-head">
-      <span data-qwen-icon="44"></span>
+      <span data-qwen-icon="40"></span>
       <div>
         <h2>千问解题帮手</h2>
-        <p>上传题目照片或 Ctrl+V 粘贴截图，AI 会整合条件生成模拟方案，并在模拟器中逐步演示讲解</p>
+        <p>上传题目照片或 <kbd>Ctrl+V</kbd> 粘贴截图，AI 会整合条件生成模拟方案，并在模拟器中逐步演示讲解</p>
       </div>
     </div>
     <div class="ai-input">
       <div class="ai-upload-zone">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         <p>拖拽图片到此处，或点击选择文件</p>
       </div>
       <input type="file" id="ai-file" accept="image/*" style="display:none">
       <img id="ai-preview" alt="题目预览" hidden>
       <textarea id="ai-text" rows="3" placeholder="输入题目文字描述，或直接 Ctrl+V 粘贴截图…"></textarea>
       <div class="ai-actions">
-        <button id="ai-solve" class="btn btn-primary">AI 解题并生成演示</button>
+        <button id="ai-solve" class="btn btn-primary" type="button">AI 解题并生成演示</button>
         <span id="ai-status"></span>
       </div>
       <div id="ai-plan" hidden></div>

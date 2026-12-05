@@ -3,72 +3,80 @@
     {
       "name": "数轴动点解题器",
       "nav": "数轴动点",
-      "desc": "数轴动点题模板建模，进入模拟器验证",
+      "desc": "拍题或贴题，AI 搭出数轴动画，播放、单步、追问",
       "path": "/solver",
       "icon": "axis",
       "enabled": true,
-      "tier": "hero"
-    },
-    {
-      "name": "提示词优化器",
-      "nav": "提示词优化",
-      "desc": "AI 编程提示词两步润色：提取关键词→澄清→生成 .md",
-      "path": "/prompt-optimizer",
-      "icon": "prompt",
-      "enabled": true,
-      "tier": "mini"
-    },
-    {
-      "name": "文本处理",
-      "desc": "字数/行数统计、去空行、去重、大小写、查找替换、反转、下载",
-      "path": "/text-tools",
-      "icon": "text",
-      "enabled": true,
-      "tier": "mini"
-    },
-    {
-      "name": "文件处理器",
-      "nav": "文件处理",
-      "desc": "拖拽上传任意文件或文件夹：压缩包自动解压、多文件自动打包，历史保留 30 天",
-      "path": "/filebox",
-      "icon": "folder",
-      "enabled": true,
-      "tier": "mini"
-    },
-    {
-      "name": "动图制作器",
-      "nav": "动图制作",
-      "desc": "导入视频裁一段做 GIF：时长/清晰度/帧率随源视频设上限，浏览器本地编码导出",
-      "path": "/gif-maker",
-      "icon": "film",
-      "enabled": true,
-      "tier": "mini"
-    },
-    {
-      "name": "日期换算",
-      "desc": "两天相差多少天、年月日拆解、工作日统计、日期加减推算",
-      "path": "/date-tools",
-      "icon": "date",
-      "enabled": true,
-      "tier": "mini"
+      "tier": "hero",
+      "group": "学习"
     },
     {
       "name": "24点计算器",
       "nav": "24点计算",
-      "desc": "四个数穷举所有凑成 24 的算式，分数精确计算、等价写法自动合并",
+      "desc": "四个数穷举所有凑成 24 的算式，分数精确计算",
       "path": "/point24",
       "icon": "calc",
       "enabled": true,
-      "tier": "mini"
+      "tier": "mini",
+      "group": "学习"
+    },
+    {
+      "name": "提示词优化器",
+      "nav": "提示词优化",
+      "desc": "把模糊的想法问清楚，产出结构化的 AI 编程提示词",
+      "path": "/prompt-optimizer",
+      "icon": "prompt",
+      "enabled": true,
+      "tier": "mini",
+      "group": "AI"
+    },
+    {
+      "name": "文本处理",
+      "desc": "字数统计、去空行、去重、大小写、查找替换",
+      "path": "/text-tools",
+      "icon": "text",
+      "enabled": true,
+      "tier": "mini",
+      "group": "效率"
+    },
+    {
+      "name": "文件处理器",
+      "nav": "文件处理",
+      "desc": "压缩包自动解压，多文件自动打包，历史保留 30 天",
+      "path": "/filebox",
+      "icon": "folder",
+      "enabled": true,
+      "tier": "mini",
+      "group": "效率"
+    },
+    {
+      "name": "动图制作器",
+      "nav": "动图制作",
+      "desc": "导入视频裁一段做成 GIF，全程在浏览器本地完成",
+      "path": "/gif-maker",
+      "icon": "film",
+      "enabled": true,
+      "tier": "mini",
+      "group": "效率"
+    },
+    {
+      "name": "日期换算",
+      "desc": "相差天数、工作日统计、日期加减推算",
+      "path": "/date-tools",
+      "icon": "date",
+      "enabled": true,
+      "tier": "mini",
+      "group": "效率"
     },
     {
       "name": "作品交流区",
       "nav": "作品交流",
-      "desc": "上传自己的作品包（含压缩包）供站内下载，可发起 AI 联网侵权初诊",
+      "desc": "上传作品供站内下载，可发起 AI 联网侵权初诊",
       "path": "/works",
       "icon": "works",
       "enabled": true,
-      "tier": "mini"
+      "tier": "mini",
+      "group": "社区"
     },
     {
       "name": "AI膳食管家",
@@ -77,7 +85,8 @@
       "path": "http://47.116.140.253:8080/",
       "icon": "meal",
       "enabled": true,
-      "tier": "mini"
+      "tier": "mini",
+      "group": "外部"
     },
     {
       "name": "即将上线",

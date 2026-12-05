@@ -9,7 +9,7 @@
 {% endblock %}
 
 {% block content %}
-<main class="gm-main">
+<main class="shell-main is-wide gm-main">
   <header class="page-head">
     <h1>动图制作器</h1>
     <p>导入一段视频，裁出想要的那几秒，调好清晰度与帧率，导出 GIF——全程在你浏览器里完成，视频不上传</p>
@@ -17,13 +17,17 @@
 
   <div class="gm-grid">
     <div class="gm-left">
-      <section class="gm-card gm-import" id="gm-import">
+      <section class="card gm-card gm-import" id="gm-import">
         <div class="gm-drop" id="gm-drop" tabindex="0" role="button"
              aria-label="导入视频：拖入或点击选择" data-max-mb="{{ max_video_mb }}">
           <span class="gm-drop-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/><path d="M10.6 9.6l4.2 2.4-4.2 2.4z" fill="currentColor" stroke="none"/></svg>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="5" width="18" height="14" rx="2"/>
+              <path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/>
+              <path d="M10.6 9.6l4.2 2.4-4.2 2.4z" fill="currentColor" stroke="none"/>
+            </svg>
           </span>
-          <b>把视频拖到这里，或点击选择</b>
+          <p class="gm-drop-main">把视频拖到这里，或点击选择</p>
           <span class="gm-drop-sub">mp4 / webm / mov 等浏览器能播的格式 · 单个不超过 {{ max_video_mb }} MB</span>
           <span class="gm-drop-btns">
             <button type="button" class="btn btn-primary" id="gm-pick">选择视频</button>
@@ -33,10 +37,10 @@
         <p class="gm-error" id="gm-import-error" hidden role="alert"></p>
       </section>
 
-      <section class="gm-card gm-stage" id="gm-stage" hidden>
+      <section class="card gm-card gm-stage" id="gm-stage" hidden>
         <div class="gm-stage-head">
           <div class="gm-meta" id="gm-meta"></div>
-          <button type="button" class="btn" id="gm-replace">换一个视频</button>
+          <button type="button" class="btn btn-sm" id="gm-replace">换一个视频</button>
         </div>
         <div class="gm-video-wrap">
           <video id="gm-video" controls playsinline preload="auto"></video>
@@ -59,14 +63,14 @@
             <div class="gm-playhead" id="gm-playhead" aria-hidden="true"></div>
           </div>
           <div class="gm-ruler"><span id="gm-ruler-0">0:00</span><span id="gm-ruler-1">—</span></div>
-          <p class="gm-hint">拖动白色窗口整体平移；拖两端把手改起止点（时长会跟着变）；点轨道空白处把窗口移过去</p>
+          <p class="gm-hint">拖动选区窗口整体平移；拖两端把手改起止点（时长会跟着变）；点轨道空白处把窗口移过去</p>
         </div>
       </section>
 
-      <section class="gm-card gm-result" id="gm-result" hidden>
+      <section class="card gm-card gm-result" id="gm-result" hidden>
         <div class="gm-result-head">
           <h2>导出结果</h2>
-          <span class="gm-badge" id="gm-res-size">—</span>
+          <span class="badge badge-success gm-badge" id="gm-res-size">—</span>
         </div>
         <div class="gm-result-body">
           <img id="gm-res-img" alt="制作完成的 GIF 预览">
@@ -79,9 +83,11 @@
       </section>
     </div>
 
-    <aside class="gm-card gm-side" id="gm-side" aria-label="动图参数">
-      <h2 class="gm-side-title">动图参数</h2>
-      <p class="gm-side-note" id="gm-side-note">先导入视频，上限会按源视频自动给出</p>
+    <aside class="card gm-card gm-side" id="gm-side" aria-label="动图参数">
+      <div class="gm-side-head">
+        <h2 class="gm-side-title">动图参数</h2>
+        <p class="gm-side-note" id="gm-side-note">先导入视频，上限会按源视频自动给出</p>
+      </div>
 
       <div class="gm-field" id="gm-field-dur">
         <div class="gm-field-head"><label for="gm-dur">动图时长</label><output id="gm-dur-out">—</output></div>
@@ -119,7 +125,7 @@
         <div class="gm-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="gm-bar-wrap"><i id="gm-bar"></i></div>
         <div class="gm-progress-row">
           <span id="gm-progress-text">准备中…</span>
-          <button type="button" class="btn gm-cancel" id="gm-cancel">取消</button>
+          <button type="button" class="btn btn-sm btn-ghost gm-cancel" id="gm-cancel">取消</button>
         </div>
       </div>
       <p class="gm-error" id="gm-error" hidden role="alert"></p>
