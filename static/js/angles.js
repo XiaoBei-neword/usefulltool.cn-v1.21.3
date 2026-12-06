@@ -159,10 +159,10 @@
   var MODE_META = {
     rays: {
       name: '射线旋转',
-      hint: '拖动 OC / OD 射线手柄可交互 · 靠近特殊角或射线自动磁吸',
+      hint: '拖动任意射线/直线手柄可交互 · 支持随时增删射线与直线，靠近特殊角自动磁吸',
       theory: [
-        '位置函数：设射线从 θ₀ 出发，角速度 ω（逆时针为正，顺时针为负），t 秒后位置 θ(t) = θ₀ + ωt。',
-        '相遇与追及：两射线夹角 Δ(t) = (θC0 − θD0) + (ωC − ωD)t，令 Δ(t) ≡ 0°（重合）、±90°（垂直）、180°（成平角）(mod 360°) 即可一次求出全部解。',
+        '位置函数：设射线/直线从 θ₀ 出发，角速度 ω（逆时针为正，顺时针为负），t 秒后位置 θ(t) = θ₀ + ωt；ω = 0 表示静止参考线。',
+        '射线与直线区别：射线由顶点 O 单向延伸，两射线夹角范围 0°~180°；直线穿过顶点 O 双向延伸，涉及直线时夹角取 0°~90°。',
         '多解原因：射线过线前与过线后各会出现一次垂直，追及一圈后还会再次重合，点击上方临界时刻可逐帧观察。'
       ]
     },
@@ -207,13 +207,16 @@
       protractor: true
     },
     rays: {
-      showOB: true,
-      obAngle: 120,
-      oc0: 0,
-      ocW: 15,
-      od0: 120,
-      odW: 5,
-      T: 36
+      T: 36,
+      nextUid: 5,
+      pairA: 'r3',
+      pairB: 'r4',
+      items: [
+        { id: 'r1', label: 'A', kind: 'ray', angle0: 0, omega: 0, colorIdx: 0, dashed: false },
+        { id: 'r2', label: 'B', kind: 'ray', angle0: 120, omega: 0, colorIdx: 1, dashed: true },
+        { id: 'r3', label: 'C', kind: 'ray', angle0: 0, omega: 15, colorIdx: 2, dashed: false },
+        { id: 'r4', label: 'D', kind: 'ray', angle0: 120, omega: 5, colorIdx: 3, dashed: false }
+      ]
     },
     triangles: {
       baseAngle: 0,
@@ -262,6 +265,9 @@
   var stepBackBtn = document.getElementById('ang-step-back');
   var stepFwdBtn = document.getElementById('ang-step-fwd');
   var resetBtn = document.getElementById('ang-reset');
+  var addGroupEl = document.getElementById('ang-add-group');
+  var addRayBtn = document.getElementById('ang-add-ray');
+  var addLineBtn = document.getElementById('ang-add-line');
   var speedEl = document.getElementById('ang-speed');
   var sliderEl = document.getElementById('ang-slider');
   var tlCurEl = document.getElementById('ang-tl-cur');
@@ -321,6 +327,98 @@
   }
 
   /* ============================== 5. 模型纯函数计算 ============================== */
+  var LABEL_POOL = 'ABCDEFGHIJKLMNPQRSTUVWXYZ';
+
+  function itemColor(colorIdx, P) {
+    var dark = P.dark;
+    var palette = [
+      P.axis,
+      P.muted,
+      P.primary,
+      P.ai,
+      P.success,
+      P.meet,
+      dark ? '#fb7185' : '#e11d48',
+      dark ? '#22d3ee' : '#0891b2',
+      dark ? '#fb923c' : '#ea580c',
+      dark ? '#a78bfa' : '#7c3aed'
+    ];
+    return palette[((colorIdx % palette.length) + palette.length) % palette.length];
+  }
+
+  function itemTitle(it) {
+    return (it.kind === 'line' ? '直线 ' : '射线 ') + 'O' + it.label;
+  }
+
+  function nextUnusedLabel() {
+    var used = {};
+    var items = state.rays.items;
+    for (var i = 0; i < items.length; i++) used[items[i].label] = true;
+    for (var j = 0; j < LABEL_POOL.length; j++) {
+      if (!used[LABEL_POOL[j]]) return LABEL_POOL[j];
+    }
+    return 'R' + state.rays.nextUid;
+  }
+
+  function ensureValidPair() {
+    var sr = state.rays;
+    var items = sr.items;
+    if (items.length < 2) {
+      sr.pairA = items[0] ? items[0].id : '';
+      sr.pairB = '';
+      return;
+    }
+    var hasA = false, hasB = false;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].id === sr.pairA) hasA = true;
+      if (items[i].id === sr.pairB) hasB = true;
+    }
+    if (!hasA) sr.pairA = items[items.length - 2].id;
+    if (!hasB || sr.pairB === sr.pairA) {
+      for (var j = items.length - 1; j >= 0; j--) {
+        if (items[j].id !== sr.pairA) { sr.pairB = items[j].id; break; }
+      }
+    }
+  }
+
+  function addRayOrLine(kind) {
+    var sr = state.rays;
+    var label = nextUnusedLabel();
+    var id = 'r' + (sr.nextUid++);
+    var defaultDeg = norm360(45 + sr.items.length * 35);
+    var colorIdx = (sr.items.length + 2) % 10;
+    if (colorIdx < 2) colorIdx += 2;
+    sr.items.push({
+      id: id,
+      label: label,
+      kind: kind === 'line' ? 'line' : 'ray',
+      angle0: defaultDeg,
+      omega: kind === 'line' ? 0 : 10,
+      colorIdx: colorIdx,
+      dashed: false
+    });
+    if (sr.items.length === 2) {
+      sr.pairA = sr.items[0].id;
+      sr.pairB = sr.items[1].id;
+    }
+    ensureValidPair();
+    renderParamsUI();
+    recomputeCriticals();
+    updateMonitor();
+    draw();
+  }
+
+  function removeRayItem(id) {
+    var sr = state.rays;
+    if (sr.items.length <= 1) return;
+    sr.items = sr.items.filter(function (it) { return it.id !== id; });
+    ensureValidPair();
+    renderParamsUI();
+    recomputeCriticals();
+    updateMonitor();
+    draw();
+  }
+
   function currentTMax() {
     if (state.mode === 'rays') return state.rays.T;
     if (state.mode === 'triangles') return state.triangles.T;
@@ -329,24 +427,67 @@
   }
 
   function computeRays(t) {
-    var s = state.rays;
-    var oa = 0;
-    var ob = norm360(s.obAngle);
-    var ocRaw = s.oc0 + s.ocW * t;
-    var odRaw = s.od0 + s.odW * t;
-    var oc = norm360(ocRaw);
-    var od = norm360(odRaw);
+    ensureValidPair();
+    var sr = state.rays;
+    var list = [];
+    var byId = {};
+    for (var i = 0; i < sr.items.length; i++) {
+      var it = sr.items[i];
+      var raw = it.angle0 + it.omega * t;
+      var ang = norm360(raw);
+      var rec = {
+        id: it.id,
+        label: it.label,
+        kind: it.kind,
+        angle0: it.angle0,
+        omega: it.omega,
+        colorIdx: it.colorIdx,
+        dashed: !!it.dashed,
+        raw: raw,
+        angle: ang
+      };
+      list.push(rec);
+      byId[it.id] = rec;
+    }
+    var a = byId[sr.pairA] || list[0] || null;
+    var b = byId[sr.pairB] || list[1] || null;
+    var pairAngle = 0;
+    var pairIsLine = false;
+    var arcDegA = a ? a.angle : 0;
+    var arcDegB = b ? b.angle : 0;
+    var relW = 0;
+    if (a && b) {
+      relW = Math.abs(a.omega - b.omega);
+      pairIsLine = (a.kind === 'line' || b.kind === 'line');
+      var dDirect = minorAngle(a.angle, b.angle);
+      if (!pairIsLine) {
+        pairAngle = dDirect;
+        arcDegA = a.angle;
+        arcDegB = b.angle;
+      } else {
+        var bOpp = norm360(b.angle + 180);
+        var dOpp = minorAngle(a.angle, bOpp);
+        if (dDirect <= dOpp) {
+          pairAngle = dDirect;
+          arcDegA = a.angle;
+          arcDegB = b.angle;
+        } else {
+          pairAngle = dOpp;
+          arcDegA = a.angle;
+          arcDegB = bOpp;
+        }
+      }
+    }
     return {
-      oa: oa,
-      ob: ob,
-      oc: oc,
-      od: od,
-      ocRaw: ocRaw,
-      odRaw: odRaw,
-      angAOC: minorAngle(oa, oc),
-      angAOD: minorAngle(oa, od),
-      angCOD: minorAngle(oc, od),
-      relW: Math.abs(s.ocW - s.odW)
+      items: list,
+      byId: byId,
+      pairA: a,
+      pairB: b,
+      pairAngle: pairAngle,
+      pairIsLine: pairIsLine,
+      arcDegA: arcDegA,
+      arcDegB: arcDegB,
+      relW: relW
     };
   }
 
@@ -449,18 +590,28 @@
   function recomputeCriticals() {
     var T = currentTMax();
     if (state.mode === 'rays') {
-      var s = state.rays;
-      var d0 = s.oc0 - s.od0;
-      var dw = s.ocW - s.odW;
-      var raw = solveLinearMod360(d0, dw, [
-        { deg: 0, kind: 'meet', label: '重合 0°' },
-        { deg: 90, kind: 'perp', label: '垂直 90°' },
-        { deg: 180, kind: 'flat', label: '平角 180°' },
-        { deg: 270, kind: 'perp', label: '垂直 90°' }
-      ], T);
-      critList = raw.map(function (c) {
-        return { t: c.t, kind: c.kind, label: c.label, sub: fmtTime(c.t, false) };
-      });
+      var mr = computeRays(0);
+      if (mr.pairA && mr.pairB) {
+        var d0 = mr.pairA.angle0 - mr.pairB.angle0;
+        var dw = mr.pairA.omega - mr.pairB.omega;
+        var targetsR = mr.pairIsLine ? [
+          { deg: 0, kind: 'meet', label: '重合 0°' },
+          { deg: 90, kind: 'perp', label: '垂直 90°' },
+          { deg: 180, kind: 'meet', label: '重合 0°' },
+          { deg: 270, kind: 'perp', label: '垂直 90°' }
+        ] : [
+          { deg: 0, kind: 'meet', label: '重合 0°' },
+          { deg: 90, kind: 'perp', label: '垂直 90°' },
+          { deg: 180, kind: 'flat', label: '平角 180°' },
+          { deg: 270, kind: 'perp', label: '垂直 90°' }
+        ];
+        var raw = solveLinearMod360(d0, dw, targetsR, T);
+        critList = raw.map(function (c) {
+          return { t: c.t, kind: c.kind, label: c.label, sub: fmtTime(c.t, false) };
+        });
+      } else {
+        critList = [];
+      }
     } else if (state.mode === 'triangles') {
       var st = state.triangles;
       var targets = [0, 30, 45, 60, 90, 120, 135, 150, 180].map(function (deg) {
@@ -609,7 +760,7 @@
       ctx.stroke();
 
       if (a % 30 === 0) {
-        var pl = mathPt(cx, cy, R + 14, a);
+        var pl = mathPt(cx, cy, R + 18, a);
         ctx.fillStyle = P.faint;
         ctx.font = '10.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
         ctx.textAlign = 'center';
@@ -620,56 +771,92 @@
     ctx.restore();
   }
 
+  function drawRayLabel(x, y, text, color, bgColor) {
+    ctx.save();
+    ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (bgColor) {
+      ctx.lineWidth = 4;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = bgColor;
+      ctx.strokeText(text, x, y);
+    }
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+    ctx.restore();
+  }
+
+  function drawArrowHead(tipX, tipY, deg, headLen, color) {
+    var angRad = -deg * DEG;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(tipX - headLen * Math.cos(angRad - 0.36), tipY - headLen * Math.sin(angRad - 0.36));
+    ctx.lineTo(tipX - headLen * Math.cos(angRad + 0.36), tipY - headLen * Math.sin(angRad + 0.36));
+    ctx.closePath();
+    ctx.fill();
+  }
+
   function drawRay(cx, cy, R, deg, opts) {
+    var isLine = opts.kind === 'line';
     var p = mathPt(cx, cy, R, deg);
+    var pOpp = isLine ? mathPt(cx, cy, R, deg + 180) : null;
     ctx.save();
     ctx.strokeStyle = opts.color;
     ctx.lineWidth = opts.width || 2.2;
     ctx.lineCap = 'round';
     if (opts.dashed) ctx.setLineDash([6, 4]);
     ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(p.x, p.y);
+    if (isLine) {
+      ctx.moveTo(pOpp.x, pOpp.y);
+      ctx.lineTo(p.x, p.y);
+    } else {
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(p.x, p.y);
+    }
     ctx.stroke();
     ctx.setLineDash([]);
 
-    /* 射线箭头 */
-    var tip = mathPt(cx, cy, R, deg);
+    /* 箭头（直线两端各一个，射线仅正向一个） */
     var headLen = opts.arrowLen || 9;
-    var angRad = -deg * DEG;
-    ctx.fillStyle = opts.color;
-    ctx.beginPath();
-    ctx.moveTo(tip.x, tip.y);
-    ctx.lineTo(tip.x - headLen * Math.cos(angRad - 0.36), tip.y - headLen * Math.sin(angRad - 0.36));
-    ctx.lineTo(tip.x - headLen * Math.cos(angRad + 0.36), tip.y - headLen * Math.sin(angRad + 0.36));
-    ctx.closePath();
-    ctx.fill();
-
-    /* 标签 */
-    if (opts.label) {
-      var lp = mathPt(cx, cy, R + (opts.labelOffset || 18), deg);
-      ctx.fillStyle = opts.labelColor || opts.color;
-      ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(opts.label, lp.x, lp.y);
+    drawArrowHead(p.x, p.y, deg, headLen, opts.color);
+    if (isLine) {
+      drawArrowHead(pOpp.x, pOpp.y, deg + 180, headLen, opts.color);
     }
 
-    /* 拖拽手柄 */
-    if (opts.handleId) {
-      var hp = mathPt(cx, cy, R * (opts.handleFrac || 0.78), deg);
-      var isActive = (drag.active && drag.active.id === opts.handleId) ||
-                     (drag.hover && drag.hover.id === opts.handleId);
-      var hr = isActive ? 8.5 : 6.5;
-      ctx.beginPath();
-      ctx.arc(hp.x, hp.y, hr, 0, Math.PI * 2);
-      ctx.fillStyle = opts.ringColor || '#ffffff';
-      ctx.fill();
-      ctx.lineWidth = 2.4;
-      ctx.strokeStyle = opts.color;
-      ctx.stroke();
+    /* 标签（带描边底晕，避免与外圈角度数字重叠） */
+    if (opts.label) {
+      var lp = mathPt(cx, cy, R + (opts.labelOffset || 13), deg);
+      drawRayLabel(lp.x, lp.y, opts.label, opts.labelColor || opts.color, opts.bgColor);
+      if (isLine) {
+        var lpOpp = mathPt(cx, cy, R + (opts.labelOffset || 13), deg + 180);
+        drawRayLabel(lpOpp.x, lpOpp.y, opts.label + "'", opts.labelColor || opts.color, opts.bgColor);
+      }
+    }
 
-      handles.push({ id: opts.handleId, x: hp.x, y: hp.y, r: 16 });
+    /* 拖拽手柄（直线两端均可拖） */
+    if (opts.handleId) {
+      var frac = opts.handleFrac || 0.74;
+      var hList = [{ id: opts.handleId, pt: mathPt(cx, cy, R * frac, deg) }];
+      if (isLine) {
+        hList.push({ id: opts.handleId + ':opp', pt: mathPt(cx, cy, R * frac, deg + 180) });
+      }
+      for (var i = 0; i < hList.length; i++) {
+        var h = hList[i];
+        var isActive = (drag.active && drag.active.id === h.id) ||
+                       (drag.hover && drag.hover.id === h.id);
+        var hr = isActive ? 8.5 : 6.5;
+        ctx.beginPath();
+        ctx.arc(h.pt.x, h.pt.y, hr, 0, Math.PI * 2);
+        ctx.fillStyle = opts.ringColor || '#ffffff';
+        ctx.fill();
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = opts.color;
+        ctx.stroke();
+
+        handles.push({ id: h.id, x: h.pt.x, y: h.pt.y, r: 16 });
+      }
     }
     ctx.restore();
   }
@@ -797,56 +984,47 @@
 
     drawProtractor(cx, cy, R, P);
 
-    /* 角度弧线 */
-    drawMinorArc(cx, cy, R * 0.34, m.oc, m.od, {
-      fill: P.arcPrimaryFill,
-      stroke: P.primary,
-      label: fmtDegShort(m.angCOD),
-      labelColor: P.primaryInk
-    });
-    if (state.opts.aux) {
-      drawMinorArc(cx, cy, R * 0.21, m.oa, m.oc, {
-        stroke: P.ai,
-        width: 1.4
+    /* 选中测角对的角度弧线与直角符号 */
+    if (m.pairA && m.pairB) {
+      drawMinorArc(cx, cy, R * 0.34, m.arcDegA, m.arcDegB, {
+        fill: P.arcPrimaryFill,
+        stroke: P.primary,
+        label: fmtDegShort(m.pairAngle),
+        labelColor: P.primaryInk
       });
+      if (state.opts.aux && m.items.length > 0 && m.pairA.id !== m.items[0].id) {
+        drawMinorArc(cx, cy, R * 0.20, m.items[0].angle, m.pairA.angle, {
+          stroke: P.ai,
+          width: 1.3
+        });
+      }
+      if (Math.abs(m.pairAngle - 90) < 0.6) {
+        drawRightAngleMark(cx, cy, m.arcDegA, m.arcDegB, 16, P.success);
+      }
     }
 
-    /* 垂直符号 */
-    if (Math.abs(m.angCOD - 90) < 0.6) {
-      drawRightAngleMark(cx, cy, m.oc, m.od, 16, P.success);
-    }
-
-    /* 固定射线 OA, OB */
-    drawRay(cx, cy, R * 0.94, m.oa, { color: P.axis, width: 2, label: 'A' });
-    if (state.rays.showOB) {
-      drawRay(cx, cy, R * 0.92, m.ob, {
-        color: P.muted,
-        width: 1.8,
-        dashed: true,
-        label: 'B',
-        handleId: 'ob',
-        handleFrac: 0.72,
+    /* 绘制所有自定义射线 / 直线（静止参考线先画，动线后画；手柄半径错开避免重叠难拖） */
+    var ordered = m.items.slice().sort(function (x, y) {
+      return (Math.abs(x.omega) > 0 ? 1 : 0) - (Math.abs(y.omega) > 0 ? 1 : 0);
+    });
+    var fracs = [0.76, 0.64, 0.82, 0.56, 0.70, 0.86];
+    for (var i = 0; i < ordered.length; i++) {
+      var it = ordered[i];
+      var isMoving = Math.abs(it.omega) > 1e-6;
+      var isPair = (m.pairA && it.id === m.pairA.id) || (m.pairB && it.id === m.pairB.id);
+      drawRay(cx, cy, R * 0.86, it.angle, {
+        kind: it.kind,
+        color: itemColor(it.colorIdx, P),
+        width: isPair ? 2.6 : (isMoving ? 2.2 : 1.8),
+        dashed: it.dashed,
+        label: it.label,
+        labelOffset: 12,
+        bgColor: P.bg,
+        handleId: 'item:' + it.id,
+        handleFrac: fracs[i % fracs.length],
         ringColor: P.nodeRing
       });
     }
-
-    /* 动射线 OC, OD */
-    drawRay(cx, cy, R * 0.94, m.oc, {
-      color: P.primary,
-      width: 2.6,
-      label: 'C',
-      handleId: 'oc',
-      handleFrac: 0.78,
-      ringColor: P.nodeRing
-    });
-    drawRay(cx, cy, R * 0.90, m.od, {
-      color: P.ai,
-      width: 2.6,
-      label: 'D',
-      handleId: 'od',
-      handleFrac: 0.64,
-      ringColor: P.nodeRing
-    });
 
     drawOrigin(cx, cy, P);
   }
@@ -1212,19 +1390,23 @@
     if (state.mode === 'rays') {
       var m = computeRays(state.t);
       timePillEl.textContent = 't = ' + state.t.toFixed(1) + ' s';
-      if (m.angCOD < 0.6) {
-        statusRowEl.appendChild(el('span', 'badge badge-primary', '此刻 OC 与 OD 重合（0°）'));
-      } else if (Math.abs(m.angCOD - 90) < 0.6) {
-        statusRowEl.appendChild(el('span', 'badge badge-success', '此刻 OC ⊥ OD（垂直 90°）'));
-      } else if (Math.abs(m.angCOD - 180) < 0.6) {
-        statusRowEl.appendChild(el('span', 'badge badge-ai', '此刻 OC 与 OD 成平角（180°）'));
+      if (m.pairA && m.pairB) {
+        var pairLabel = '∠' + m.pairA.label + 'O' + m.pairB.label;
+        if (m.pairAngle < 0.6) {
+          statusRowEl.appendChild(el('span', 'badge badge-primary', '此刻 O' + m.pairA.label + ' 与 O' + m.pairB.label + ' 重合（0°）'));
+        } else if (Math.abs(m.pairAngle - 90) < 0.6) {
+          statusRowEl.appendChild(el('span', 'badge badge-success', '此刻 O' + m.pairA.label + ' ⊥ O' + m.pairB.label + '（垂直 90°）'));
+        } else if (!m.pairIsLine && Math.abs(m.pairAngle - 180) < 0.6) {
+          statusRowEl.appendChild(el('span', 'badge badge-ai', '此刻 O' + m.pairA.label + ' 与 O' + m.pairB.label + ' 成平角（180°）'));
+        }
+        addStat((m.pairIsLine ? '直线夹角 ' : '夹角 ') + pairLabel, fmtDeg(m.pairAngle), 'primary');
+        addStat('相对角速度', m.relW.toFixed(1) + '°/s');
       }
-      addStat('夹角 ∠COD', fmtDeg(m.angCOD), 'primary');
-      addStat('相对角速度', m.relW.toFixed(1) + '°/s');
-      addStat('∠AOC', fmtDeg(m.angAOC));
-      addStat('∠AOD', fmtDeg(m.angAOD));
-      addStat('OC 位置', fmtDeg(m.oc));
-      addStat('OD 位置', fmtDeg(m.od));
+      for (var ri = 0; ri < m.items.length; ri++) {
+        var it = m.items[ri];
+        var tag = (it.kind === 'line' ? '直线 O' : '射线 O') + it.label;
+        addStat(tag, fmtDeg(it.angle));
+      }
     } else if (state.mode === 'triangles') {
       var mt = computeTriangles(state.t);
       timePillEl.textContent = 'α = ' + fmtDeg(mt.alpha);
@@ -1346,46 +1528,139 @@
 
     if (state.mode === 'rays') {
       var sr = state.rays;
+      ensureValidPair();
+
       addPresetBtn('同向追及', function () {
-        sr.oc0 = 0; sr.ocW = 15; sr.od0 = 120; sr.odW = 5; sr.T = 36; sr.showOB = true; sr.obAngle = 120;
+        sr.T = 36; sr.nextUid = 5; sr.pairA = 'r3'; sr.pairB = 'r4';
+        sr.items = [
+          { id: 'r1', label: 'A', kind: 'ray', angle0: 0, omega: 0, colorIdx: 0, dashed: false },
+          { id: 'r2', label: 'B', kind: 'ray', angle0: 120, omega: 0, colorIdx: 1, dashed: true },
+          { id: 'r3', label: 'C', kind: 'ray', angle0: 0, omega: 15, colorIdx: 2, dashed: false },
+          { id: 'r4', label: 'D', kind: 'ray', angle0: 120, omega: 5, colorIdx: 3, dashed: false }
+        ];
         state.t = 0; setPlaying(false); renderParamsUI(); recomputeCriticals(); syncTimeline(); updateMonitor(); draw();
       });
       addPresetBtn('相向相遇', function () {
-        sr.oc0 = 0; sr.ocW = 12; sr.od0 = 180; sr.odW = -8; sr.T = 18; sr.showOB = true; sr.obAngle = 180;
+        sr.T = 18; sr.nextUid = 5; sr.pairA = 'r3'; sr.pairB = 'r4';
+        sr.items = [
+          { id: 'r1', label: 'A', kind: 'ray', angle0: 0, omega: 0, colorIdx: 0, dashed: false },
+          { id: 'r2', label: 'B', kind: 'ray', angle0: 180, omega: 0, colorIdx: 1, dashed: true },
+          { id: 'r3', label: 'C', kind: 'ray', angle0: 0, omega: 12, colorIdx: 2, dashed: false },
+          { id: 'r4', label: 'D', kind: 'ray', angle0: 180, omega: -8, colorIdx: 3, dashed: false }
+        ];
         state.t = 0; setPlaying(false); renderParamsUI(); recomputeCriticals(); syncTimeline(); updateMonitor(); draw();
       });
-      addPresetBtn('单射线扫过', function () {
-        sr.oc0 = 0; sr.ocW = 15; sr.od0 = 90; sr.odW = 0; sr.T = 24; sr.showOB = false;
+      addPresetBtn('直线 + 双动射线', function () {
+        sr.T = 24; sr.nextUid = 4; sr.pairA = 'r2'; sr.pairB = 'r3';
+        sr.items = [
+          { id: 'r1', label: 'A', kind: 'line', angle0: 0, omega: 0, colorIdx: 0, dashed: false },
+          { id: 'r2', label: 'B', kind: 'ray', angle0: 30, omega: 15, colorIdx: 2, dashed: false },
+          { id: 'r3', label: 'C', kind: 'ray', angle0: 150, omega: -5, colorIdx: 3, dashed: false }
+        ];
+        state.t = 0; setPlaying(false); renderParamsUI(); recomputeCriticals(); syncTimeline(); updateMonitor(); draw();
+      });
+      addPresetBtn('双旋转直线', function () {
+        sr.T = 24; sr.nextUid = 3; sr.pairA = 'r1'; sr.pairB = 'r2';
+        sr.items = [
+          { id: 'r1', label: 'A', kind: 'line', angle0: 0, omega: 10, colorIdx: 2, dashed: false },
+          { id: 'r2', label: 'B', kind: 'line', angle0: 60, omega: -5, colorIdx: 3, dashed: false }
+        ];
         state.t = 0; setPlaying(false); renderParamsUI(); recomputeCriticals(); syncTimeline(); updateMonitor(); draw();
       });
 
-      paramsBodyEl.appendChild(makeRangeParam('OC 初始角 θC₀', Math.round(sr.oc0), 0, 360, 5, '°', function (v) {
-        sr.oc0 = v; recomputeCriticals(); updateMonitor(); draw();
-      }));
-      paramsBodyEl.appendChild(makeRangeParam('OC 角速度 ωC', sr.ocW, -45, 45, 1, '°/s', function (v) {
-        sr.ocW = v; recomputeCriticals(); updateMonitor(); draw();
-      }));
-      paramsBodyEl.appendChild(makeRangeParam('OD 初始角 θD₀', Math.round(sr.od0), 0, 360, 5, '°', function (v) {
-        sr.od0 = v; recomputeCriticals(); updateMonitor(); draw();
-      }));
-      paramsBodyEl.appendChild(makeRangeParam('OD 角速度 ωD', sr.odW, -45, 45, 1, '°/s', function (v) {
-        sr.odW = v; recomputeCriticals(); updateMonitor(); draw();
-      }));
+      /* 添加射线 / 添加直线按钮 */
+      var actRow = el('div', 'ang-item-actions');
+      var btnAddR = el('button', 'btn btn-sm', '+ 添加射线');
+      btnAddR.type = 'button';
+      btnAddR.addEventListener('click', function () { addRayOrLine('ray'); });
+      var btnAddL = el('button', 'btn btn-sm', '+ 添加直线');
+      btnAddL.type = 'button';
+      btnAddL.addEventListener('click', function () { addRayOrLine('line'); });
+      actRow.appendChild(btnAddR);
+      actRow.appendChild(btnAddL);
+      paramsBodyEl.appendChild(actRow);
+
+      /* 测角与临界时刻对象选择 */
+      if (sr.items.length >= 2) {
+        var pairBar = el('div', 'ang-pair-bar');
+        pairBar.appendChild(el('span', '', '测角'));
+        var selA = document.createElement('select');
+        var selB = document.createElement('select');
+        for (var pi = 0; pi < sr.items.length; pi++) {
+          var pit = sr.items[pi];
+          var oA = document.createElement('option');
+          oA.value = pit.id;
+          oA.textContent = itemTitle(pit);
+          if (pit.id === sr.pairA) oA.selected = true;
+          selA.appendChild(oA);
+
+          var oB = document.createElement('option');
+          oB.value = pit.id;
+          oB.textContent = itemTitle(pit);
+          if (pit.id === sr.pairB) oB.selected = true;
+          selB.appendChild(oB);
+        }
+        selA.addEventListener('change', function () {
+          if (selA.value === sr.pairB) sr.pairB = sr.pairA;
+          sr.pairA = selA.value;
+          renderParamsUI(); recomputeCriticals(); updateMonitor(); draw();
+        });
+        selB.addEventListener('change', function () {
+          if (selB.value === sr.pairA) sr.pairA = sr.pairB;
+          sr.pairB = selB.value;
+          renderParamsUI(); recomputeCriticals(); updateMonitor(); draw();
+        });
+        pairBar.appendChild(selA);
+        pairBar.appendChild(el('span', '', '与'));
+        pairBar.appendChild(selB);
+        paramsBodyEl.appendChild(pairBar);
+      }
+
       paramsBodyEl.appendChild(makeRangeParam('总时长 T', sr.T, 6, 60, 2, 's', function (v) {
         sr.T = v; state.t = clamp(state.t, 0, v); recomputeCriticals(); syncTimeline(); updateMonitor(); draw();
       }));
 
-      var obWrap = el('label', 'ang-param-check');
-      var obChk = document.createElement('input');
-      obChk.type = 'checkbox';
-      obChk.checked = sr.showOB;
-      obChk.addEventListener('change', function () {
-        sr.showOB = obChk.checked;
-        draw();
-      });
-      obWrap.appendChild(obChk);
-      obWrap.appendChild(document.createTextNode('显示固定参考射线 OB（可拖动）'));
-      paramsBodyEl.appendChild(obWrap);
+      /* 逐条射线 / 直线卡片 */
+      var P = readPalette();
+      var listWrap = el('div', 'ang-item-list');
+      for (var ii = 0; ii < sr.items.length; ii++) {
+        (function (it) {
+          var card = el('div', 'ang-item-card');
+          var head = el('div', 'ang-item-head');
+          var dot = el('span', 'ang-item-dot');
+          dot.style.background = itemColor(it.colorIdx, P);
+          head.appendChild(dot);
+          head.appendChild(el('span', 'ang-item-name', itemTitle(it)));
+
+          var kindBtn = el('button', 'ang-item-kind', it.kind === 'line' ? '直线 ⇄' : '射线 ⇄');
+          kindBtn.type = 'button';
+          kindBtn.title = '切换为' + (it.kind === 'line' ? '射线' : '直线');
+          kindBtn.addEventListener('click', function () {
+            it.kind = it.kind === 'line' ? 'ray' : 'line';
+            renderParamsUI(); recomputeCriticals(); updateMonitor(); draw();
+          });
+          head.appendChild(kindBtn);
+
+          var delBtn = el('button', 'ang-item-del', '×');
+          delBtn.type = 'button';
+          delBtn.title = '删除 ' + itemTitle(it);
+          delBtn.disabled = sr.items.length <= 1;
+          delBtn.addEventListener('click', function () { removeRayItem(it.id); });
+          head.appendChild(delBtn);
+          card.appendChild(head);
+
+          var ctrl = el('div', 'ang-item-controls');
+          ctrl.appendChild(makeRangeParam('初角 θ₀', Math.round(it.angle0), 0, 360, 5, '°', function (v) {
+            it.angle0 = v; recomputeCriticals(); updateMonitor(); draw();
+          }));
+          ctrl.appendChild(makeRangeParam('角速度 ω', it.omega, -45, 45, 1, '°/s', function (v) {
+            it.omega = v; recomputeCriticals(); updateMonitor(); draw();
+          }));
+          card.appendChild(ctrl);
+          listWrap.appendChild(card);
+        })(sr.items[ii]);
+      }
+      paramsBodyEl.appendChild(listWrap);
 
     } else if (state.mode === 'triangles') {
       var st = state.triangles;
@@ -1572,6 +1847,7 @@
     var meta = MODE_META[mode];
     modeBadgeEl.textContent = meta.name;
     hintEl.textContent = meta.hint;
+    if (addGroupEl) addGroupEl.classList.toggle('hidden', mode !== 'rays');
 
     renderTheory();
     renderParamsUI();
@@ -1620,26 +1896,31 @@
     drag.snapY = pt.y;
     drag.snapText = '';
 
-    if (state.mode === 'rays') {
+    if (state.mode === 'rays' && id.indexOf('item:') === 0) {
+      var parts = id.split(':');
+      var itemId = parts[1];
+      var isOpp = parts[2] === 'opp';
       var sr = state.rays;
       var m = computeRays(state.t);
+      var target = null;
+      for (var k = 0; k < sr.items.length; k++) {
+        if (sr.items[k].id === itemId) { target = sr.items[k]; break; }
+      }
+      if (!target) return;
+
       var raw = pointerMathDeg(pt);
-      var extras = [0];
-      if (sr.showOB && id !== 'ob') extras.push(sr.obAngle);
-      if (id === 'oc') extras.push(m.od);
-      if (id === 'od') extras.push(m.oc);
+      if (isOpp) raw = norm360(raw + 180);
+      var extras = [];
+      for (var j = 0; j < m.items.length; j++) {
+        if (m.items[j].id === itemId) continue;
+        extras.push(m.items[j].angle);
+        if (m.items[j].kind === 'line') extras.push(norm360(m.items[j].angle + 180));
+      }
       var sn = snapAngle(raw, extras, 4.5);
       if (sn.snapped) drag.snapText = sn.label;
 
-      if (id === 'ob') {
-        sr.obAngle = sn.angle;
-      } else if (id === 'oc') {
-        sr.oc0 = norm360(sn.angle - sr.ocW * state.t);
-        recomputeCriticals();
-      } else if (id === 'od') {
-        sr.od0 = norm360(sn.angle - sr.odW * state.t);
-        recomputeCriticals();
-      }
+      target.angle0 = norm360(sn.angle - target.omega * state.t);
+      recomputeCriticals();
       renderParamsUI();
       updateMonitor();
       draw();
@@ -1790,6 +2071,17 @@
   resetBtn.addEventListener('click', function () {
     jumpToTime(0);
   });
+
+  if (addRayBtn) {
+    addRayBtn.addEventListener('click', function () {
+      if (state.mode === 'rays') addRayOrLine('ray');
+    });
+  }
+  if (addLineBtn) {
+    addLineBtn.addEventListener('click', function () {
+      if (state.mode === 'rays') addRayOrLine('line');
+    });
+  }
 
   speedEl.addEventListener('click', function (e) {
     var btn = e.target.closest('button[data-speed]');
