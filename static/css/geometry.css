@@ -1,0 +1,383 @@
+/* static/css/geometry.css — 几何模型模拟器 (/geometry)
+ * 严格遵循 main.css 设计系统：仅用 CSS 变量，无 color-mix()，1px 边框 + 低阴影。
+ */
+
+/* ---- 顶部模型切换栏 ---- */
+.geo-tabs {
+  margin-bottom: var(--sp-3);
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.geo-tabs::-webkit-scrollbar { display: none; }
+
+.geo-seg {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  min-width: max-content;
+}
+.geo-seg > button {
+  white-space: nowrap;
+  padding: 0 14px;
+  height: 30px;
+  transition: background .12s, color .12s, box-shadow .12s;
+}
+.geo-seg > button:hover:not(.is-active) {
+  color: var(--text);
+}
+
+/* ---- 主工作台：左画板 65% + 右侧栏 35% ---- */
+.geo-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
+  gap: var(--sp-3);
+  align-items: start;
+}
+
+/* ---- 画板卡片 ---- */
+.geo-stage-card {
+  padding: 0;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.geo-canvas-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  min-height: 440px;
+  max-height: 620px;
+  background: var(--canvas-bg);
+  touch-action: none;
+  user-select: none;
+  overflow: hidden;
+}
+
+#geo-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.geo-hint {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  box-shadow: var(--shadow-soft);
+  pointer-events: none;
+  max-width: calc(100% - 24px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.geo-status-pill {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--success-wash);
+  border: 1px solid var(--border);
+  color: var(--success-ink);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  box-shadow: var(--shadow-soft);
+  pointer-events: none;
+}
+.geo-status-pill.is-snap {
+  background: var(--primary-wash);
+  border-color: var(--primary-line);
+  color: var(--primary-ink);
+}
+
+/* ---- 底部控制条 ---- */
+.geo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.geo-ctrl-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.geo-demo-group {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  min-width: 240px;
+}
+
+.geo-demo-slider-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 132px;
+  flex: 0 1 180px;
+}
+
+.geo-demo-slider-wrap input[type="range"] {
+  width: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+
+.geo-demo-pct {
+  min-width: 36px;
+  text-align: right;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+/* ---- 右侧信息与控制栏 ---- */
+.geo-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.geo-card {
+  padding: 14px 16px;
+}
+
+.geo-card-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.geo-card-hd h2 {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* ---- 不变量列表 ---- */
+.geo-invariants {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.geo-inv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-md);
+  background: var(--inset-bg);
+  border: 1px solid var(--inset-border);
+}
+
+.geo-inv-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.geo-inv-label {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.geo-inv-val {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- 模型参数 ---- */
+.geo-params {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.geo-param-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.geo-param-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fs-sm);
+}
+
+.geo-param-name {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.geo-param-val {
+  color: var(--primary-ink);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.geo-param-row input[type="range"] {
+  width: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+
+.geo-param-seg {
+  display: flex;
+  width: 100%;
+}
+.geo-param-seg > button {
+  flex: 1 1 0;
+  justify-content: center;
+}
+
+/* ---- 显示开关 ---- */
+.geo-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.geo-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.geo-toggle-row input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: pointer;
+}
+
+/* ---- 核心证明思路折叠卡 ---- */
+.geo-proof-details {
+  padding: 0;
+}
+
+.geo-proof-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 16px;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+.geo-proof-summary::-webkit-details-marker { display: none; }
+
+.geo-chev {
+  color: var(--faint);
+  font-size: 13px;
+  transition: transform .15s var(--ease);
+}
+
+.geo-proof-details[open] .geo-chev {
+  transform: rotate(90deg);
+}
+
+.geo-proof-body {
+  padding: 0 16px 14px;
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.geo-proof-steps {
+  margin: 10px 0 8px;
+  padding-left: 18px;
+}
+
+.geo-proof-steps li {
+  margin-bottom: 5px;
+}
+
+.geo-proof-tip {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--primary-wash);
+  border: 1px solid var(--primary-line);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+
+/* ---- 响应式 ---- */
+@media (max-width: 960px) {
+  .geo-board {
+    grid-template-columns: 1fr;
+  }
+  .geo-canvas-wrap {
+    min-height: 360px;
+  }
+}
+
+@media (max-width: 560px) {
+  .geo-canvas-wrap {
+    min-height: 310px;
+    aspect-ratio: 6 / 5;
+  }
+  .geo-controls {
+    padding: 10px 12px;
+  }
+  .geo-demo-group {
+    width: 100%;
+    min-width: 0;
+    justify-content: space-between;
+  }
+  .geo-demo-slider-wrap {
+    flex: 1 1 120px;
+  }
+  .geo-hint {
+    top: 8px;
+    left: 8px;
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+  .geo-status-pill {
+    top: 8px;
+    right: 8px;
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+}

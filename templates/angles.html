@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% block title %}动角模拟器 — 那些实用工具们{% endblock %}
+{% block body_id %}page-angles{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/angles.css', v=build_tag) }}">
+{% endblock %}
+
+{% block content %}
+<main class="shell-main is-wide">
+  <header class="page-head">
+    <div class="page-head-row">
+      <div>
+        <h1>动角模拟器</h1>
+        <p>四大初中几何动角经典模型 · 支持直接拖拽射线、特殊角自动磁吸与临界时刻一键定格</p>
+      </div>
+      <div class="seg ang-tabs" id="ang-tabs" role="tablist" aria-label="动角模型切换">
+        <button type="button" role="tab" data-mode="rays" aria-selected="true" class="is-active">射线旋转</button>
+        <button type="button" role="tab" data-mode="triangles" aria-selected="false">双三角板</button>
+        <button type="button" role="tab" data-mode="bisector" aria-selected="false">双角平分线</button>
+        <button type="button" role="tab" data-mode="clock" aria-selected="false">钟面角</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="ang-grid">
+    <!-- 左侧：画布与时间轴工作台 -->
+    <section class="ang-stage-col" aria-label="交互画布与播放控制">
+      <div class="card ang-canvas-card">
+        <div class="ang-canvas-wrap" id="ang-canvas-wrap">
+          <canvas id="ang-canvas" aria-label="动角交互画布"></canvas>
+          <div class="ang-hint" id="ang-hint">拖动射线手柄可交互 · 靠近特殊角自动磁吸</div>
+          <div class="ang-time-pill num" id="ang-time-pill">t = 0.0 s</div>
+        </div>
+
+        <div class="ang-transport">
+          <div class="ang-transport-btns">
+            <button type="button" class="btn btn-primary btn-sm" id="ang-play" aria-label="播放或暂停">
+              <span id="ang-play-icon" aria-hidden="true">▶</span>
+              <span id="ang-play-text">播放</span>
+            </button>
+            <button type="button" class="btn btn-sm" id="ang-step-back" title="后退一步">−步</button>
+            <button type="button" class="btn btn-sm" id="ang-step-fwd" title="前进一步">+步</button>
+            <button type="button" class="btn btn-sm" id="ang-reset" title="重置到起点">重置</button>
+            <div class="seg ang-speed" id="ang-speed" role="group" aria-label="播放倍速">
+              <button type="button" data-speed="0.5" aria-pressed="false">0.5×</button>
+              <button type="button" data-speed="1" aria-pressed="true" class="is-active">1×</button>
+              <button type="button" data-speed="2" aria-pressed="false">2×</button>
+            </div>
+          </div>
+
+          <div class="ang-timeline-row">
+            <span class="ang-tl-label num" id="ang-tl-cur">0.0s</span>
+            <div class="ang-timeline-wrap">
+              <input type="range" id="ang-slider" class="ang-slider" min="0" max="24" step="0.01" value="0" aria-label="时间轴">
+              <div class="ang-markers" id="ang-markers" aria-hidden="true"></div>
+            </div>
+            <span class="ang-tl-label num" id="ang-tl-max">24.0s</span>
+          </div>
+        </div>
+
+        <div class="ang-crit-bar" id="ang-crit-bar">
+          <div class="ang-crit-head">
+            <span class="ang-crit-title">临界时刻</span>
+            <span class="ang-crit-sub" id="ang-crit-sub">点击标签直接定格该瞬间</span>
+          </div>
+          <div class="ang-crit-chips" id="ang-crit-chips"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右侧：监控面板、显示开关、参数设置 -->
+    <aside class="ang-side-col" aria-label="实时数据与参数设置">
+      <div class="card ang-panel-card">
+        <div class="card-hd ang-card-hd">
+          <h2>不变量与实时数据</h2>
+          <span class="badge badge-primary" id="ang-mode-badge">射线旋转</span>
+        </div>
+        <div class="ang-status-row" id="ang-status-row"></div>
+        <div class="ang-invariants" id="ang-invariants"></div>
+        <div class="ang-readouts" id="ang-readouts"></div>
+      </div>
+
+      <div class="card ang-panel-card">
+        <div class="card-hd ang-card-hd">
+          <h2>显示开关</h2>
+        </div>
+        <div class="ang-toggles">
+          <label class="ang-toggle">
+            <input type="checkbox" id="opt-arcs" checked>
+            <span>角度弧线</span>
+          </label>
+          <label class="ang-toggle">
+            <input type="checkbox" id="opt-aux" checked>
+            <span>辅助 / 平分线</span>
+          </label>
+          <label class="ang-toggle">
+            <input type="checkbox" id="opt-crit" checked>
+            <span>临界点标记</span>
+          </label>
+          <label class="ang-toggle">
+            <input type="checkbox" id="opt-protractor" checked>
+            <span>刻度环</span>
+          </label>
+        </div>
+
+        <details class="ang-theory" id="ang-theory">
+          <summary>解题思路与核心公式</summary>
+          <div class="ang-theory-body" id="ang-theory-body"></div>
+        </details>
+      </div>
+
+      <div class="card ang-panel-card">
+        <div class="card-hd ang-card-hd">
+          <h2>参数设置</h2>
+        </div>
+        <div class="ang-presets" id="ang-presets"></div>
+        <div class="ang-params" id="ang-params-body"></div>
+      </div>
+    </aside>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/angles.js', v=build_tag) }}"></script>
+{% endblock %}

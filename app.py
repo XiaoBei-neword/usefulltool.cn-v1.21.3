@@ -50,6 +50,8 @@ WORKS_MANIFEST_PATH = WORKS_DIR / "manifest.json"
 # 面板主页卡片兜底（config/portal.json 缺失或损坏时用，内容与入库默认一致）
 PORTAL_DEFAULT_CARDS = [
     {"name": "数轴动点解题器", "nav": "数轴动点", "desc": "拍题或贴题，AI 搭出数轴动画，播放、单步、追问", "path": "/solver", "icon": "axis", "enabled": True, "tier": "hero", "group": "学习"},
+    {"name": "动角模拟器", "nav": "动角模拟", "desc": "射线旋转、双三角板、角平分线定值与钟面角，临界点一键定格", "path": "/angles", "icon": "angle", "enabled": True, "tier": "mini", "group": "学习"},
+    {"name": "几何模型模拟器", "nav": "几何模型", "desc": "手拉手、一线三等角、半角、将军饮马、折叠与瓜豆原理动态演示", "path": "/geometry", "icon": "geo", "enabled": True, "tier": "mini", "group": "学习"},
     {"name": "24点计算器", "nav": "24点计算", "desc": "四个数穷举所有凑成 24 的算式，分数精确计算", "path": "/point24", "icon": "calc", "enabled": True, "tier": "mini", "group": "学习"},
     {"name": "提示词优化器", "nav": "提示词优化", "desc": "把模糊的想法问清楚，产出结构化的 AI 编程提示词", "path": "/prompt-optimizer", "icon": "prompt", "enabled": True, "tier": "mini", "group": "AI"},
     {"name": "文本处理", "nav": "文本处理", "desc": "字数统计、去空行、去重、大小写、查找替换", "path": "/text-tools", "icon": "text", "enabled": True, "tier": "mini", "group": "效率"},
@@ -1256,6 +1258,20 @@ def point24():
 def gif_maker():
     """GIF 动图制作器（视频解码/抽帧/编码全在浏览器，后端只发页面与限额，不占 AI 额度）"""
     return render_template("gif_maker.html", user=session.get("user"), max_video_mb=200)
+
+
+@app.route("/angles")
+@login_required
+def angles():
+    """动角模拟器（射线旋转/双三角板/双角平分线/钟面角，纯前端 Canvas 2D，不占 AI 额度）"""
+    return render_template("angles.html", user=session.get("user"))
+
+
+@app.route("/geometry")
+@login_required
+def geometry():
+    """经典几何模型模拟器（手拉手/一线三等角/半角/将军饮马/折叠/瓜豆，纯前端 Canvas 2D，不占 AI 额度）"""
+    return render_template("geometry.html", user=session.get("user"))
 
 
 @app.route("/theme")

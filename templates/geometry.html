@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}几何模型模拟器 — 那些实用工具们{% endblock %}
+{% block body_id %}page-geometry{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/geometry.css', v=build_tag) }}">
+{% endblock %}
+
+{% block content %}
+<main class="shell-main is-wide">
+  <header class="page-head">
+    <div class="page-head-row">
+      <div>
+        <h1>几何模型模拟器</h1>
+        <p>拖拽顶点观察几何不变量，一键演示辅助线旋转、对称与折叠动画，直观理解中考六大经典几何模型。</p>
+      </div>
+    </div>
+  </header>
+
+  <nav class="geo-tabs" aria-label="几何模型选择">
+    <div class="seg geo-seg" role="tablist" id="geo-tablist">
+      <button type="button" role="tab" data-model="hand" aria-selected="true" class="is-active">手拉手模型</button>
+      <button type="button" role="tab" data-model="ktype" aria-selected="false">一线三等角</button>
+      <button type="button" role="tab" data-model="half" aria-selected="false">半角模型</button>
+      <button type="button" role="tab" data-model="horse" aria-selected="false">将军饮马</button>
+      <button type="button" role="tab" data-model="fold" aria-selected="false">折叠模型</button>
+      <button type="button" role="tab" data-model="guadou" aria-selected="false">瓜豆原理</button>
+    </div>
+  </nav>
+
+  <section class="geo-board" aria-label="几何画板工作台">
+    <div class="card geo-stage-card">
+      <div class="geo-canvas-wrap" id="geo-canvas-wrap">
+        <canvas id="geo-canvas" aria-label="交互式几何画板"></canvas>
+        <div class="geo-hint" id="geo-hint">拖动点 C 绕点 O 旋转</div>
+        <div class="geo-status-pill hidden" id="geo-status-pill"></div>
+      </div>
+
+      <div class="geo-controls">
+        <div class="geo-ctrl-group">
+          <button type="button" class="btn btn-sm" id="geo-play-btn" aria-pressed="false">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M8 5.14v14l11-7-11-7z"/>
+            </svg>
+            <span id="geo-play-label">自动演示</span>
+          </button>
+          <button type="button" class="btn btn-sm hidden" id="geo-clear-trail-btn">清除轨迹</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="geo-reset-btn">重置</button>
+        </div>
+
+        <div class="geo-ctrl-group geo-demo-group">
+          <button type="button" class="btn btn-sm btn-primary" id="geo-demo-btn">演示辅助线动画</button>
+          <div class="geo-demo-slider-wrap">
+            <input type="range" id="geo-demo-slider" min="0" max="100" step="1" value="0" aria-label="辅助线动画进度">
+            <span class="geo-demo-pct num" id="geo-demo-pct">0%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="geo-side" aria-label="不变量与控制面板">
+      <div class="card geo-card">
+        <div class="geo-card-hd">
+          <h2>不变量与结论</h2>
+          <span class="badge badge-primary" id="geo-model-badge">△OAC ≅ △OBD</span>
+        </div>
+        <div class="geo-invariants" id="geo-invariants"></div>
+      </div>
+
+      <div class="card geo-card" id="geo-params-card">
+        <div class="geo-card-hd">
+          <h2>模型参数</h2>
+        </div>
+        <div class="geo-params" id="geo-params"></div>
+      </div>
+
+      <div class="card geo-card">
+        <div class="geo-card-hd">
+          <h2>显示开关</h2>
+        </div>
+        <div class="geo-toggles">
+          <label class="geo-toggle-row">
+            <input type="checkbox" id="opt-aux" checked>
+            <span>显示辅助线</span>
+          </label>
+          <label class="geo-toggle-row">
+            <input type="checkbox" id="opt-labels" checked>
+            <span>边长与角度标注</span>
+          </label>
+          <label class="geo-toggle-row">
+            <input type="checkbox" id="opt-trail" checked>
+            <span>轨迹 / 残影</span>
+          </label>
+        </div>
+      </div>
+
+      <details class="card geo-card geo-proof-details" id="geo-proof-details">
+        <summary class="geo-proof-summary">
+          <span>核心证明思路</span>
+          <span class="geo-chev" aria-hidden="true">▸</span>
+        </summary>
+        <div class="geo-proof-body" id="geo-proof-body"></div>
+      </details>
+    </aside>
+  </section>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/geometry.js', v=build_tag) }}"></script>
+{% endblock %}

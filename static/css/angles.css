@@ -1,0 +1,577 @@
+/* static/css/angles.css — 动角模拟器工作台样式（严格沿用 main.css 设计系统，禁用 color-mix） */
+
+#page-angles .page-head-row {
+  align-items: center;
+}
+
+/* 模型分段切换 */
+.ang-tabs {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.ang-tabs > button {
+  white-space: nowrap;
+}
+
+/* 主工作台两栏布局 */
+.ang-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
+  gap: var(--sp-3);
+  align-items: start;
+}
+
+.ang-stage-col,
+.ang-side-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+/* 画布卡片 */
+.ang-canvas-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.ang-canvas-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  min-height: 360px;
+  max-height: 540px;
+  background: var(--canvas-bg);
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+  touch-action: none;
+}
+
+#ang-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: default;
+}
+
+#ang-canvas.is-hover {
+  cursor: grab;
+}
+
+#ang-canvas.is-dragging {
+  cursor: grabbing;
+}
+
+/* 画布角标 */
+.ang-hint {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  pointer-events: none;
+  box-shadow: var(--shadow-soft);
+  max-width: calc(100% - 130px);
+}
+
+.ang-time-pill {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--primary-wash);
+  border: 1px solid var(--primary-line);
+  color: var(--primary-ink);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+/* 播放与时间轴控制区 */
+.ang-transport {
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--panel);
+}
+
+.ang-transport-btns {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ang-speed {
+  margin-left: auto;
+}
+
+.ang-speed > button {
+  height: 22px;
+  padding: 0 8px;
+  font-size: var(--fs-xs);
+}
+
+.ang-timeline-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ang-tl-label {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  min-width: 44px;
+}
+
+.ang-tl-label:last-child {
+  text-align: right;
+}
+
+.ang-timeline-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  display: flex;
+  align-items: center;
+}
+
+.ang-slider {
+  width: 100%;
+  margin: 0;
+  position: relative;
+  z-index: 2;
+  cursor: pointer;
+}
+
+/* 时间轴临界点圆点 */
+.ang-markers {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.ang-marker-dot {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid var(--panel);
+  background: var(--primary);
+  pointer-events: auto;
+  cursor: pointer;
+  padding: 0;
+  transition: transform .12s var(--ease);
+}
+
+.ang-marker-dot:hover {
+  transform: translate(-50%, -50%) scale(1.35);
+}
+
+.ang-marker-dot.kind-perp {
+  background: var(--success);
+}
+
+.ang-marker-dot.kind-flat {
+  background: var(--color-ai);
+}
+
+.ang-marker-dot.kind-special {
+  background: var(--ax-meet);
+}
+
+.ang-marker-dot.is-active {
+  transform: translate(-50%, -50%) scale(1.45);
+  box-shadow: 0 0 0 2px var(--primary-line);
+}
+
+/* 临界时刻快捷芯片区 */
+.ang-crit-bar {
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--inset-bg);
+}
+
+.ang-crit-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ang-crit-title {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ang-crit-sub {
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+.ang-crit-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ang-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background .12s, border-color .12s, color .12s;
+}
+
+.ang-chip:hover {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+
+.ang-chip.is-active {
+  background: var(--primary-wash);
+  border-color: var(--primary);
+  color: var(--primary-ink);
+  font-weight: 600;
+}
+
+.ang-chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--primary);
+  flex: none;
+}
+
+.ang-chip-dot.kind-perp { background: var(--success); }
+.ang-chip-dot.kind-flat { background: var(--color-ai); }
+.ang-chip-dot.kind-special { background: var(--ax-meet); }
+
+.ang-crit-empty {
+  font-size: var(--fs-xs);
+  color: var(--faint);
+}
+
+/* 右侧卡片 */
+.ang-panel-card {
+  padding: var(--sp-3);
+}
+
+.ang-card-hd {
+  margin-bottom: 10px;
+}
+
+.ang-card-hd h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* 状态标签行 */
+.ang-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.ang-status-row:empty {
+  display: none;
+}
+
+/* 不变量高亮块 */
+.ang-invariants {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ang-invariants:empty {
+  display: none;
+}
+
+.ang-inv-item {
+  padding: 9px 11px;
+  border-radius: var(--radius-md);
+  background: var(--success-wash);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ang-inv-item.is-alt {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+}
+
+.ang-inv-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ang-inv-eq {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.ang-inv-sub {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 实时数据网格 */
+.ang-readouts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ang-stat {
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--inset-bg);
+  border: 1px solid var(--inset-border);
+  min-width: 0;
+}
+
+.ang-stat-k {
+  font-size: 11.5px;
+  color: var(--faint);
+  line-height: 1.3;
+  margin-bottom: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ang-stat-v {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.ang-stat-v.is-primary { color: var(--primary-ink); }
+.ang-stat-v.is-success { color: var(--success-ink); }
+.ang-stat-v.is-ai { color: var(--color-ai-ink); }
+
+/* 显示开关 */
+.ang-toggles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+
+.ang-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--fs-sm);
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.ang-toggle input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: pointer;
+}
+
+/* 折叠解题思路 */
+.ang-theory {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.ang-theory > summary {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--primary-ink);
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ang-theory > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ang-theory > summary::after {
+  content: '展开';
+  font-size: var(--fs-xs);
+  color: var(--faint);
+}
+
+.ang-theory[open] > summary::after {
+  content: '收起';
+}
+
+.ang-theory-body {
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: var(--radius-md);
+  background: var(--inset-bg);
+  border: 1px solid var(--inset-border);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  line-height: 1.65;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ang-theory-body p {
+  margin: 0;
+}
+
+/* 预设按钮 */
+.ang-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.ang-presets:empty {
+  display: none;
+}
+
+/* 参数控件 */
+.ang-params {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ang-param-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ang-param-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fs-xs);
+}
+
+.ang-param-label {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.ang-param-val {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ang-param-range {
+  width: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+
+.ang-param-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--fs-sm);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.ang-param-inline {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ang-param-inline select,
+.ang-param-inline input[type="number"] {
+  width: 100%;
+  min-height: 30px;
+  padding: 3px 8px;
+  font-size: var(--fs-sm);
+}
+
+/* 响应式：960px 以下单栏堆叠 */
+@media (max-width: 960px) {
+  .ang-grid {
+    grid-template-columns: 1fr;
+  }
+  .ang-canvas-wrap {
+    min-height: 320px;
+    max-height: 460px;
+  }
+}
+
+@media (max-width: 520px) {
+  .ang-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ang-tabs > button {
+    justify-content: center;
+    padding: 0 8px;
+  }
+  .ang-canvas-wrap {
+    aspect-ratio: 1 / 1;
+    min-height: 290px;
+  }
+  .ang-hint {
+    font-size: 11px;
+    padding: 3px 8px;
+    max-width: calc(100% - 108px);
+  }
+  .ang-speed {
+    margin-left: 0;
+  }
+  .ang-transport {
+    padding: 10px 12px;
+  }
+  .ang-crit-bar {
+    padding: 10px 12px 12px;
+  }
+}

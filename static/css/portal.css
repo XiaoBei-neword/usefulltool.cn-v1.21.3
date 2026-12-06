@@ -90,6 +90,8 @@
   background: var(--tile-gray-bg); color: var(--tile-gray-ink);
 }
 .tile--axis   { background: var(--tile-blue-bg);   color: var(--tile-blue-ink); }
+.tile--angle  { background: var(--tile-violet-bg); color: var(--tile-violet-ink); }
+.tile--geo    { background: var(--tile-teal-bg);   color: var(--tile-teal-ink); }
 .tile--prompt { background: var(--tile-violet-bg); color: var(--tile-violet-ink); }
 .tile--text   { background: var(--tile-teal-bg);   color: var(--tile-teal-ink); }
 .tile--folder { background: var(--tile-amber-bg);  color: var(--tile-amber-ink); }

@@ -11,6 +11,26 @@
       "group": "学习"
     },
     {
+      "name": "动角模拟器",
+      "nav": "动角模拟",
+      "desc": "射线旋转、双三角板、角平分线定值与钟面角，临界点一键定格",
+      "path": "/angles",
+      "icon": "angle",
+      "enabled": true,
+      "tier": "mini",
+      "group": "学习"
+    },
+    {
+      "name": "几何模型模拟器",
+      "nav": "几何模型",
+      "desc": "手拉手、一线三等角、半角、将军饮马、折叠与瓜豆原理动态演示",
+      "path": "/geometry",
+      "icon": "geo",
+      "enabled": true,
+      "tier": "mini",
+      "group": "学习"
+    },
+    {
       "name": "24点计算器",
       "nav": "24点计算",
       "desc": "四个数穷举所有凑成 24 的算式，分数精确计算",
